@@ -10,7 +10,7 @@ Battle Royale leve e original feito na **Godot 3.3**, pensado para rodar liso em
 2. Abra a Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Aperte **F5** ou o botão de play.
 
-**Controles:** WASD anda · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira (segure para rajada) · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro da câmera · F3 mostra o desempenho · Esc volta ao menu.
+**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira (segure para rajada) · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro da câmera · F3 mostra o desempenho · Esc volta ao menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
 
 ## O que já tem
 
@@ -42,12 +42,31 @@ Da pesquisa de 100 ideias aprovada pelo dono, entraram os itens da E2:
 - Resolução interna dinâmica (76) é da E3; os presets ainda não mexem na resolução.
 - A meta de desenhos por quadro ainda precisa ser medida no PC fraco de verdade (F3 na vila, no meio do tiroteio).
 
+### Etapa 3 — mundo com nome e bots humanos ✅
+Da pesquisa de 100 ideias, entraram os itens da E3:
+
+- **5 lugares com nome** (6, 25): Farol do Zim (torre alta no centro, loot ótimo e perigoso), Vila Barro Alto (casas), Porto das Latas (contêineres), Mata Fechada (árvores densas, loot fraco e seguro) e Pedreira Roxa (degraus de pedra, tiro longo). Placa com o nome no mundo, nome grande no HUD ao entrar, ponto colorido no minimapa e **loot proporcional ao risco** — lugar rico tem mais arma/escudo, mata tem mais cura/munição.
+- **Casas com interior** (7, 33): 3 plantas reutilizáveis (quarto+sala, cozinha+caixas, sala aberta), porta que abre com som quando você chega perto, janela lateral para pular, móveis bloco como cobertura, loot dentro de casa, caixas do lado de fora para subir no telhado e **telhado que some quando você entra**.
+- **Bots humanos** (5, 34–42): atraso de reação, percepção honesta (cone de visão + parede bloqueia, ouve tiro a 60 m e passo a 12 m, perde você atrás da parede e vai à última posição), mira com erro que encolhe e piora se você corre/pula/agacha, rajadas curtas com pausa, estados de partida (lootear, rotacionar, caçar som, combater, curar escondido, fugir da zona), 4 personalidades (agressivo, medroso, caçador, lootador), nomes brasileiros originais, **brigam entre si** perto (tiro visível) e longe (resolução simplificada, com feed), dificuldade Treino/Normal/Lenda transparente (muda atraso/erro/rajada, nunca vida escondida) e pensar em turnos para não pesar no Celeron.
+- **Momentos** (22–24, 99, 100): item voa para você encolhendo com o nome na tela, baú nos lugares ricos abre com tampa girando e luz, eliminação com nome grande, corpo que cai girando e caixa de loot no chão, aviso de **TOP 5** com a zona apertando, vitória com confete, dancinha e foto salva em `user://zim_vitoria.png`. Assinatura do jogo: cada eliminação solta um **"ZIM!"** grave e a zona se chama **Maré Roxa**.
+- **Queda inicial** (26): cada partida começa caindo de guarda-chuva colorido de um de 4 pontos da ilha; WASD guia a queda.
+- **Mapa vivo** (27, 28, 32, 61, 62): torre de madeira de 2 andares com rampas, plataformas no farol, cobertura a cada ~25 m (pedra, fardo, tronco, cerca, carro quebrado), fogueira apagada com placa "não alimente as capivaras", barco encalhado "S.S. ZIM", grafite ZIM, água com anel de espuma pulsante e texturas procedurais pequenas desenhadas por código (telhado, tábua, pedra, grama).
+- **Performance e conforto** (73, 76, 77, 81–84, 93): mixagem por importância (tiro longe abafado), resolução dinâmica automática (FPS baixo por 3 s baixa a resolução interna até 60%, sobe de volta quando sobra), grama em MultiMesh (500 tufos, 1 desenho, só Médio/Alto), textura pequena compartilhada, física só de caixa/cápsula e loot sem física, controles/conforto configuráveis no menu e entrada separada da simulação (jogador e bot geram o mesmo "comando", preparando o online da E7).
+
+**Ficou parcial / para depois (honesto):**
+- MultiMesh (77) entrou só na grama; árvores/pedras/casas ainda são nós individuais (esconder por quadrante fica para quando medir no PC fraco).
+- Resolução dinâmica (76) usa o stretch de viewport da Godot 3.3: baixa o jogo e o HUD juntos; funciona, mas não é resolução interna separada do HUD.
+- A queda inicial (26) é guarda-chuva guiado, sem balão/dirigível atravessando a ilha.
+- Bot "lootear caixa do morto" (34) ainda não pega a caixa de verdade; ele rotaciona/looteia lugares, e a caixa fica para você.
+- Fonte de título própria (66) e sons CC0 de biblioteca (70, 71) seguem pendentes da E2; todos os sons continuam sintetizados.
+- Visual, FPS e sensação no notebook fraco ainda precisam do teste jogando de verdade — headless não prova isso.
+
 ## Roteiro
 
 O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 ideias de melhoria aprovadas pelo dono do projeto:
 
 - **E2** — Sensação do tiro, identidade visual, som, câmera de ombro, HUD limpo, performance medida ✅
-- **E3** — Mapa com lugares nomeados, casas com interior, bots mais humanos
+- **E3** — Mapa com lugares nomeados, casas com interior, bots mais humanos ✅
 - **E4** — Armas com nome próprio, raridades, acessórios, granadas, cura
 - **E5** — Lobby, moeda Zins (só jogando, sem dinheiro real), passe grátis, skins e emotes originais
 - **E6** — Modos extras e um veículo leve
@@ -61,7 +80,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 
 ## Teste automático (desenvolvedor)
 
-Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, atira num bot, força a zona e imprime `ZIM_TESTE_OK` antes de sair sozinho.
+Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot com atraso, atira num bot, força TOP 5 e a zona, e imprime `ZIM_TESTE_OK` antes de sair sozinho.
 
 ---
 

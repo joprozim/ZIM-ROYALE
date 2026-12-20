@@ -1,6 +1,6 @@
 extends Spatial
-# ZIM ROYALE - Etapa 2: sensacao do tiro, identidade visual, som,
-# camera de ombro, HUD limpo, zona em fases e performance medida.
+# ZIM ROYALE - Etapa 3: lugares nomeados, casas com interior, bots humanos,
+# queda inicial, acessibilidade e performance (sobre a base da Etapa 2).
 # Jogo original inspirado no genero battle royale, sem copiar nenhum jogo.
 # Tudo gerado por codigo (inclusive os sons), leve para PC fraco (Godot 3.3 GLES2).
 
@@ -111,6 +111,45 @@ var minimapa = null
 var minimapa_timer = 0.0
 var rotulo_debug = null
 var msg_timer = 0.0
+# ---- Etapa 3 ----
+var lugares = [] # POIs nomeados (ideias 6 e 25)
+var lugar_atual = ""
+var telhados = [] # telhado some quando entra na casa (ideia 7)
+var portas = []
+var baus = []
+var mortos_anim = []
+var espumas = []
+var guarda_chuva = null
+var caindo = false
+var velocidade_queda = 0.0
+var dificuldade = 1 # 0 Treino, 1 Normal, 2 Lenda (ideia 41)
+var nomes_dificuldade = ["TREINO", "NORMAL", "LENDA"]
+var rotulo_dificuldade = null
+var top5_avisado = false
+var ultimo_tiro_pos = Vector3.ZERO
+var ultimo_tiro_tempo = -99.0
+var confete = null
+var vitoria_danca = false
+var grama_multimesh = null
+# acessibilidade e controles (ideias 83 e 84)
+var sens_mult = 1.0
+var inverter_y = false
+var mira_alternar = false
+var reduzir_tremida = false
+var hud_escala = 1.0
+var indice_cor_mira = 0
+var cores_mira = [Color(0.55,0.95,0.25), Color(0.2,0.9,1), Color(1,0.85,0.2), Color(1,0.4,0.75)]
+var botoes_config = {}
+# resolucao dinamica (ideia 76)
+var escala_resolucao = 1.0
+var fps_timer = 0.0
+var fps_baixo_tempo = 0.0
+# comando de entrada separado da simulacao (ideia 93): jogador, bot e
+# futuro jogador remoto preenchem o mesmo dicionario
+var comando_jogador = {"mover": Vector3.ZERO, "pular": false, "atirar": false, "mirar": false, "correr": false, "agachar": false}
+var rotulo_lugar = null
+var rotulo_coleta = null
+var coleta_timer = 0.0
 var modo_teste = false
 var teste_tempo = 0.0
 var teste_etapa = 0
@@ -123,6 +162,7 @@ class Minimapa:
 	var pos_jogador = Vector2.ZERO
 	var dir_jogador = Vector2.UP
 	var casas = []
+	var pois = []
 	func _draw():
 		var centro = rect_size * 0.5
 		var escala = (rect_size.x * 0.5 - 4.0) / 220.0
@@ -131,6 +171,9 @@ class Minimapa:
 		draw_circle(centro, 198.0 * escala, Color(0.28, 0.66, 0.30, 0.95))
 		for c in casas:
 			draw_circle(centro + c * escala, 2.5, Color(0.2, 0.2, 0.25, 0.8))
+		for poi in pois:
+			draw_circle(centro + poi[0] * escala, 4.0, poi[1])
+			draw_arc(centro + poi[0] * escala, 4.0, 0, TAU, 12, Color(0.08,0.1,0.08), 1.2)
 		if raio_proxima < raio_zona - 1.0:
 			draw_arc(centro, raio_proxima * escala, 0, TAU, 48, Color(1, 1, 1, 0.85), 1.5)
 		draw_arc(centro, raio_zona * escala, 0, TAU, 64, Color(0.62, 0.35, 1.0), 3.0)
@@ -142,10 +185,11 @@ class Minimapa:
 func _ready():
 	randomize()
 	modo_teste = "--zim-teste" in OS.get_cmdline_args()
-	carregar_qualidade()
+	carregar_config()
 	gerar_sons()
 	criar_mundo()
 	criar_jogador()
+	criar_grama_multimesh()
 	criar_bots()
 	criar_loot()
 	criar_zona()
@@ -272,6 +316,75 @@ func pessoa(corpo_cor, calca_cor):
 	sombra_falsa(corpo, 0.55)
 	return corpo
 
+func textura_procedural(tipo):
+	# textura pequena 128px desenhada por codigo, material compartilhado (62/81)
+	var chave = "tex_" + tipo
+	if materiais.has(chave):
+		return materiais[chave]
+	var img = Image.new()
+	img.create(128, 128, false, Image.FORMAT_RGB8)
+	img.lock()
+	for y in range(128):
+		for x in range(128):
+			var c = Color(1,1,1)
+			if tipo == "telhado":
+				c = Color(0.78,0.3,0.22) if int(y/16)%2==0 else Color(0.68,0.24,0.18)
+				if x % 32 < 3: c = c.darkened(0.25)
+			elif tipo == "tabua":
+				c = Color(0.72,0.52,0.32) if int(x/21)%2==0 else Color(0.64,0.45,0.27)
+				if x % 21 < 2: c = c.darkened(0.3)
+			elif tipo == "pedra":
+				var n = sin(x*0.7)*cos(y*0.6)
+				c = Color(0.55,0.5,0.62).lightened(n*0.12)
+				if (x+y) % 37 < 2: c = c.darkened(0.2)
+			else: # grama xadrez suave
+				c = Color(0.3,0.68,0.32) if (int(x/16)+int(y/16))%2==0 else Color(0.27,0.63,0.3)
+			img.set_pixel(x,y,c)
+	img.unlock()
+	var tex = ImageTexture.new()
+	tex.create_from_image(img)
+	tex.flags = Texture.FLAG_REPEAT | Texture.FLAG_FILTER
+	var m = SpatialMaterial.new()
+	m.albedo_texture = tex
+	m.uv1_scale = Vector3(3,3,3)
+	materiais[chave] = m
+	return m
+
+func caixa_tex(pai, pos, tamanho, tipo, colide = true, material_tipo = "madeira"):
+	var mi = caixa(pai, pos, tamanho, Color(1,1,1), colide, material_tipo)
+	mi.material_override = textura_procedural(tipo)
+	return mi
+
+func placa(pai, pos, texto, cor = COR_TEXTO, tamanho = 64):
+	# placa com nome no mundo (25/32): Godot 3.3 nao tem Label3D, entao
+	# desenhamos o texto num Viewport pequeno e colamos num Sprite3D
+	var vp = Viewport.new()
+	vp.size = Vector2(640, 110)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = Viewport.UPDATE_WHEN_VISIBLE
+	pai.add_child(vp)
+	var l = Label.new()
+	l.text = texto
+	l.align = Label.ALIGN_CENTER
+	l.valign = Label.VALIGN_CENTER
+	l.rect_size = vp.size
+	var fonte = DynamicFont.new()
+	fonte.size = min(tamanho, 58)
+	l.add_font_override("font", fonte)
+	l.add_color_override("font_color", cor)
+	l.add_constant_override("outline_size", 10)
+	l.add_color_override("font_outline_color", Color(0.06,0.08,0.12))
+	vp.add_child(l)
+	var sprite = Sprite3D.new()
+	sprite.texture = vp.get_texture()
+	sprite.billboard = SpatialMaterial.BILLBOARD_ENABLED
+	sprite.pixel_size = 0.022
+	sprite.shaded = false
+	sprite.transparent = true
+	sprite.translation = pos
+	pai.add_child(sprite)
+	return sprite
+
 # ---------- mundo ----------
 func criar_mundo():
 	# uma luz so: o sol (ideia 79)
@@ -318,7 +431,24 @@ func criar_mundo():
 	# mar, areia e grama (paleta fechada)
 	caixa(self, Vector3(0, -2.4, 0), Vector3(1000, 1, 1000), Color(0.08, 0.5, 0.78), false, "agua")
 	caixa(self, Vector3(0, -1.25, 0), Vector3(452, 1.5, 452), COR_AREIA, false, "areia")
-	caixa(self, Vector3(0, -1, 0), Vector3(420, 2, 420), COR_GRAMA, true, "terra")
+	caixa_tex(self, Vector3(0, -1, 0), Vector3(420, 2, 420), "grama", true, "terra")
+	# agua bonita e barata (61): anel de espuma que pulsa + faixa clara
+	for i in range(2):
+		var esp = MeshInstance.new()
+		var em = CylinderMesh.new()
+		em.top_radius = 1.0; em.bottom_radius = 1.0; em.height = 0.12; em.radial_segments = 40
+		esp.mesh = em
+		var emat = SpatialMaterial.new()
+		emat.albedo_color = Color(1,1,1, 0.35 if i==0 else 0.18)
+		emat.flags_transparent = true; emat.flags_unshaded = true
+		emat.params_cull_mode = SpatialMaterial.CULL_DISABLED
+		esp.material_override = emat
+		esp.translation = Vector3(0, -0.55, 0)
+		var base_escala = 228.0 + i * 14.0
+		esp.scale = Vector3(base_escala, 1, base_escala)
+		esp.set_meta("base", base_escala)
+		add_child(esp)
+		espumas.append(esp)
 	# manchas de grama em outro tom (ideia 63: sujeira de artista)
 	for i in range(26):
 		var mancha = caixa(self, Vector3(rand_range(-190, 190), 0.02, rand_range(-190, 190)),
@@ -337,7 +467,7 @@ func criar_mundo():
 	var cores = [Color(0.95,0.78,0.5), Color(0.62,0.8,0.95), Color(0.96,0.62,0.52), Color(0.72,0.9,0.62)]
 	for i in range(lugares.size()):
 		casas_pos.append(lugares[i])
-		criar_casa(lugares[i], cores[i % cores.size()])
+		criar_casa(lugares[i], cores[i % cores.size()], i)
 	# arvores e pedras com variacao de artista (ideia 63)
 	var tons_verde = [Color(0.12, 0.5, 0.2), Color(0.16, 0.58, 0.24), Color(0.2, 0.64, 0.26), Color(0.1, 0.44, 0.22)]
 	for i in range(110):
@@ -362,19 +492,192 @@ func criar_mundo():
 		pedra.rotation_degrees = Vector3(rand_range(-12, 12), rand_range(0, 360), rand_range(-12, 12))
 		detalhes.append(pedra)
 
-func criar_casa(lugar, cor):
+	criar_lugares()
+	criar_cobertura()
+	criar_detalhes_historia()
+
+func criar_lugares():
+	# 5 lugares com nome e personalidade (ideias 6 e 25); loot melhor = mais perigoso
+	lugares = [
+		{"nome": "FAROL DO ZIM", "pos": Vector2(16,-20), "raio": 30.0, "qualidade": 3, "cor": COR_LIMA},
+		{"nome": "VILA BARRO ALTO", "pos": Vector2(-78,-62), "raio": 42.0, "qualidade": 2, "cor": Color(0.95,0.7,0.4)},
+		{"nome": "PORTO DAS LATAS", "pos": Vector2(142,96), "raio": 40.0, "qualidade": 3, "cor": COR_CORAL},
+		{"nome": "MATA FECHADA", "pos": Vector2(-142,84), "raio": 44.0, "qualidade": 1, "cor": Color(0.2,0.75,0.35)},
+		{"nome": "PEDREIRA ROXA", "pos": Vector2(132,-124), "raio": 42.0, "qualidade": 2, "cor": Color(0.72,0.42,1)}]
+	for lug in lugares:
+		placa(self, Vector3(lug["pos"].x, 9.5, lug["pos"].y), lug["nome"], lug["cor"], 72)
+	# Farol do Zim: torre alta com rampas (verticalidade, ideia 27)
+	var farol = Spatial.new(); farol.translation = Vector3(16,0,-20); add_child(farol)
+	cilindro(farol, Vector3(0,7,0), 3.2, 14, Color(0.95,0.93,0.88))
+	cilindro(farol, Vector3(0,10.5,0), 3.35, 2.2, COR_CORAL)
+	cilindro(farol, Vector3(0,14.6,0), 2.0, 1.6, COR_ROXO)
+	esfera(farol, Vector3(0,16.2,0), 1.15, Color(1,0.9,0.35))
+	caixa(farol, Vector3(0,0.6,0), Vector3(8.5,1.2,8.5), Color(0.6,0.6,0.66), true, "pedra")
+	for i in range(4): # plataformas em espiral para subir
+		var ang = i * PI * 0.5
+		caixa_tex(farol, Vector3(cos(ang)*4.6, 2.6+i*3.1, sin(ang)*4.6), Vector3(3.4,0.35,3.4), "tabua", true)
+	# Porto das Latas: conteineres empilhados
+	var cores_cont = [COR_CORAL, Color(0.2,0.55,0.9), Color(0.25,0.75,0.4), Color(0.95,0.75,0.2), COR_ROXO]
+	for i in range(9):
+		var cx = 142 + (i%3-1)*15.0 + rand_range(-2,2)
+		var cz = 96 + (int(i/3)-1)*13.0
+		var cont = caixa(self, Vector3(cx, 1.6, cz), Vector3(11,3.2,4.6), cores_cont[i%5], true, "pedra")
+		cont.rotation_degrees.y = rand_range(-14,14)
+		if i % 3 == 0:
+			var cima = caixa(self, Vector3(cx, 4.8, cz), Vector3(11,3.2,4.6), cores_cont[(i+2)%5], true, "pedra")
+			cima.rotation_degrees.y = cont.rotation_degrees.y
+		caixa(self, Vector3(cx-7,0.8,cz+4), Vector3(2.2,1.6,2.2), Color(0.7,0.52,0.3), true, "madeira") # caixa p/ subir
+	# Pedreira Roxa: degraus de pedra roxa (tiro longo, altura)
+	for i in range(5):
+		caixa_tex(self, Vector3(132-i*3.0, 0.9+i*1.7, -124), Vector3(26-i*3.4, 1.8+i*3.4, 30-i*3.6), "pedra", true, "pedra")
+	for i in range(7):
+		var rocha = esfera(self, Vector3(118+rand_range(-14,26), 1.0, -140+rand_range(0,32)), rand_range(1.4,2.6), Color(0.5,0.36,0.72))
+		rocha.scale.y = 0.7
+	# Mata Fechada: arvores densas, loot fraco e seguro
+	for i in range(42):
+		var arv = Spatial.new()
+		arv.translation = Vector3(-142+rand_range(-38,38), 0, 84+rand_range(-38,38))
+		arv.rotation_degrees.y = rand_range(0,360)
+		add_child(arv)
+		cilindro(arv, Vector3(0,1.8,0), 0.36, 3.6, Color(0.36,0.22,0.12))
+		esfera(arv, Vector3(0,5.2,0), rand_range(2.0,2.9), Color(0.1,0.46,0.2))
+		detalhes.append(arv)
+	# Vila Barro Alto: cercas e fardos entre as casas
+	for i in range(10):
+		var cerca = caixa_tex(self, Vector3(-78+rand_range(-34,34), 0.65, -62+rand_range(-30,30)), Vector3(6,1.3,0.25), "tabua", true)
+		cerca.rotation_degrees.y = rand_range(0,360)
+	# torre de madeira de 2 andares (27) entre vila e centro
+	var torre = Spatial.new(); torre.translation = Vector3(-34,0,34); add_child(torre)
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			caixa_tex(torre, Vector3(sx*2.2,3.4,sz*2.2), Vector3(0.45,6.8,0.45), "tabua", true)
+	caixa_tex(torre, Vector3(0,3.5,0), Vector3(6,0.35,6), "tabua", true)
+	caixa_tex(torre, Vector3(0,7.0,0), Vector3(6.4,0.35,6.4), "tabua", true)
+	caixa_tex(torre, Vector3(0,7.9,-3.0), Vector3(6.4,1.4,0.25), "tabua", true)
+	var rampa = caixa_tex(torre, Vector3(0,1.75,6.2), Vector3(3.2,0.3,7.5), "tabua", true)
+	rampa.rotation_degrees.x = -26
+	var rampa2 = caixa_tex(torre, Vector3(6.2,5.25,0), Vector3(7.5,0.3,3.2), "tabua", true)
+	rampa2.rotation_degrees.z = 26
+
+func criar_cobertura():
+	# cobertura a cada ~25m na rotacao (28): pedra, fardo, tronco, cerca, carro quebrado
+	var pontos = []
+	for gx in range(-175, 176, 50):
+		for gz in range(-175, 176, 50):
+			pontos.append(Vector2(gx+rand_range(-14,14), gz+rand_range(-14,14)))
+	for i in range(pontos.size()):
+		var pnt = pontos[i]
+		if pnt.length() < 26: continue
+		var tipo = i % 5
+		if tipo == 0:
+			var pedra = esfera(self, Vector3(pnt.x,0.8,pnt.y), rand_range(1.2,1.9), Color(0.55,0.56,0.62))
+			pedra.scale.y = 0.72
+			caixa(self, Vector3(pnt.x,0.7,pnt.y), Vector3(2.4,1.4,2.4), Color(0,0,0,0), true, "pedra").visible = false
+		elif tipo == 1:
+			var fardo = cilindro(self, Vector3(pnt.x,0.9,pnt.y), 0.95, 1.7, Color(0.9,0.76,0.4))
+			fardo.rotation_degrees = Vector3(90, rand_range(0,360), 0)
+			caixa(self, Vector3(pnt.x,0.8,pnt.y), Vector3(2.0,1.6,2.0), Color(0,0,0,0), true, "madeira").visible = false
+		elif tipo == 2:
+			var tronco = cilindro(self, Vector3(pnt.x,0.55,pnt.y), 0.55, 5.5, Color(0.42,0.26,0.14))
+			tronco.rotation_degrees = Vector3(0, rand_range(0,360), 90)
+			caixa(self, Vector3(pnt.x,0.55,pnt.y), Vector3(3.4,1.1,1.4), Color(0,0,0,0), true, "madeira").visible = false
+		elif tipo == 3:
+			var cerca = caixa_tex(self, Vector3(pnt.x,0.7,pnt.y), Vector3(5.5,1.4,0.28), "tabua", true)
+			cerca.rotation_degrees.y = rand_range(0,360)
+		else: # carro quebrado original, bloco com rodas
+			var carro = Spatial.new(); carro.translation = Vector3(pnt.x,0,pnt.y)
+			carro.rotation_degrees.y = rand_range(0,360); add_child(carro)
+			caixa(carro, Vector3(0,0.75,0), Vector3(4.4,1.1,2.0), [COR_CORAL,Color(0.3,0.55,0.9),Color(0.9,0.8,0.3)][i%3], true, "pedra")
+			caixa(carro, Vector3(-0.2,1.65,0), Vector3(2.2,0.8,1.8), Color(0.16,0.2,0.28), false)
+			for sx in [-1.5,1.5]:
+				for sz in [-0.95,0.95]:
+					var roda = cilindro(carro, Vector3(sx,0.42,sz), 0.42, 0.3, Color(0.1,0.1,0.12))
+					roda.rotation_degrees.x = 90
+
+func criar_detalhes_historia():
+	# detalhe que conta historia (32), tudo original
+	var fog = Spatial.new(); fog.translation = Vector3(-96,0,38); add_child(fog)
+	for i in range(6):
+		var ang = i * TAU / 6.0
+		esfera(fog, Vector3(cos(ang)*1.1,0.25,sin(ang)*1.1), 0.38, Color(0.5,0.5,0.55))
+	cilindro(fog, Vector3(0,0.18,0), 0.7, 0.3, Color(0.16,0.14,0.13))
+	placa(self, Vector3(-96,2.2,38), "nao alimente as capivaras", Color(1,0.92,0.6), 40)
+	# barco encalhado perto do porto
+	var barco = Spatial.new(); barco.translation = Vector3(178,0.4,58); barco.rotation_degrees = Vector3(6,38,9); add_child(barco)
+	caixa_tex(barco, Vector3(0,0.7,0), Vector3(9,1.5,3.2), "tabua", true)
+	caixa(barco, Vector3(4.6,1.1,0), Vector3(1.6,1.8,2.2), Color(0.6,0.42,0.24), false)
+	cilindro(barco, Vector3(0,3.6,0), 0.16, 5.5, Color(0.45,0.3,0.16))
+	placa(self, Vector3(178,4.6,58), "S.S. ZIM (encalhou)", Color(0.85,0.95,1), 40)
+	placa(self, Vector3(20,3.4,-8), "ZIM!", COR_LIMA, 96) # grafite da marca
+	placa(self, Vector3(-30,2.6,-96), "quem cair aqui paga o lanche", Color(1,0.85,0.7), 36)
+
+func criar_grama_multimesh():
+	# grama em MultiMesh: centenas de tufos, 1 desenho so (77); so Medio/Alto
+	grama_multimesh = MultiMeshInstance.new()
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.color_format = MultiMesh.COLOR_8BIT
+	var cone = CylinderMesh.new()
+	cone.top_radius = 0.02; cone.bottom_radius = 0.3; cone.height = 0.75; cone.radial_segments = 5
+	mm.mesh = cone
+	mm.instance_count = 500
+	for i in range(500):
+		var pos = Vector3(rand_range(-200,200), 0.35, rand_range(-200,200))
+		var esc = rand_range(0.8,1.5)
+		var base = Basis(Vector3.UP, rand_range(0,TAU)).scaled(Vector3(esc,esc,esc))
+		mm.set_instance_transform(i, Transform(base, pos))
+		mm.set_instance_color(i, Color(0.22,0.62,0.26).lightened(rand_range(0,0.18)))
+	grama_multimesh.multimesh = mm
+	grama_multimesh.material_override = mat(Color(1,1,1))
+	add_child(grama_multimesh)
+
+func criar_casa(lugar, cor, indice = 0):
+	# casa com interior simples, 3 plantas reutilizaveis (ideias 7 e 33)
 	var casa = Spatial.new()
 	casa.translation = Vector3(lugar.x, 0, lugar.y)
-	casa.rotation_degrees.y = rand_range(0, 360)
+	casa.rotation_degrees.y = float(indice * 47 % 360)
 	add_child(casa)
-	caixa(casa, Vector3(0, 2.1, 0), Vector3(11, 4.2, 9), cor, true, "madeira")
-	var telhado1 = caixa(casa, Vector3(-2.9, 5.2, 0), Vector3(7.2, 0.35, 10.4), Color(0.72, 0.24, 0.18), false)
-	telhado1.rotation_degrees.z = 28
-	var telhado2 = caixa(casa, Vector3(2.9, 5.2, 0), Vector3(7.2, 0.35, 10.4), Color(0.8, 0.29, 0.2), false)
-	telhado2.rotation_degrees.z = -28
-	caixa(casa, Vector3(0, 1.5, 4.56), Vector3(1.7, 3, 0.15), Color(0.35, 0.2, 0.1), false)
-	caixa(casa, Vector3(-3.2, 2.5, 4.56), Vector3(1.8, 1.4, 0.15), Color(0.65, 0.88, 1), false)
-	caixa(casa, Vector3(3.2, 2.5, 4.56), Vector3(1.8, 1.4, 0.15), Color(0.65, 0.88, 1), false)
+	var planta = indice % 3
+	caixa_tex(casa, Vector3(0,0.12,0), Vector3(11,0.25,9), "tabua", true) # piso
+	# paredes com vao de porta (frente) e janelas para pular
+	caixa(casa, Vector3(-3.6,2.1,4.4), Vector3(3.8,4.2,0.35), cor, true, "madeira")
+	caixa(casa, Vector3(3.6,2.1,4.4), Vector3(3.8,4.2,0.35), cor, true, "madeira")
+	caixa(casa, Vector3(0,3.6,4.4), Vector3(3.4,1.2,0.35), cor, true, "madeira") # verga da porta
+	caixa(casa, Vector3(0,2.1,-4.4), Vector3(11,4.2,0.35), cor, true, "madeira")
+	for lado in [-1,1]: # laterais com janela baixa (da para pular)
+		caixa(casa, Vector3(lado*5.4,0.55,0), Vector3(0.35,1.1,9), cor, true, "madeira")
+		caixa(casa, Vector3(lado*5.4,3.35,0), Vector3(0.35,1.7,9), cor, true, "madeira")
+		caixa(casa, Vector3(lado*5.4,2.1,-3.1), Vector3(0.35,1.5,2.8), cor, true, "madeira")
+		caixa(casa, Vector3(lado*5.4,2.1,3.1), Vector3(0.35,1.5,2.8), cor, true, "madeira")
+		caixa(casa, Vector3(lado*5.45,2.1,0), Vector3(0.1,1.5,3.4), Color(0.65,0.88,1,0.55), false)
+	# porta que abre quando alguem chega perto
+	var porta = Spatial.new(); porta.translation = Vector3(-1.55,0,4.4); casa.add_child(porta)
+	caixa_tex(porta, Vector3(0.8,1.5,0), Vector3(1.6,3.0,0.14), "tabua", false)
+	portas.append({"no": porta, "casa": casa, "aberta": 0.0})
+	# telhado em grupo proprio: some quando o jogador esta dentro (7)
+	var telhado = Spatial.new(); casa.add_child(telhado)
+	var t1 = caixa_tex(telhado, Vector3(-2.9,5.2,0), Vector3(7.2,0.35,10.4), "telhado", false)
+	t1.rotation_degrees.z = 28
+	var t2 = caixa_tex(telhado, Vector3(2.9,5.2,0), Vector3(7.2,0.35,10.4), "telhado", false)
+	t2.rotation_degrees.z = -28
+	telhados.append({"no": telhado, "casa": casa})
+	# moveis bloco como cobertura, muda por planta
+	if planta == 0: # quarto + sala
+		caixa(casa, Vector3(-3.4,0.65,-2.6), Vector3(3.4,0.9,1.8), Color(0.35,0.55,0.9), true, "madeira") # cama
+		caixa(casa, Vector3(2.8,0.75,1.6), Vector3(2.6,1.1,1.4), Color(0.62,0.44,0.26), true, "madeira") # mesa
+		caixa(casa, Vector3(0.6,2.1,-1.2), Vector3(0.3,4.2,5.2), cor.darkened(0.12), true, "madeira") # divisoria
+	elif planta == 1: # cozinha + caixas
+		caixa(casa, Vector3(-3.8,0.85,-3.4), Vector3(3.2,1.5,1.4), Color(0.85,0.85,0.88), true, "pedra")
+		caixa(casa, Vector3(3.6,0.8,-2.4), Vector3(1.7,1.6,1.7), Color(0.7,0.52,0.3), true, "madeira")
+		caixa(casa, Vector3(3.6,2.3,-2.4), Vector3(1.4,1.4,1.4), Color(0.76,0.58,0.34), true, "madeira")
+		caixa(casa, Vector3(0,0.7,2.2), Vector3(3.0,1.0,1.2), Color(0.5,0.36,0.2), true, "madeira")
+	else: # sala aberta com sofa e estante
+		caixa(casa, Vector3(-2.6,0.7,-2.8), Vector3(4.2,1.2,1.6), Color(0.62,0.3,0.72), true, "madeira")
+		caixa(casa, Vector3(4.4,1.5,0.8), Vector3(1.0,3.0,4.4), Color(0.55,0.38,0.22), true, "madeira")
+		caixa(casa, Vector3(1.4,0.55,1.8), Vector3(2.2,0.9,1.2), Color(0.66,0.48,0.3), true, "madeira")
+	# caixas do lado de fora para subir no telhado (27)
+	caixa(casa, Vector3(6.8,0.8,-3.4), Vector3(1.8,1.6,1.8), Color(0.7,0.52,0.3), true, "madeira")
+	caixa(casa, Vector3(6.8,2.3,-3.4), Vector3(1.5,1.4,1.5), Color(0.76,0.58,0.34), true, "madeira")
 
 func criar_jogador():
 	jogador = pessoa(COR_LIMA, COR_ROXO_ESCURO)
@@ -393,62 +696,122 @@ func criar_jogador():
 	arma_ponta.translation = Vector3(0, 0.02, 0.78)
 	arma_no.add_child(arma_ponta)
 	arma_no.visible = false
+	# guarda-chuva colorido da queda inicial (26)
+	guarda_chuva = Spatial.new()
+	guarda_chuva.translation = Vector3(0, 2.5, 0)
+	jogador.add_child(guarda_chuva)
+	var copa = cilindro(guarda_chuva, Vector3.ZERO, 1.7, 0.35, COR_CORAL)
+	copa.scale = Vector3(1, 1, 1)
+	cilindro(guarda_chuva, Vector3(0,-0.8,0), 0.05, 1.7, Color(0.2,0.2,0.24))
+	guarda_chuva.visible = false
 	camera = Camera.new()
 	camera.far = 260
 	camera.fov = 70
 	add_child(camera)
 
 func criar_bots():
-	var nomes = ["Rafa", "Luna", "Beto", "Mia", "Enzo", "Valen", "Theo", "Bia", "Gael", "Alice",
-		"Davi", "Sofia", "Miguel", "Laura", "Arthur", "Helena", "Bernardo", "Maria", "Heitor"]
+	# nomes brasileiros originais + personalidade que combina com a cor (37/38)
+	var nomes = ["LunaDoMorro","SeuZeOficial","BiaSemFreio","RafaDaLaje","MiaCapivara",
+		"EnzoPeDePano","ValenDoFarol","TheoSemMedo","GaelDaMata","AliceNoLoot",
+		"DaviPeQuente","SofiaDoPorto","MiguelZica","LauraDaZona","ArthurBolado",
+		"HelenaFirme","BetoDaPedreira","MariaFumaca","HeitorLigeiro"]
+	var personalidades = ["agressivo","medroso","cacador","lootador"]
 	var cores = [COR_CORAL, Color(0.2,0.45,0.95), Color(0.95,0.75,0.15),
 		Color(0.65,0.3,0.9), Color(0.95,0.45,0.1), Color(0.1,0.8,0.8)]
 	for i in range(nomes.size()):
+		var pers = personalidades[i % personalidades.size()]
 		var bot = pessoa(cores[i % cores.size()], Color(0.2, 0.2, 0.24))
-		var angulo = rand_range(0, TAU)
-		var dist = rand_range(55, 175)
-		bot.translation = Vector3(cos(angulo) * dist, 1.15, sin(angulo) * dist)
+		# arminha visivel na mao do bot
+		caixa(bot, Vector3(0.48,0.28,0.5), Vector3(0.12,0.16,0.8), Color(0.13,0.13,0.16), false)
+		# nasce perto de um lugar nomeado, pesado pela qualidade do loot
+		var lug = lugares[randi() % lugares.size()]
+		bot.translation = Vector3(lug["pos"].x + rand_range(-24,24), 1.15, lug["pos"].y + rand_range(-24,24))
+		bot.translation.x = clamp(bot.translation.x, -195, 195)
+		bot.translation.z = clamp(bot.translation.z, -195, 195)
 		bot.set_meta("bot", i)
 		add_child(bot)
 		bots.append({"corpo": bot, "nome": nomes[i], "vida": 100.0, "vivo": true,
-			"cor": cores[i % cores.size()], "flash": 0.0,
-			"alvo": Vector3(rand_range(-150,150), 1.15, rand_range(-150,150)), "troca": rand_range(4, 10)})
+			"cor": cores[i % cores.size()], "flash": 0.0, "personalidade": pers,
+			"estado": "lootear", "alvo": bot.translation, "troca": rand_range(2,6),
+			"pensar": float(i % 10) * 0.03, # pensar em turnos (42)
+			"reacao": 0.0, "viu_jogador": false, "ultima_pos": Vector3.ZERO, "perdeu_tempo": 0.0,
+			"erro_mira": 3.2, "rajada": 0, "pausa_tiro": 0.0, "tiro_timer": 0.0,
+			"alvo_bot": -1, "cura_timer": 0.0, "vel_y": 0.0,
+			"comando": {"mover": Vector3.ZERO, "atirar": false}})
+
+func params_dificuldade():
+	# dificuldade transparente: muda atraso/erro/rajada, nunca vida escondida (41)
+	if dificuldade == 0:
+		return {"reacao": [0.5,0.85], "erro": 4.2, "rajada": [2,4], "pausa": [0.9,1.5], "dano": [2.0,5.0], "acerto": 0.34}
+	elif dificuldade == 2:
+		return {"reacao": [0.2,0.38], "erro": 2.0, "rajada": [5,8], "pausa": [0.45,0.8], "dano": [4.0,9.0], "acerto": 0.62}
+	return {"reacao": [0.3,0.6], "erro": 3.2, "rajada": [3,6], "pausa": [0.65,1.1], "dano": [3.0,7.0], "acerto": 0.48}
+
+func criar_item(tipo, pos):
+	var no = Spatial.new()
+	no.translation = pos
+	add_child(no)
+	if tipo == "arma":
+		caixa(no, Vector3.ZERO, Vector3(1.25, 0.22, 0.3), Color(0.12, 0.12, 0.14), false)
+		caixa(no, Vector3(0.15, -0.22, 0), Vector3(0.22, 0.42, 0.24), Color(0.12,0.12,0.14), false)
+		caixa(no, Vector3(0, 0.16, 0), Vector3(0.5, 0.08, 0.12), COR_LIMA, false)
+	elif tipo == "cura":
+		caixa(no, Vector3.ZERO, Vector3(0.75, 0.55, 0.75), Color(0.95,0.95,0.95), false)
+		caixa(no, Vector3(0, 0.29, 0), Vector3(0.55, 0.05, 0.18), Color(0.9,0.1,0.1), false)
+		caixa(no, Vector3(0, 0.3, 0), Vector3(0.18, 0.05, 0.55), Color(0.9,0.1,0.1), false)
+	elif tipo == "escudo":
+		cilindro(no, Vector3.ZERO, 0.32, 0.8, Color(0.2, 0.65, 1))
+	elif tipo == "caixa": # caixa do eliminado (23)
+		caixa_tex(no, Vector3.ZERO, Vector3(1.0,0.7,1.0), "tabua", false)
+		caixa(no, Vector3(0,0.42,0), Vector3(1.06,0.14,1.06), COR_LIMA, false)
+	else:
+		caixa(no, Vector3.ZERO, Vector3(0.7, 0.45, 0.5), Color(0.25, 0.45, 0.2), false)
+	var anel = MeshInstance.new()
+	var am = CylinderMesh.new()
+	am.top_radius = 0.85; am.bottom_radius = 0.85; am.height = 0.05; am.radial_segments = 18
+	anel.mesh = am
+	var anel_mat = SpatialMaterial.new()
+	anel_mat.albedo_color = Color(COR_CORAL.r, COR_CORAL.g, COR_CORAL.b, 0.4)
+	anel_mat.flags_transparent = true; anel_mat.flags_unshaded = true
+	anel.material_override = anel_mat
+	anel.translation = Vector3(0, -0.48, 0)
+	no.add_child(anel)
+	itens.append({"no": no, "tipo": tipo, "pego": false, "voando": 0.0, "base_y": pos.y})
 
 func criar_loot():
-	var tipos = ["arma", "arma", "municao", "cura", "escudo"]
-	for i in range(45):
-		var tipo = tipos[i % tipos.size()]
-		var no = Spatial.new()
-		no.translation = Vector3(rand_range(-185,185), 0.55, rand_range(-185,185))
-		add_child(no)
-		if tipo == "arma":
-			caixa(no, Vector3.ZERO, Vector3(1.25, 0.22, 0.3), Color(0.12, 0.12, 0.14), false)
-			caixa(no, Vector3(0.15, -0.22, 0), Vector3(0.22, 0.42, 0.24), Color(0.12,0.12,0.14), false)
-			caixa(no, Vector3(0, 0.16, 0), Vector3(0.5, 0.08, 0.12), COR_LIMA, false)
-		elif tipo == "cura":
-			caixa(no, Vector3.ZERO, Vector3(0.75, 0.55, 0.75), Color(0.95,0.95,0.95), false)
-			caixa(no, Vector3(0, 0.29, 0), Vector3(0.55, 0.05, 0.18), Color(0.9,0.1,0.1), false)
-			caixa(no, Vector3(0, 0.3, 0), Vector3(0.18, 0.05, 0.55), Color(0.9,0.1,0.1), false)
-		elif tipo == "escudo":
-			cilindro(no, Vector3.ZERO, 0.32, 0.8, Color(0.2, 0.65, 1))
-		else:
-			caixa(no, Vector3.ZERO, Vector3(0.7, 0.45, 0.5), Color(0.25, 0.45, 0.2), false)
-		# anel de brilho no chao para enxergar o loot de longe
-		var anel = MeshInstance.new()
-		var am = CylinderMesh.new()
-		am.top_radius = 0.85
-		am.bottom_radius = 0.85
-		am.height = 0.05
-		am.radial_segments = 18
-		anel.mesh = am
-		var anel_mat = SpatialMaterial.new()
-		anel_mat.albedo_color = Color(COR_CORAL.r, COR_CORAL.g, COR_CORAL.b, 0.4)
-		anel_mat.flags_transparent = true
-		anel_mat.flags_unshaded = true
-		anel.material_override = anel_mat
-		anel.translation = Vector3(0, -0.48, 0)
-		no.add_child(anel)
-		itens.append({"no": no, "tipo": tipo, "pego": false})
+	# loot proporcional ao risco do lugar (6/25): farol/porto ricos, mata fraca
+	var tabelas = {1: ["cura","municao","municao","cura"],
+		2: ["arma","municao","cura","escudo","municao"],
+		3: ["arma","escudo","arma","cura","escudo","municao"]}
+	for lug in lugares:
+		var qtd = 6 + lug["qualidade"] * 4
+		for i in range(qtd):
+			var tipos = tabelas[lug["qualidade"]]
+			var tipo = tipos[randi() % tipos.size()]
+			var pos = Vector3(lug["pos"].x + rand_range(-26,26), 0.55, lug["pos"].y + rand_range(-26,26))
+			criar_item(tipo, pos)
+	# um pouco de loot espalhado e dentro das casas (interior vale a pena)
+	for i in range(14):
+		criar_item(["arma","municao","cura","escudo"][i % 4],
+			Vector3(rand_range(-185,185), 0.55, rand_range(-185,185)))
+	for i in range(casas_pos.size()):
+		criar_item(["arma","cura","escudo","municao"][i % 4],
+			Vector3(casas_pos[i].x + rand_range(-2,2), 0.8, casas_pos[i].y + rand_range(-2,2)))
+	# baus nos lugares ricos: tampa gira e sai luz (22)
+	for lug in lugares:
+		if lug["qualidade"] < 2: continue
+		var bau = Spatial.new()
+		bau.translation = Vector3(lug["pos"].x + rand_range(-8,8), 0, lug["pos"].y + rand_range(-8,8))
+		bau.rotation_degrees.y = rand_range(0,360)
+		add_child(bau)
+		caixa_tex(bau, Vector3(0,0.5,0), Vector3(1.7,1.0,1.15), "tabua", true)
+		caixa(bau, Vector3(0,0.5,0.6), Vector3(0.35,0.45,0.1), Color(0.95,0.8,0.25), false)
+		var tampa = Spatial.new(); tampa.translation = Vector3(0,1.0,-0.55); bau.add_child(tampa)
+		caixa_tex(tampa, Vector3(0,0.22,0.55), Vector3(1.7,0.45,1.15), "tabua", false)
+		var luz = esfera(bau, Vector3(0,1.25,0), 0.5, Color(1,0.9,0.4))
+		luz.material_override = mat_brilho(Color(1,0.9,0.4))
+		luz.visible = false
+		baus.append({"no": bau, "tampa": tampa, "luz": luz, "aberto": false, "anim": 0.0})
 
 func criar_zona():
 	# parede roxa translucida com borda brilhante (ideia 30)
@@ -560,6 +923,11 @@ func gerar_sons():
 	sons["vitoria"] = som_notas([523, 659, 784, 1046], 0.14, 0.5)
 	sons["derrota"] = som_notas([392, 330, 262], 0.2, 0.45)
 	sons["passaro"] = som_tom(0.16, 2400, 3100, 0.12)
+	sons["zim"] = som_tom(0.42, 150, 62, 0.95, 2) # exagero-assinatura: "ZIM!" grave (100)
+	sons["bau"] = som_notas([392, 587, 784], 0.1, 0.5)
+	sons["top5"] = som_notas([330, 330, 494], 0.13, 0.55)
+	sons["queda"] = som_ruido(0.5, 0.3)
+	sons["porta"] = som_tom(0.16, 190, 130, 0.3, 2)
 	# vento ambiente em loop (ruido bem suavizado)
 	var valores = []
 	var total = 22050 * 2
@@ -632,6 +1000,13 @@ func tocar(nome, volume_db = 0.0, tom_base = 1.0):
 	p.volume_db = volume_db
 	p.pitch_scale = tom_base * rand_range(0.95, 1.05) # variacao de tom +-5% (ideia 3)
 	p.play()
+
+func tocar_distancia(nome, pos, tom_base = 1.0):
+	# mixagem por importancia (73): perto alto, longe abafado e mais grave
+	var dist = jogador.translation.distance_to(pos) if jogador else 0.0
+	var volume = clamp(-4.0 - dist * 0.32, -34.0, -2.0)
+	var tom = tom_base * clamp(1.05 - dist * 0.004, 0.72, 1.05)
+	tocar(nome, volume, tom)
 
 # ---------- interface ----------
 func rotulo(pai, texto, pos, tamanho = 22, cor = COR_TEXTO, contorno = false):
@@ -727,10 +1102,30 @@ func criar_interface():
 	b_alto.connect("pressed", self, "mudar_qualidade", [2])
 	rotulo(menu, "WASD anda - Mouse olha - Botao direito mira - Clique atira (segure p/ rajada)", Vector2(64, 492), 19, COR_TEXTO, true)
 	rotulo(menu, "Shift corre - Espaco pula - Ctrl agacha - H troca o ombro - F3 desempenho - Esc menu", Vector2(64, 520), 19, COR_TEXTO, true)
-	rotulo(menu, "Etapa 2: sensacao do tiro, som, identidade visual e HUD novo.", Vector2(64, 552), 17, Color(0.8,0.88,0.98), true)
+	rotulo(menu, "Etapa 3: lugares nomeados, casas com interior e bots humanos.", Vector2(64, 552), 17, Color(0.8,0.88,0.98), true)
+	# dificuldade escolhivel e transparente (41)
+	rotulo_dificuldade = rotulo(menu, "", Vector2(700, 64), 24, COR_TEXTO, true)
+	var b_treino = botao(menu, "Treino", Vector2(700, 100), Vector2(150, 52))
+	var b_normal = botao(menu, "Normal", Vector2(864, 100), Vector2(150, 52))
+	var b_lenda = botao(menu, "Lenda", Vector2(1028, 100), Vector2(150, 52))
+	b_treino.connect("pressed", self, "mudar_dificuldade", [0])
+	b_normal.connect("pressed", self, "mudar_dificuldade", [1])
+	b_lenda.connect("pressed", self, "mudar_dificuldade", [2])
+	rotulo(menu, "Muda atraso e erro da mira dos bots. Vida deles nao muda escondida.", Vector2(700, 160), 16, Color(0.85,0.92,1), true)
+	# controles do seu jeito + tela confortavel (83/84)
+	rotulo(menu, "CONTROLES E CONFORTO", Vector2(700, 196), 24, COR_LIMA, true)
+	var opcoes = [["sens", "Sensibilidade do mouse"], ["inverter", "Inverter eixo Y"],
+		["mira", "Mira: segurar/alternar"], ["tremida", "Reduzir tremida e flash"],
+		["hud", "Tamanho do HUD"], ["cormira", "Cor da mira"]]
+	for i in range(opcoes.size()):
+		var y = 234 + i * 58
+		rotulo(menu, opcoes[i][1], Vector2(700, y + 10), 19, COR_TEXTO, true)
+		var b = botao(menu, "", Vector2(1010, y), Vector2(168, 48))
+		b.connect("pressed", self, "alternar_config", [opcoes[i][0]])
+		botoes_config[opcoes[i][0]] = b
 	var b_sair = botao(menu, "Sair", Vector2(64, 592), Vector2(180, 52))
 	b_sair.connect("pressed", self, "sair")
-	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair]
+	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda]
 	for b in botoes_menu:
 		b.set_meta("pos_base", b.rect_position)
 
@@ -795,6 +1190,8 @@ func criar_interface():
 	minimapa.rect_size = Vector2(154, 154)
 	minimapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimapa.casas = casas_pos
+	for lug in lugares:
+		minimapa.pois.append([lug["pos"], lug["cor"]])
 	hud.add_child(minimapa)
 	ancorar(minimapa, 1, 0, 1, 0, -174, 16, -20, 170)
 	# vida e escudo embaixo-esquerda
@@ -826,6 +1223,12 @@ func criar_interface():
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pool_danos.append({"rotulo": d, "tempo": 0.0, "pos": Vector3.ZERO, "total": 0.0, "bot": -1})
 	# medidor de desempenho F3 (ideia 80)
+	rotulo_lugar = rotulo(hud, "", Vector2.ZERO, 34, COR_LIMA, true)
+	ancorar(rotulo_lugar, 0.5, 0, 0.5, 0, -320, 128, 320, 176)
+	rotulo_lugar.align = Label.ALIGN_CENTER
+	rotulo_coleta = rotulo(hud, "", Vector2.ZERO, 30, Color(1, 0.92, 0.45), true)
+	ancorar(rotulo_coleta, 0.5, 1, 0.5, 1, -360, -190, 360, -146)
+	rotulo_coleta.align = Label.ALIGN_CENTER
 	rotulo_debug = rotulo(hud, "", Vector2(24, 210), 18, Color(0.6, 1, 0.7), true)
 	rotulo_debug.visible = false
 	hud.visible = false
@@ -860,6 +1263,8 @@ func mostrar_menu():
 	menu_tempo = 0.0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	atualizar_rotulo_grafico()
+	atualizar_rotulos_config()
+	aplicar_conforto()
 
 func comecar():
 	menu.visible = false
@@ -867,8 +1272,19 @@ func comecar():
 	jogando = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	tocar("pegar", -6)
-	mostrar_msg("Boa sorte, amigo! Pegue uma arma e fique na zona.")
-	adicionar_feed("A partida comecou: 20 na ilha!", COR_LIMA)
+	if not modo_teste:
+		# queda inicial: 4 pontos possiveis, guarda-chuva aberto, WASD guia (26)
+		var pontos = [Vector2(-90,-40), Vector2(90,-80), Vector2(-70,110), Vector2(110,80)]
+		var ponto = pontos[randi() % pontos.size()]
+		jogador.translation = Vector3(ponto.x + rand_range(-18,18), 46, ponto.y + rand_range(-18,18))
+		caindo = true
+		velocidade_queda = -3.0
+		guarda_chuva.visible = true
+		tocar("queda", -12)
+		mostrar_msg("Caindo! Use WASD para guiar o guarda-chuva.")
+	else:
+		mostrar_msg("Boa sorte, amigo! Pegue uma arma e fique na zona.")
+	adicionar_feed("A partida comecou: 20 na ilha! Dificuldade " + nomes_dificuldade[dificuldade], COR_LIMA)
 
 func sair():
 	get_tree().quit()
@@ -880,7 +1296,7 @@ func reiniciar():
 func mudar_qualidade(q):
 	qualidade = q
 	aplicar_qualidade()
-	salvar_qualidade()
+	salvar_config()
 	atualizar_rotulo_grafico()
 	tocar("clique", -8)
 
@@ -923,16 +1339,76 @@ func aplicar_qualidade():
 		detalhes[i].visible = float(i) / max(1, detalhes.size()) < mostrar
 	for n in nuvens:
 		n.visible = qualidade > 0
+	if grama_multimesh:
+		grama_multimesh.visible = qualidade > 0
 
-func salvar_qualidade():
+func salvar_config():
 	var cfg = ConfigFile.new()
 	cfg.set_value("graficos", "qualidade", qualidade)
+	cfg.set_value("jogo", "dificuldade", dificuldade)
+	cfg.set_value("controles", "sens", sens_mult)
+	cfg.set_value("controles", "inverter_y", inverter_y)
+	cfg.set_value("controles", "mira_alternar", mira_alternar)
+	cfg.set_value("conforto", "reduzir_tremida", reduzir_tremida)
+	cfg.set_value("conforto", "hud_escala", hud_escala)
+	cfg.set_value("conforto", "cor_mira", indice_cor_mira)
 	cfg.save("user://zim_royale.cfg")
 
-func carregar_qualidade():
+func carregar_config():
 	var cfg = ConfigFile.new()
 	if cfg.load("user://zim_royale.cfg") == OK:
 		qualidade = int(cfg.get_value("graficos", "qualidade", 0))
+		dificuldade = int(cfg.get_value("jogo", "dificuldade", 1))
+		sens_mult = float(cfg.get_value("controles", "sens", 1.0))
+		inverter_y = bool(cfg.get_value("controles", "inverter_y", false))
+		mira_alternar = bool(cfg.get_value("controles", "mira_alternar", false))
+		reduzir_tremida = bool(cfg.get_value("conforto", "reduzir_tremida", false))
+		hud_escala = float(cfg.get_value("conforto", "hud_escala", 1.0))
+		indice_cor_mira = int(cfg.get_value("conforto", "cor_mira", 0))
+
+func mudar_dificuldade(d):
+	dificuldade = d
+	salvar_config()
+	atualizar_rotulos_config()
+	tocar("clique", -8)
+
+func alternar_config(chave):
+	if chave == "sens":
+		sens_mult = 0.7 if sens_mult >= 1.35 else sens_mult + 0.3
+	elif chave == "inverter":
+		inverter_y = not inverter_y
+	elif chave == "mira":
+		mira_alternar = not mira_alternar
+	elif chave == "tremida":
+		reduzir_tremida = not reduzir_tremida
+	elif chave == "hud":
+		hud_escala = 0.85 if hud_escala >= 1.2 else hud_escala + 0.15
+		aplicar_conforto()
+	elif chave == "cormira":
+		indice_cor_mira = (indice_cor_mira + 1) % cores_mira.size()
+		aplicar_conforto()
+	salvar_config()
+	atualizar_rotulos_config()
+	tocar("clique", -8)
+
+func aplicar_conforto():
+	if mira_centro:
+		mira_centro.color = cores_mira[indice_cor_mira]
+	if hud:
+		hud.rect_pivot_offset = get_viewport().get_visible_rect().size * 0.5
+		hud.rect_scale = Vector2(hud_escala, hud_escala)
+
+func atualizar_rotulos_config():
+	if rotulo_dificuldade:
+		rotulo_dificuldade.text = "Bots: " + nomes_dificuldade[dificuldade]
+	if botoes_config.empty():
+		return
+	botoes_config["sens"].text = "%.1fx" % sens_mult
+	botoes_config["inverter"].text = "LIGADO" if inverter_y else "desligado"
+	botoes_config["mira"].text = "alternar" if mira_alternar else "segurar"
+	botoes_config["tremida"].text = "reduzida" if reduzir_tremida else "normal"
+	botoes_config["hud"].text = "%d%%" % int(hud_escala * 100)
+	botoes_config["cormira"].text = ["verde","azul","amarela","rosa"][indice_cor_mira]
 
 func mostrar_msg(texto):
 	rotulo_msg.text = texto
@@ -950,9 +1426,13 @@ func adicionar_feed(texto, cor = COR_TEXTO):
 # ---------- entrada e atualizacao ----------
 func _input(evento):
 	if evento is InputEventMouseMotion and jogando:
-		var sens = 0.0032 if not mirando else 0.0019
+		var sens = (0.0032 if not mirando else 0.0019) * sens_mult
 		cam_yaw -= evento.relative.x * sens
-		cam_pitch = clamp(cam_pitch - evento.relative.y * sens, -1.0, 0.65)
+		var dy = evento.relative.y * (-1.0 if inverter_y else 1.0)
+		cam_pitch = clamp(cam_pitch - dy * sens, -1.0, 0.65)
+	if evento is InputEventMouseButton and jogando and mira_alternar:
+		if evento.button_index == BUTTON_RIGHT and evento.pressed:
+			mirando = not mirando
 	if evento is InputEventKey and evento.pressed and not evento.echo:
 		if evento.scancode == KEY_ESCAPE and jogando:
 			mostrar_menu()
@@ -991,6 +1471,12 @@ func _process(delta):
 	if modo_teste:
 		atualizar_teste(delta)
 	if not jogando:
+		if vitoria_danca and fim.visible:
+			jogador.rotation.y += delta * 3.4
+			jogador.translation.y = 1.15 + abs(sin(OS.get_ticks_msec() * 0.008)) * 0.55
+			camera.translation = jogador.translation + Vector3(cos(OS.get_ticks_msec()*0.0006)*7.0, 2.6, sin(OS.get_ticks_msec()*0.0006)*7.0)
+			camera.look_at(jogador.translation + Vector3(0,0.6,0), Vector3.UP)
+			return
 		if menu.visible:
 			menu_tempo += delta
 			# botoes sobem com easing ao abrir o menu (ideia 67)
@@ -1011,11 +1497,15 @@ func _process(delta):
 	espalhamento = max(0.0, espalhamento - delta * 0.05)
 	recuo = move_toward(recuo, 0.0, delta * 0.14)
 	trauma = max(0.0, trauma - delta * 2.6)
-	mirando = Input.is_mouse_button_pressed(BUTTON_RIGHT)
-	if Input.is_mouse_button_pressed(BUTTON_LEFT):
+	if not mira_alternar:
+		mirando = Input.is_mouse_button_pressed(BUTTON_RIGHT)
+	comando_jogador["mirar"] = mirando
+	comando_jogador["atirar"] = Input.is_mouse_button_pressed(BUTTON_LEFT)
+	if comando_jogador["atirar"] and not caindo:
 		atirar()
 	atualizar_camera(delta)
 	atualizar_hud(delta)
+	atualizar_mundo_e3(delta)
 	pegar_loot()
 	atualizar_zona(delta)
 	atualizar_bots(delta)
@@ -1031,6 +1521,22 @@ func _physics_process(delta):
 	if Input.is_key_pressed(KEY_D): dir += direita
 	if Input.is_key_pressed(KEY_A): dir -= direita
 	dir = dir.normalized()
+	comando_jogador["mover"] = dir
+	comando_jogador["correr"] = Input.is_key_pressed(KEY_SHIFT)
+	comando_jogador["agachar"] = Input.is_key_pressed(KEY_CONTROL) or Input.is_key_pressed(KEY_C)
+	if caindo:
+		# queda guiada pelo guarda-chuva (26)
+		velocidade_queda = move_toward(velocidade_queda, -7.5, delta * 3.0)
+		jogador.move_and_slide(dir * 11.0 + Vector3(0, velocidade_queda, 0), Vector3.UP)
+		jogador.rotation.y = cam_yaw + PI
+		guarda_chuva.rotation_degrees.z = sin(OS.get_ticks_msec() * 0.004) * 7.0
+		if jogador.is_on_floor() or jogador.translation.y <= 1.2:
+			caindo = false
+			guarda_chuva.visible = false
+			impacto(jogador.translation + Vector3(0,-1.05,0), Vector3.UP, "terra")
+			tocar("pouso", -6)
+			mostrar_msg("Pousou! Pegue loot e fique na Mare Roxa.")
+		return
 	agachado = Input.is_key_pressed(KEY_CONTROL) or Input.is_key_pressed(KEY_C)
 	correndo = Input.is_key_pressed(KEY_SHIFT) and not agachado and not mirando
 	var velocidade = 8.0
@@ -1078,6 +1584,77 @@ func _physics_process(delta):
 			passo_timer = 0.36
 			tocar("passo", -16)
 
+func atualizar_mundo_e3(delta):
+	# espuma da agua pulsando (61)
+	for esp in espumas:
+		var base = esp.get_meta("base")
+		var esc = base + sin(OS.get_ticks_msec() * 0.0012 + base) * 2.2
+		esp.scale = Vector3(esc, 1, esc)
+	# telhado some dentro de casa; porta abre ao chegar perto (7/33)
+	for t in telhados:
+		var local = t["casa"].to_local(jogador.translation)
+		t["no"].visible = not (abs(local.x) < 5.6 and abs(local.z) < 4.7 and local.y < 4.4)
+	for porta in portas:
+		var perto = porta["casa"].to_local(jogador.translation).distance_to(Vector3(0,1,4.4)) < 3.2
+		var alvo_aberta = 1.0 if perto else 0.0
+		if perto and porta["aberta"] < 0.05:
+			tocar("porta", -18)
+		porta["aberta"] = move_toward(porta["aberta"], alvo_aberta, delta * 3.2)
+		porta["no"].rotation_degrees.y = -95.0 * porta["aberta"]
+	# corpo do eliminado cai, gira e some (23)
+	for m in mortos_anim:
+		m["tempo"] += delta
+		m["corpo"].rotation_degrees.x = min(88.0, m["tempo"] * 260.0)
+		if m["tempo"] > 0.75:
+			m["corpo"].translation.y -= delta * 1.6
+		if m["tempo"] > 1.35:
+			m["corpo"].visible = false
+	# lugar nomeado atual (25): placa grande no HUD ao entrar
+	var achou = ""
+	for lug in lugares:
+		if Vector2(jogador.translation.x, jogador.translation.z).distance_to(lug["pos"]) < lug["raio"]:
+			achou = lug["nome"]
+			break
+	if achou != lugar_atual:
+		lugar_atual = achou
+		if achou != "":
+			rotulo_lugar.text = achou
+			rotulo_lugar.modulate.a = 1.0
+	if rotulo_lugar.modulate.a > 0:
+		rotulo_lugar.modulate.a = max(0.0, rotulo_lugar.modulate.a - delta * 0.28)
+	if coleta_timer > 0:
+		coleta_timer -= delta
+		if coleta_timer <= 0:
+			rotulo_coleta.text = ""
+	atualizar_resolucao_dinamica(delta)
+
+func atualizar_resolucao_dinamica(delta):
+	# resolucao dinamica automatica (76): mantem liso sem o jogador mexer
+	fps_timer += delta
+	if fps_timer < 1.0:
+		return
+	fps_timer = 0.0
+	var fps = Engine.get_frames_per_second()
+	if fps < 45 and fps > 0:
+		fps_baixo_tempo += 1.0
+	else:
+		fps_baixo_tempo = 0.0
+	var nova = escala_resolucao
+	if fps_baixo_tempo >= 3.0 and escala_resolucao > 0.6:
+		nova = max(0.6, escala_resolucao - 0.05)
+		fps_baixo_tempo = 0.0
+	elif fps > 58 and escala_resolucao < 1.0:
+		nova = min(1.0, escala_resolucao + 0.05)
+	if nova != escala_resolucao:
+		aplicar_escala_resolucao(nova)
+
+func aplicar_escala_resolucao(nova):
+	# Godot 3.3: renderiza internamente menor e estica para a janela (76)
+	escala_resolucao = nova
+	var base = Vector2(1280, 720) * escala_resolucao
+	get_tree().set_screen_stretch(SceneTree.STRETCH_MODE_VIEWPORT,
+		SceneTree.STRETCH_ASPECT_EXPAND, base)
+
 func atualizar_camera(delta):
 	# camera de ombro de verdade (ideia 4): mira aproxima, troca de ombro,
 	# nao atravessa parede e suaviza sem atrasar a mira
@@ -1098,7 +1675,7 @@ func atualizar_camera(delta):
 	camera.look_at(olhar, Vector3.UP)
 	# tremida com peso, sem tremer o HUD (ideia 16)
 	if trauma > 0.001:
-		var forca = trauma * trauma * 0.055
+		var forca = trauma * trauma * 0.055 * (0.3 if reduzir_tremida else 1.0)
 		camera.rotate_object_local(Vector3.RIGHT, rand_range(-forca, forca))
 		camera.rotate_object_local(Vector3.UP, rand_range(-forca, forca))
 	# FOV: mira estreita, corrida abre um pouco (ideias 4 e 21)
@@ -1168,11 +1745,11 @@ func atualizar_hud(delta):
 		minimapa.dir_jogador = Vector2(-sin(cam_yaw), -cos(cam_yaw))
 		minimapa.update()
 	if rotulo_debug.visible:
-		rotulo_debug.text = "FPS %d | desenhos %d | objetos %d | %s" % [
+		rotulo_debug.text = "FPS %d | desenhos %d | objetos %d | %s | resolucao %d%%" % [
 			Engine.get_frames_per_second(),
 			Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_OBJECTS_IN_FRAME),
-			nomes_qualidade[qualidade]]
+			nomes_qualidade[qualidade], int(escala_resolucao * 100)]
 
 func atualizar_efeitos(delta):
 	for t in pool_tracantes:
@@ -1273,30 +1850,65 @@ func mostrar_dano(bot_i, dano, pos, cabeca):
 			dano_agrupado[bot_i] = d
 			return
 
+func aplicar_item(tipo):
+	var nomes_item = {"arma": "Fuzil ZIM", "municao": "Municao +24", "cura": "Kit medico +45",
+		"escudo": "Escudo cheio", "caixa": "Caixa do eliminado: municao e cura"}
+	rotulo_coleta.text = "+ " + nomes_item.get(tipo, tipo)
+	coleta_timer = 1.6
+	tocar("pegar", -5)
+	if tipo == "arma":
+		tem_arma = true
+		arma_no.visible = true
+		municao += 30
+		mostrar_msg("Pegou um fuzil! Segure o clique para rajada.")
+	elif tipo == "municao":
+		municao += 24
+	elif tipo == "cura":
+		vida = min(100, vida + 45)
+	elif tipo == "escudo":
+		escudo = min(50, escudo + 50)
+	elif tipo == "caixa":
+		municao += 18
+		vida = min(100, vida + 30)
+
 func pegar_loot():
 	for item in itens:
 		if item["pego"]:
 			continue
+		if item["voando"] > 0:
+			# item voa pra voce encolhendo (22)
+			item["voando"] += 0.045
+			var alvo = jogador.translation + Vector3(0, 0.4, 0)
+			item["no"].translation = item["no"].translation.linear_interpolate(alvo, min(1.0, item["voando"] * 1.6))
+			var esc = max(0.05, 1.0 - item["voando"])
+			item["no"].scale = Vector3(esc, esc, esc)
+			if item["voando"] >= 0.62:
+				item["pego"] = true
+				item["no"].visible = false
+				aplicar_item(item["tipo"])
+			continue
 		item["no"].rotate_y(0.03)
-		item["no"].translation.y = 0.55 + sin(OS.get_ticks_msec() * 0.004 + item["no"].translation.x) * 0.09
-		if jogador.translation.distance_to(item["no"].translation) < 2.0:
-			item["pego"] = true
-			item["no"].visible = false
-			tocar("pegar", -5)
-			if item["tipo"] == "arma":
-				tem_arma = true
-				arma_no.visible = true
-				municao += 30
-				mostrar_msg("Pegou um fuzil! Segure o clique para rajada.")
-			elif item["tipo"] == "municao":
-				municao += 24
-				mostrar_msg("Pegou municao (+24).")
-			elif item["tipo"] == "cura":
-				vida = min(100, vida + 45)
-				mostrar_msg("Usou kit medico (+45 de vida).")
-			elif item["tipo"] == "escudo":
-				escudo = min(50, escudo + 50)
-				mostrar_msg("Escudo cheio!")
+		item["no"].translation.y = item["base_y"] + sin(OS.get_ticks_msec() * 0.004 + item["no"].translation.x) * 0.09
+		if jogador.translation.distance_to(item["no"].translation) < 2.4:
+			item["voando"] = 0.01
+	# baus: chega perto, tampa gira, luz sai, loot aparece (22)
+	for bau in baus:
+		if bau["aberto"]:
+			if bau["anim"] < 1.0:
+				bau["anim"] = min(1.0, bau["anim"] + 0.03)
+				bau["tampa"].rotation_degrees.x = -105.0 * bau["anim"]
+				bau["luz"].visible = bau["anim"] < 0.9
+				var esc = 1.0 + bau["anim"] * 1.6
+				bau["luz"].scale = Vector3(esc, esc, esc)
+			continue
+		if jogador.translation.distance_to(bau["no"].translation) < 2.6:
+			bau["aberto"] = true
+			tocar("bau", -4)
+			mostrar_msg("Bau aberto! Loot bom pra voce.")
+			var base = bau["no"].translation
+			criar_item("arma", base + Vector3(1.6, 0.55, 0.8))
+			criar_item("escudo", base + Vector3(-1.6, 0.55, 0.8))
+			criar_item("cura", base + Vector3(0, 0.55, 1.9))
 
 # ---------- tiro ----------
 func atirar():
@@ -1314,6 +1926,8 @@ func atirar():
 	tiro_cooldown = 0.13
 	municao -= 1
 	tocar("tiro", -3)
+	ultimo_tiro_pos = jogador.translation # bots ouvem tiro a ate 60m (35)
+	ultimo_tiro_tempo = tempo_partida
 	# espalhamento: mira/agachado/parado espalha menos (ideia 15)
 	var base = 0.0035 if mirando else 0.011
 	if agachado:
@@ -1370,21 +1984,29 @@ func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 			b["corpo"].move_and_collide(empurrao)
 	if b["vida"] <= 0:
 		b["vivo"] = false
-		b["corpo"].visible = false
 		b["corpo"].set_collision_layer(0)
 		b["corpo"].set_collision_mask(0)
+		# cai girando e some em particulas da cor dele; caixa de loot fica (23)
+		mortos_anim.append({"corpo": b["corpo"], "tempo": 0.0, "cor": b["cor"]})
+		impacto(b["corpo"].translation + Vector3(0,0.4,0), Vector3.UP, "corpo")
+		criar_item("caixa", Vector3(b["corpo"].translation.x, 0.55, b["corpo"].translation.z))
 		if foi_jogador:
 			abates += 1
 			hitmarker_timer = 0.35
 			hitmarker.add_color_override("font_color", Color(1, 0.25, 0.2))
 			tocar("eliminacao", -4)
+			tocar("zim", -3) # assinatura do jogo (100)
 			# hit-stop curtinho so na eliminacao (ideia 17)
 			Engine.time_scale = 0.08
 			hitstop_ate = OS.get_ticks_msec() + 55
-			mostrar_msg("Voce eliminou " + b["nome"] + "!")
+			rotulo_coleta.text = "VOCE ELIMINOU " + b["nome"] + "!"
+			coleta_timer = 2.2
+			mostrar_msg("ZIM! Caixa de loot dele ficou no chao.")
 			adicionar_feed("Voce eliminou " + b["nome"], COR_LIMA)
 		else:
 			adicionar_feed(b["nome"] + " caiu na ilha", Color(0.85, 0.88, 0.95))
+			tocar_distancia("eliminacao", b["corpo"].translation, 0.8) # som abafado longe (38/73)
+		checar_top5()
 		verificar_fim()
 
 func danificar_jogador(dano, origem = null):
@@ -1438,54 +2060,227 @@ func atualizar_zona(delta):
 		if int(tempo_partida * 2) % 4 == 0:
 			mostrar_msg("Voce esta fora da zona!")
 
-# ---------- bots (comportamento esperto e a E3; aqui ganham tiro visivel) ----------
+# ---------- bots humanos (ideias 5 e 34-42) ----------
+func bot_enxerga(b, alvo_pos):
+	# percepcao honesta (35): cone de 100 graus + linha de visao de verdade
+	var corpo = b["corpo"]
+	var olho = corpo.translation + Vector3(0, 0.9, 0)
+	var para = alvo_pos - olho
+	var dist = para.length()
+	if dist > 65.0:
+		return false
+	var frente = Vector3(sin(corpo.rotation.y), 0, cos(corpo.rotation.y))
+	var dir_plana = Vector3(para.x, 0, para.z).normalized()
+	if dist > 7.0 and frente.dot(dir_plana) < 0.64: # fora do cone (~100 graus)
+		return false
+	var espaco = get_world().direct_space_state
+	var batida = espaco.intersect_ray(olho, alvo_pos, [corpo])
+	if batida.has("position") and olho.distance_to(batida["position"]) < dist - 1.2:
+		return false # parede no meio: nao ve
+	return true
+
+func bot_pensar(i):
+	# decisao em turnos (42): roda a cada 0,15-0,3s, longe 1x/s
+	var b = bots[i]
+	var corpo = b["corpo"]
+	var dist_jogador = corpo.translation.distance_to(jogador.translation)
+	b["pensar"] = 1.0 if dist_jogador > 120.0 else rand_range(0.15, 0.3)
+	var params = params_dificuldade()
+	# percepcao do jogador com atraso humano (5/36)
+	if bot_enxerga(b, jogador.translation + Vector3(0, 0.4, 0)):
+		if not b["viu_jogador"]:
+			b["reacao"] = rand_range(params["reacao"][0], params["reacao"][1])
+			if b["personalidade"] == "agressivo": b["reacao"] *= 0.7
+			if b["personalidade"] == "medroso": b["reacao"] *= 1.3
+		b["viu_jogador"] = true
+		b["ultima_pos"] = jogador.translation
+		b["perdeu_tempo"] = 0.0
+	else:
+		b["perdeu_tempo"] += b["pensar"]
+		if b["perdeu_tempo"] > 2.0:
+			b["viu_jogador"] = false # perdeu atras da parede: vai a ultima posicao (35)
+	# ouve tiro a 60m e passo a 12m (35)
+	var ouviu = false
+	if tempo_partida - ultimo_tiro_tempo < 1.2 and corpo.translation.distance_to(ultimo_tiro_pos) < 60.0:
+		ouviu = true
+	if dist_jogador < 12.0 and (correndo or not jogador.is_on_floor()):
+		ouviu = true
+	# vida baixa: medroso cura cedo, outros curam escondido (34/37)
+	var limite_cura = 55.0 if b["personalidade"] == "medroso" else 32.0
+	if b["vida"] < limite_cura and b["cura_timer"] <= 0 and not b["viu_jogador"]:
+		b["estado"] = "curar"
+		b["cura_timer"] = 3.0
+		return
+	# estados da partida (34)
+	var dist_centro = Vector2(corpo.translation.x, corpo.translation.z).length()
+	if dist_centro > zona_raio * 0.92:
+		b["estado"] = "fugir_zona"
+		b["alvo"] = Vector3(rand_range(-0.4,0.4), 1.15, rand_range(-0.4,0.4)) * zona_raio
+	elif b["viu_jogador"]:
+		b["estado"] = "combater"
+	elif ouviu and b["personalidade"] in ["agressivo", "cacador"]:
+		b["estado"] = "cacar_som"
+		b["alvo"] = ultimo_tiro_pos if tempo_partida - ultimo_tiro_tempo < 1.2 else jogador.translation
+	elif b["perdeu_tempo"] <= 2.5 and b["ultima_pos"] != Vector3.ZERO and b["estado"] == "combater":
+		b["estado"] = "cacar_som"
+		b["alvo"] = b["ultima_pos"]
+	else:
+		# procura outro bot perto para brigar (39) ou segue looteando/rotacionando
+		b["alvo_bot"] = -1
+		var melhor = 42.0
+		for j in range(bots.size()):
+			if j != i and bots[j]["vivo"]:
+				var d = corpo.translation.distance_to(bots[j]["corpo"].translation)
+				if d < melhor:
+					melhor = d; b["alvo_bot"] = j
+		if b["alvo_bot"] >= 0 and b["personalidade"] != "medroso":
+			b["estado"] = "combater_bot"
+		elif b["estado"] in ["combater", "combater_bot", "cacar_som", "curar"]:
+			b["estado"] = "rotacionar"
+			b["troca"] = 0.0
+	if b["estado"] in ["lootear", "rotacionar"]:
+		b["troca"] -= b["pensar"]
+		if b["troca"] <= 0 or corpo.translation.distance_to(b["alvo"]) < 3.5:
+			b["troca"] = rand_range(7, 13) if b["personalidade"] == "lootador" else rand_range(4, 9)
+			if b["personalidade"] == "lootador" and randf() < 0.65:
+				var lug = lugares[randi() % lugares.size()]
+				b["alvo"] = Vector3(lug["pos"].x + rand_range(-20,20), 1.15, lug["pos"].y + rand_range(-20,20))
+			elif b["personalidade"] == "cacador" and randf() < 0.5:
+				b["alvo"] = Vector3(16 + rand_range(-14,14), 1.15, -20 + rand_range(-14,14)) # fica alto no farol
+			else:
+				var limite = min(zona_raio * 0.85, 180.0)
+				b["alvo"] = Vector3(rand_range(-limite, limite), 1.15, rand_range(-limite, limite))
+
+func bot_atirar(i, alvo_pos, eh_jogador):
+	var b = bots[i]
+	var corpo = b["corpo"]
+	var params = params_dificuldade()
+	var boca = corpo.translation + Vector3(0, 0.35, 0)
+	var peito = alvo_pos + Vector3(0, 0.4, 0)
+	# mira humana (36): erro inicial grande que encolhe; piora se voce se mexe
+	var erro = b["erro_mira"]
+	if eh_jogador and (correndo or not jogador.is_on_floor() or agachado):
+		erro *= 1.7
+	var desvio = Vector3(rand_range(-erro, erro), rand_range(-erro*0.35, erro*0.5), rand_range(-erro, erro))
+	var destino = peito + desvio
+	tracante(boca, destino, Color(1.0, 0.55, 0.4))
+	impacto(boca, (destino - boca).normalized(), "corpo")
+	tocar_distancia("tiro", corpo.translation, 0.82)
+	ultimo_tiro_pos = corpo.translation
+	ultimo_tiro_tempo = tempo_partida
+	b["erro_mira"] = max(0.55, b["erro_mira"] * 0.78) # corrige a mira aos poucos
+	if desvio.length() < 1.15 and randf() < params["acerto"] + 0.35:
+		if eh_jogador:
+			danificar_jogador(rand_range(params["dano"][0], params["dano"][1]), corpo.translation)
+			mostrar_msg(b["nome"] + " esta atirando em voce!")
+		elif b["alvo_bot"] >= 0:
+			danificar_bot(b["alvo_bot"], rand_range(9, 20), false)
+
 func atualizar_bots(delta):
-	dano_bot_cooldown -= delta
 	luta_bots_timer -= delta
 	if luta_bots_timer <= 0:
-		luta_bots_timer = rand_range(7, 13)
-		var vivos = []
+		# longe de voce, a partida anda com resolucao simplificada (39)
+		luta_bots_timer = rand_range(8, 14)
+		var longe = []
 		for i in range(bots.size()):
-			if bots[i]["vivo"]: vivos.append(i)
-		if vivos.size() > 3:
-			danificar_bot(vivos[randi() % vivos.size()], rand_range(35, 70), false)
+			if bots[i]["vivo"] and bots[i]["corpo"].translation.distance_to(jogador.translation) > 110.0:
+				longe.append(i)
+		if longe.size() > 2:
+			var vitima = longe[randi() % longe.size()]
+			var agressor = longe[randi() % longe.size()]
+			if agressor != vitima:
+				adicionar_feed(bots[agressor]["nome"] + " x " + bots[vitima]["nome"] + " longe daqui", Color(0.8,0.85,0.95))
+				danificar_bot(vitima, rand_range(30, 65), false)
 	for i in range(bots.size()):
 		var b = bots[i]
 		if not b["vivo"]:
 			continue
 		var corpo = b["corpo"]
+		b["pensar"] -= delta
+		if b["pensar"] <= 0:
+			bot_pensar(i)
+		b["reacao"] = max(0.0, b["reacao"] - delta)
+		b["pausa_tiro"] -= delta
+		b["tiro_timer"] -= delta
+		# dano da zona
 		var dist_centro = Vector2(corpo.translation.x, corpo.translation.z).length()
 		if dist_centro > zona_raio:
-			b["alvo"] = Vector3(rand_range(-0.5,0.5), 1.15, rand_range(-0.5,0.5)) * zona_raio * 0.7
 			b["vida"] -= delta * 3.0
 			if b["vida"] <= 0:
 				danificar_bot(i, 999, false)
 				continue
-		b["troca"] -= delta
-		if b["troca"] <= 0 or corpo.translation.distance_to(b["alvo"]) < 3.0:
-			b["troca"] = rand_range(5, 11)
-			var limite = min(zona_raio * 0.85, 180.0)
-			b["alvo"] = Vector3(rand_range(-limite, limite), 1.15, rand_range(-limite, limite))
-		var dir = b["alvo"] - corpo.translation
+		# cura escondido (34)
+		if b["estado"] == "curar":
+			b["cura_timer"] -= delta
+			b["vida"] = min(100.0, b["vida"] + delta * 16.0)
+			if b["cura_timer"] <= 0:
+				b["estado"] = "rotacionar"; b["troca"] = 0.0
+			continue
+		# destino conforme o estado; comando igual ao do jogador (93)
+		var destino = b["alvo"]
+		var velocidade = 5.2
+		if b["estado"] == "fugir_zona":
+			velocidade = 7.4
+		elif b["estado"] == "combater":
+			destino = jogador.translation
+			velocidade = 6.4 if b["personalidade"] == "agressivo" else 4.6
+			var d = corpo.translation.distance_to(jogador.translation)
+			var distancia_ideal = 26.0 if b["personalidade"] == "cacador" else 15.0
+			if d < distancia_ideal:
+				destino = corpo.translation + (corpo.translation - jogador.translation).normalized() * 8.0
+		elif b["estado"] == "combater_bot" and b["alvo_bot"] >= 0 and bots[b["alvo_bot"]]["vivo"]:
+			destino = bots[b["alvo_bot"]]["corpo"].translation
+			velocidade = 6.0
+		var dir = destino - corpo.translation
 		dir.y = 0
-		if dir.length() > 0.5:
-			dir = dir.normalized()
-			corpo.move_and_slide(dir * 5.2 + Vector3(0, -4, 0), Vector3.UP)
-			corpo.rotation.y = atan2(dir.x, dir.z)
-		var dist_jogador = corpo.translation.distance_to(jogador.translation)
-		if dist_jogador < 34.0 and dano_bot_cooldown <= 0:
-			dano_bot_cooldown = 1.4
-			# tiro do bot visivel e audivel, com volume pela distancia
-			var boca = corpo.translation + Vector3(0, 0.35, 0)
-			var peito = jogador.translation + Vector3(0, 0.4, 0)
-			var acertou = randf() < 0.55
-			var destino = peito if acertou else peito + Vector3(rand_range(-2.2, 2.2), rand_range(-0.6, 1.4), rand_range(-2.2, 2.2))
-			tracante(boca, destino, Color(1.0, 0.55, 0.4))
-			impacto(boca, (destino - boca).normalized(), "corpo")
-			tocar("tiro", clamp(-26.0 + (34.0 - dist_jogador) * 0.55, -26, -8), 0.82)
-			if acertou:
-				danificar_jogador(rand_range(3, 8), corpo.translation)
-				mostrar_msg(b["nome"] + " esta atirando em voce!")
+		b["comando"]["mover"] = dir.normalized() if dir.length() > 2.2 else Vector3.ZERO
+		b["comando"]["atirar"] = false
+		if b["comando"]["mover"].length() > 0.1:
+			var passo = b["comando"]["mover"] * velocidade
+			corpo.move_and_slide(passo + Vector3(0, -6, 0), Vector3.UP)
+			corpo.rotation.y = lerp_angle(corpo.rotation.y, atan2(passo.x, passo.z), min(1.0, delta * 7.0))
+		elif b["estado"] == "combater":
+			var para = jogador.translation - corpo.translation
+			corpo.rotation.y = lerp_angle(corpo.rotation.y, atan2(para.x, para.z), min(1.0, delta * 9.0))
+		# tiro em rajadas curtas com pausa, so depois da reacao (5/36)
+		var alvo_tiro = null
+		var eh_jogador = false
+		if b["estado"] == "combater" and b["viu_jogador"] and b["reacao"] <= 0:
+			alvo_tiro = jogador.translation; eh_jogador = true
+		elif b["estado"] == "combater_bot" and b["alvo_bot"] >= 0 and bots[b["alvo_bot"]]["vivo"]:
+			var outro = bots[b["alvo_bot"]]["corpo"]
+			if corpo.translation.distance_to(outro.translation) < 40.0 and bot_enxerga(b, outro.translation):
+				alvo_tiro = outro.translation
+		if alvo_tiro != null and b["pausa_tiro"] <= 0 and b["tiro_timer"] <= 0:
+			var params = params_dificuldade()
+			if b["rajada"] <= 0:
+				b["rajada"] = int(rand_range(params["rajada"][0], params["rajada"][1] + 1))
+				b["erro_mira"] = params["erro"] * rand_range(0.85, 1.2)
+			b["comando"]["atirar"] = true
+			bot_atirar(i, alvo_tiro, eh_jogador)
+			b["rajada"] -= 1
+			b["tiro_timer"] = 0.16
+			if b["rajada"] <= 0:
+				b["pausa_tiro"] = rand_range(params["pausa"][0], params["pausa"][1])
+
+func vivos_total():
+	var v = 1
+	for b in bots:
+		if b["vivo"]: v += 1
+	return v
+
+func checar_top5():
+	# climax nos ultimos 5 (24): aviso, som tenso e zona acelera
+	if top5_avisado or not jogando:
+		return
+	if vivos_total() <= 5:
+		top5_avisado = true
+		tocar("top5", -3)
+		rotulo_coleta.text = "TOP 5! A Mare Roxa aperta..."
+		coleta_timer = 2.6
+		adicionar_feed("TOP 5: so os brabos sobraram", COR_CORAL)
+		if not zona_encolhendo:
+			zona_tempo = min(zona_tempo, 8.0)
 
 func verificar_fim():
 	for b in bots:
@@ -1512,6 +2307,31 @@ func fim_de_partida(venceu):
 		titulo.add_color_override("font_color", COR_LIMA)
 		rotulo_fim_detalhe.text = "Ultimo de pe na Ilha Final!\nAbates: %d   Tempo: %d:%02d" % [abates, minutos, segundos]
 		tocar("vitoria", -4)
+		tocar("zim", -5)
+		vitoria_danca = true
+		if confete == null:
+			confete = CPUParticles.new()
+			confete.amount = 140
+			confete.lifetime = 2.4
+			confete.one_shot = false
+			confete.direction = Vector3(0,1,0)
+			confete.spread = 42.0
+			confete.gravity = Vector3(0,-5.5,0)
+			confete.initial_velocity = 8.5
+			confete.scale_amount = 0.11
+			var cubinho = CubeMesh.new()
+			cubinho.size = Vector3(0.11,0.11,0.11)
+			cubinho.material = mat_brilho(COR_LIMA)
+			confete.mesh = cubinho
+			add_child(confete)
+		confete.translation = jogador.translation + Vector3(0, 2.2, 0)
+		confete.emitting = true
+		# foto da vitoria salva (99), se o aparelho deixar
+		if not modo_teste:
+			var img = get_viewport().get_texture().get_data()
+			if img:
+				img.flip_y()
+				img.save_png("user://zim_vitoria.png")
 	else:
 		# derrota leve e engracada, com a posicao (ideia 98)
 		var frases = ["A ilha venceu dessa vez, amigo.",
@@ -1532,16 +2352,44 @@ func atualizar_teste(delta):
 		bots[0]["corpo"].translation = jogador.translation + Vector3(1.05, 0, -12)
 		bots[0]["alvo"] = bots[0]["corpo"].translation + Vector3(0, 0, -40)
 		bots[0]["troca"] = 99.0
+		bots[0]["pensar"] = 99.0
 	if teste_etapa == 0 and teste_tempo > 0.4:
 		teste_etapa = 1
-		# coloca um bot na frente e mira nele
 		var b = bots[0]
 		b["corpo"].translation = jogador.translation + Vector3(1.05, 0, -12)
 		b["alvo"] = b["corpo"].translation
 		b["troca"] = 99.0
+		b["pensar"] = 99.0
 		cam_yaw = 0.0
-		cam_pitch = 0.15 # mira na altura do bot
+		cam_pitch = 0.15
 		atualizar_camera(1.0)
+		# E3: lugares nomeados, casas com interior, baus, multimesh
+		print("ZIM_TESTE_E3: lugares=", lugares.size(), " telhados=", telhados.size(),
+			" portas=", portas.size(), " baus=", baus.size(),
+			" grama_multimesh=", grama_multimesh != null, " itens=", itens.size())
+		# parede da casa bloqueia tiro e a porta e vao livre (7/33)
+		var casa0 = telhados[0]["casa"]
+		var espaco = get_world().direct_space_state
+		var de_fora = casa0.to_global(Vector3(-3.6, 2.0, 9.0))
+		var pra_dentro = casa0.to_global(Vector3(-3.6, 2.0, 0.0))
+		var batida_parede = espaco.intersect_ray(de_fora, pra_dentro, [jogador])
+		var de_porta = casa0.to_global(Vector3(0, 1.6, 9.0))
+		var pra_porta = casa0.to_global(Vector3(0, 1.6, 0.0))
+		var batida_porta = espaco.intersect_ray(de_porta, pra_porta, [jogador])
+		print("ZIM_TESTE_E3: parede_bloqueia=", batida_parede.has("position"),
+			" porta_livre=", not batida_porta.has("position"))
+		# percepcao honesta: de costas nao ve; de frente ve, mas com atraso (5/35)
+		var b1 = bots[1]
+		b1["corpo"].translation = jogador.translation + Vector3(0, 0, -18)
+		b1["corpo"].rotation.y = PI # de costas para o jogador (jogador esta em +Z dele)
+		var ve_costas = bot_enxerga(b1, jogador.translation + Vector3(0,0.4,0))
+		b1["corpo"].rotation.y = 0.0 # de frente
+		var ve_frente = bot_enxerga(b1, jogador.translation + Vector3(0,0.4,0))
+		b1["viu_jogador"] = false
+		bot_pensar(1)
+		print("ZIM_TESTE_E3: ve_costas=", ve_costas, " ve_frente=", ve_frente,
+			" reacao_atraso=", b1["reacao"], " estado=", b1["estado"],
+			" personalidade=", b1["personalidade"], " nome=", b1["nome"])
 		print("ZIM_TESTE: atirando no bot da frente")
 	elif teste_etapa == 1 and teste_tempo > 0.9:
 		teste_etapa = 2
@@ -1550,20 +2398,32 @@ func atualizar_teste(delta):
 			tiro_cooldown = 0.0
 			espalhamento = 0.0
 			atirar()
-		print("ZIM_TESTE: vida do bot0=", bots[0]["vida"], " abates=", abates)
+		print("ZIM_TESTE: vida do bot0=", bots[0]["vida"], " abates=", abates,
+			" caixa_loot=", itens[itens.size()-1]["tipo"])
 	elif teste_etapa == 2 and teste_tempo > 1.3:
 		teste_etapa = 3
 		danificar_jogador(12.0, jogador.translation + Vector3(6, 0, 0))
 		mudar_qualidade(2)
 		mudar_qualidade(0)
+		mudar_dificuldade(2)
+		mudar_dificuldade(1)
+		alternar_config("tremida")
+		alternar_config("tremida")
+		aplicar_escala_resolucao(0.8)
+		aplicar_escala_resolucao(1.0)
 		rotulo_debug.visible = true
-		zona_tempo = 0.01 # forca a zona a encolher
+		zona_tempo = 0.01
+		# top5: deixa so 4 bots vivos e confere o aviso (24)
+		for i in range(4, bots.size()):
+			if bots[i]["vivo"]:
+				bots[i]["vida"] = 1.0
+				danificar_bot(i, 999, false)
+		print("ZIM_TESTE_E3: top5=", top5_avisado, " vivos=", vivos_total(),
+			" comando_chaves=", comando_jogador.keys().size(),
+			" dificuldade=", nomes_dificuldade[dificuldade])
 		print("ZIM_TESTE: vida jogador=", vida, " qualidade ok")
 	elif teste_etapa == 3 and teste_tempo > 2.6:
 		teste_etapa = 4
-		var vivos = 0
-		for b in bots:
-			if b["vivo"]: vivos += 1
-		print("ZIM_TESTE_OK vivos=", vivos, " abates=", abates, " zona_raio=", zona_raio,
+		print("ZIM_TESTE_OK vivos=", vivos_total(), " abates=", abates, " zona_raio=", zona_raio,
 			" fase=", zona_fase, " municao=", municao)
 		get_tree().quit()
