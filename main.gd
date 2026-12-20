@@ -1,6 +1,7 @@
 extends Spatial
-# ZIM ROYALE - Etapa 4: armas com nome, raridades, acessorios, granadas,
-# cura com tempo, rio, eventos, tutorial/treino e toque (sobre E1-E3).
+# ZIM ROYALE - Etapa 5: lobby com personagem, Zins, nivel/titulo, Trilha ZIM,
+# loja so com moeda jogando, skins/emotes originais, missoes e save com backup
+# (sobre E1-E4: armas, raridades, granadas, rio, eventos, tutorial/toque).
 # Jogo original inspirado no genero battle royale, sem copiar nenhum jogo.
 # Tudo gerado por codigo (inclusive os sons), leve para PC fraco (Godot 3.3 GLES2).
 
@@ -233,6 +234,110 @@ var toque_olhar_ultimo = Vector2.ZERO
 var toque_base = null
 var atirar_anterior = false
 var acessorios_guardados = []
+# ---- Etapa 5: lobby, Zins, Trilha, loja, skins, emotes, missoes (10, 51-58, 69) ----
+# Economia 100% gratis: Zins so nascem jogando; nada de dinheiro real,
+# caixa aleatoria ou escassez falsa. Precos fixos e loja permanente.
+var SKINS = [
+	{"id":"padrao","nome":"Aventureiro da Ilha","preco":0,"corpo":Color(0.55,0.95,0.25),"calca":Color(0.13,0.08,0.24),"chapeu":"bone","cor_chapeu":Color(0.32,0.16,0.55),"desc":"O visual classico do ZIM."},
+	{"id":"pescador","nome":"Pescador de Rio","preco":150,"corpo":Color(0.95,0.8,0.3),"calca":Color(0.15,0.4,0.55),"chapeu":"palha","cor_chapeu":Color(0.93,0.82,0.55),"desc":"Conhece cada respingo do Rio do Respingo."},
+	{"id":"festa","nome":"Festa Junina","preco":200,"corpo":Color(0.95,0.35,0.3),"calca":Color(0.2,0.35,0.85),"chapeu":"palha","cor_chapeu":Color(0.85,0.65,0.3),"desc":"Quadrilha na pracinha da Vila Barro Alto."},
+	{"id":"exploradora","nome":"Exploradora do Cerrado","preco":250,"corpo":Color(0.45,0.6,0.25),"calca":Color(0.55,0.42,0.25),"chapeu":"bone","cor_chapeu":Color(0.35,0.45,0.2),"desc":"Mata Fechada nao guarda segredo dela."},
+	{"id":"robo","nome":"Robo de Lata","preco":300,"corpo":Color(0.72,0.76,0.82),"calca":Color(0.4,0.44,0.52),"chapeu":"antena","cor_chapeu":Color(1,0.45,0.35),"desc":"Montado com latas do Porto das Latas."},
+	{"id":"pirata","nome":"Pirata de Lago","preco":350,"corpo":Color(0.25,0.2,0.35),"calca":Color(0.15,0.12,0.2),"chapeu":"pirata","cor_chapeu":Color(0.1,0.1,0.14),"desc":"Capitao do S.S. ZIM encalhado."},
+	{"id":"astronauta","nome":"Astronauta de Papelao","preco":500,"corpo":Color(0.95,0.95,0.97),"calca":Color(0.85,0.82,0.78),"chapeu":"capacete","cor_chapeu":Color(0.55,0.85,1),"desc":"A caixa era grande. O sonho, maior."}]
+var EMOTES = [
+	{"id":"acenar","nome":"Acenar","preco":0,"desc":"Oi, amigo!"},
+	{"id":"sentar","nome":"Sentar e descansar","preco":80,"desc":"Pausa merecida na pracinha."},
+	{"id":"coracao","nome":"Mostrar coracao","preco":120,"desc":"Carinho sem gastar um Zin."},
+	{"id":"danca","nome":"Danca de 2 tempos","preco":180,"desc":"Dois pulinhos e um giro, com som."}]
+var progresso = {}
+var lobby_personagem = null
+var lobby_pos = Vector3(26, 1.15, 64)
+var painel_e5 = null
+var painel_titulo = null
+var painel_conteudo = null
+var painel_msg = null
+var rotulo_lobby_info = null
+var rotulo_fim_recompensa = null
+var recompensa_partida = {"zins":0,"xp":0,"posicao":0}
+var recompensa_anim = 0.0
+var recompensa_dada = false
+var skin_preview = ""
+var emote_atual = ""
+var emote_tempo = 0.0
+var emote_no = null # personagem fazendo o emote (jogador ou lobby)
+var coracao_no = null
+var roda_emotes = null
+var fonte_titulo_dados = null
+
+# icones desenhados por codigo no mesmo estilo (ideia 69): contorno grosso,
+# 2 cores, nada de emoji solto. Tipos: moeda, coracao, escudo, bala, bau,
+# granada, estrela, trofeu.
+class Icone:
+	extends Control
+	var tipo = "moeda"
+	func _init(t = "moeda"):
+		tipo = t
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw():
+		var c = rect_size * 0.5
+		var r = min(rect_size.x, rect_size.y) * 0.42
+		var escuro = Color(0.08, 0.1, 0.14)
+		if tipo == "moeda":
+			draw_circle(c, r, escuro)
+			draw_circle(c, r * 0.86, Color(1, 0.8, 0.2))
+			draw_circle(c, r * 0.55, Color(1, 0.9, 0.4))
+			draw_arc(c, r * 0.55, 0, TAU, 20, escuro, 2.0)
+		elif tipo == "coracao":
+			draw_circle(c + Vector2(-r * 0.42, -r * 0.3), r * 0.52, escuro)
+			draw_circle(c + Vector2(r * 0.42, -r * 0.3), r * 0.52, escuro)
+			draw_colored_polygon(PoolVector2Array([c + Vector2(-r * 0.95, -r * 0.1),
+				c + Vector2(r * 0.95, -r * 0.1), c + Vector2(0, r * 1.0)]), escuro)
+			draw_circle(c + Vector2(-r * 0.42, -r * 0.3), r * 0.4, Color(1, 0.3, 0.4))
+			draw_circle(c + Vector2(r * 0.42, -r * 0.3), r * 0.4, Color(1, 0.3, 0.4))
+			draw_colored_polygon(PoolVector2Array([c + Vector2(-r * 0.8, -r * 0.05),
+				c + Vector2(r * 0.8, -r * 0.05), c + Vector2(0, r * 0.85)]), Color(1, 0.3, 0.4))
+		elif tipo == "escudo":
+			var pts = PoolVector2Array([c + Vector2(-r * 0.8, -r * 0.9), c + Vector2(r * 0.8, -r * 0.9),
+				c + Vector2(r * 0.8, r * 0.1), c + Vector2(0, r * 1.0), c + Vector2(-r * 0.8, r * 0.1)])
+			draw_colored_polygon(pts, escuro)
+			var pts2 = PoolVector2Array()
+			for p in pts:
+				pts2.append(c + (p - c) * 0.8)
+			draw_colored_polygon(pts2, Color(0.25, 0.65, 1.0))
+		elif tipo == "bala":
+			draw_rect(Rect2(c + Vector2(-r * 0.35, -r * 0.1), Vector2(r * 0.7, r * 1.0)), escuro)
+			draw_colored_polygon(PoolVector2Array([c + Vector2(-r * 0.35, -r * 0.1),
+				c + Vector2(r * 0.35, -r * 0.1), c + Vector2(0, -r * 1.0)]), escuro)
+			draw_rect(Rect2(c + Vector2(-r * 0.24, 0), Vector2(r * 0.48, r * 0.78)), Color(1, 0.8, 0.2))
+		elif tipo == "bau":
+			draw_rect(Rect2(c + Vector2(-r, -r * 0.2), Vector2(r * 2, r * 1.1)), escuro)
+			draw_rect(Rect2(c + Vector2(-r * 0.88, -r * 0.08), Vector2(r * 1.76, r * 0.86)), Color(0.72, 0.5, 0.3))
+			draw_arc(c + Vector2(0, -r * 0.2), r * 0.92, PI, TAU, 16, escuro, r * 0.34)
+			draw_rect(Rect2(c + Vector2(-r * 0.18, -r * 0.25), Vector2(r * 0.36, r * 0.5)), Color(1, 0.85, 0.25))
+		elif tipo == "granada":
+			draw_circle(c + Vector2(0, r * 0.25), r * 0.75, escuro)
+			draw_circle(c + Vector2(0, r * 0.25), r * 0.62, Color(0.3, 0.55, 0.3))
+			draw_rect(Rect2(c + Vector2(-r * 0.2, -r * 0.95), Vector2(r * 0.4, r * 0.45)), escuro)
+			draw_arc(c + Vector2(r * 0.45, -r * 0.8), r * 0.3, 0, TAU, 14, Color(0.8, 0.85, 0.9), 2.5)
+		elif tipo == "estrela":
+			var pts = PoolVector2Array()
+			for i in range(10):
+				var ang = -PI / 2.0 + i * PI / 5.0
+				var rr = r if i % 2 == 0 else r * 0.48
+				pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
+			draw_colored_polygon(pts, escuro)
+			var pts2 = PoolVector2Array()
+			for p in pts:
+				pts2.append(c + (p - c) * 0.82)
+			draw_colored_polygon(pts2, Color(1, 0.85, 0.25))
+		elif tipo == "trofeu":
+			draw_rect(Rect2(c + Vector2(-r * 0.55, -r * 0.95), Vector2(r * 1.1, r * 1.05)), escuro)
+			draw_rect(Rect2(c + Vector2(-r * 0.44, -r * 0.84), Vector2(r * 0.88, r * 0.84)), Color(1, 0.8, 0.2))
+			draw_arc(c + Vector2(-r * 0.72, -r * 0.55), r * 0.3, PI * 0.5, PI * 1.5, 12, escuro, 3.0)
+			draw_arc(c + Vector2(r * 0.72, -r * 0.55), r * 0.3, -PI * 0.5, PI * 0.5, 12, escuro, 3.0)
+			draw_rect(Rect2(c + Vector2(-r * 0.14, r * 0.1), Vector2(r * 0.28, r * 0.45)), escuro)
+			draw_rect(Rect2(c + Vector2(-r * 0.5, r * 0.55), Vector2(r, r * 0.3)), escuro)
 
 # minimapa desenhado por codigo (ideia 68)
 class Minimapa:
@@ -269,6 +374,12 @@ class Minimapa:
 func _ready():
 	randomize()
 	modo_teste = "--zim-teste" in OS.get_cmdline_args()
+	if modo_teste:
+		# teste usa save separado e comeca do zero, sem tocar no progresso real
+		var dir_teste = Directory.new()
+		dir_teste.remove(caminho_progresso())
+		dir_teste.remove(caminho_progresso() + ".bak")
+	carregar_progresso()
 	carregar_config()
 	gerar_sons()
 	criar_mundo()
@@ -280,6 +391,8 @@ func _ready():
 	criar_zona()
 	criar_pools()
 	criar_interface()
+	criar_lobby()
+	aplicar_skin(jogador, progresso["skin_equipada"])
 	aplicar_qualidade()
 	mostrar_menu()
 	if modo_teste:
@@ -393,11 +506,12 @@ func pessoa(corpo_cor, calca_cor):
 	tronco.material_override = mat(corpo_cor)
 	tronco.translation = Vector3(0, 0.15, 0)
 	corpo.add_child(tronco)
-	esfera(corpo, Vector3(0, 0.95, 0), 0.27, Color(0.96, 0.76, 0.58))
-	caixa(corpo, Vector3(-0.18, -0.72, 0), Vector3(0.24, 0.62, 0.26), calca_cor, false)
-	caixa(corpo, Vector3(0.18, -0.72, 0), Vector3(0.24, 0.62, 0.26), calca_cor, false)
-	caixa(corpo, Vector3(-0.5, 0.12, 0), Vector3(0.2, 0.72, 0.22), corpo_cor, false)
-	caixa(corpo, Vector3(0.5, 0.12, 0), Vector3(0.2, 0.72, 0.22), corpo_cor, false)
+	var cabeca = esfera(corpo, Vector3(0, 0.95, 0), 0.27, Color(0.96, 0.76, 0.58))
+	cabeca.name = "Cabeca"
+	caixa(corpo, Vector3(-0.18, -0.72, 0), Vector3(0.24, 0.62, 0.26), calca_cor, false).name = "PernaE"
+	caixa(corpo, Vector3(0.18, -0.72, 0), Vector3(0.24, 0.62, 0.26), calca_cor, false).name = "PernaD"
+	caixa(corpo, Vector3(-0.5, 0.12, 0), Vector3(0.2, 0.72, 0.22), corpo_cor, false).name = "BracoE"
+	caixa(corpo, Vector3(0.5, 0.12, 0), Vector3(0.2, 0.72, 0.22), corpo_cor, false).name = "BracoD"
 	sombra_falsa(corpo, 0.55)
 	return corpo
 
@@ -453,9 +567,7 @@ func placa(pai, pos, texto, cor = COR_TEXTO, tamanho = 64):
 	l.align = Label.ALIGN_CENTER
 	l.valign = Label.VALIGN_CENTER
 	l.rect_size = vp.size
-	var fonte = DynamicFont.new()
-	fonte.size = min(tamanho, 58)
-	l.add_font_override("font", fonte)
+	l.add_font_override("font", fonte_jogo(min(tamanho, 58)))
 	l.add_color_override("font_color", cor)
 	l.add_constant_override("outline_size", 10)
 	l.add_color_override("font_outline_color", Color(0.06,0.08,0.12))
@@ -1224,14 +1336,23 @@ func tocar_distancia(nome, pos, tom_base = 1.0):
 	tocar(nome, volume, tom)
 
 # ---------- interface ----------
+func fonte_jogo(tamanho):
+	# fonte propria com cara de jogo (ideia 66): Lilita One, licenca OFL,
+	# arquivo em fontes/ com a licenca junto (ver CREDITOS no README)
+	if fonte_titulo_dados == null:
+		fonte_titulo_dados = DynamicFontData.new()
+		fonte_titulo_dados.font_path = "res://fontes/LilitaOne-Regular.ttf"
+	var fonte = DynamicFont.new()
+	fonte.font_data = fonte_titulo_dados
+	fonte.size = tamanho
+	return fonte
+
 func rotulo(pai, texto, pos, tamanho = 22, cor = COR_TEXTO, contorno = false):
 	var l = Label.new()
 	l.text = texto
 	l.rect_position = pos
 	l.add_color_override("font_color", cor)
-	var fonte = DynamicFont.new()
-	fonte.size = tamanho
-	l.add_font_override("font", fonte)
+	l.add_font_override("font", fonte_jogo(tamanho))
 	if contorno:
 		l.add_constant_override("outline_size", 7)
 		l.add_color_override("font_outline_color", Color(0.05, 0.08, 0.05, 0.9))
@@ -1264,9 +1385,7 @@ func botao(pai, texto, pos, tam, cor_fundo = null, cor_texto = COR_TEXTO):
 	b.rect_position = pos
 	b.rect_size = tam
 	b.rect_pivot_offset = tam * 0.5
-	var fonte_b = DynamicFont.new()
-	fonte_b.size = 27
-	b.add_font_override("font", fonte_b)
+	b.add_font_override("font", fonte_jogo(27))
 	b.add_color_override("font_color", cor_texto)
 	b.add_color_override("font_color_hover", cor_texto)
 	var fundo = cor_fundo if cor_fundo != null else Color(0.1, 0.14, 0.2, 0.88)
@@ -1315,9 +1434,21 @@ func criar_interface():
 	b_baixo.connect("pressed", self, "mudar_qualidade", [0])
 	b_medio.connect("pressed", self, "mudar_qualidade", [1])
 	b_alto.connect("pressed", self, "mudar_qualidade", [2])
-	rotulo(menu, "WASD anda - Mouse olha - Botao direito mira - Clique atira (segure p/ rajada)", Vector2(64, 492), 19, COR_TEXTO, true)
-	rotulo(menu, "1/2/3 arma - R recarrega - G granada (Q troca) - 4/5 cura - 6/7 escudo - E tirolesa - V skate - F mola", Vector2(64, 520), 18, COR_TEXTO, true)
-	rotulo(menu, "Etapa 4: 6 armas com nome, raridades, granadas, rio e eventos.", Vector2(64, 552), 17, Color(0.8,0.88,0.98), true)
+	# lobby que e o jogo (10): Zins/nivel visiveis + loja/trilha/missoes/perfil
+	var icone_moeda = Icone.new("moeda")
+	icone_moeda.rect_position = Vector2(64, 478)
+	icone_moeda.rect_size = Vector2(34, 34)
+	menu.add_child(icone_moeda)
+	rotulo_lobby_info = rotulo(menu, "", Vector2(106, 478), 24, Color(1, 0.88, 0.4), true)
+	var b_loja = botao(menu, "LOJA", Vector2(64, 520), Vector2(128, 54))
+	var b_trilha = botao(menu, "TRILHA ZIM", Vector2(202, 520), Vector2(168, 54))
+	var b_missoes = botao(menu, "MISSOES", Vector2(380, 520), Vector2(150, 54))
+	var b_perfil = botao(menu, "PERFIL", Vector2(540, 520), Vector2(128, 54))
+	b_loja.connect("pressed", self, "abrir_painel_e5", ["loja"])
+	b_trilha.connect("pressed", self, "abrir_painel_e5", ["trilha"])
+	b_missoes.connect("pressed", self, "abrir_painel_e5", ["missoes"])
+	b_perfil.connect("pressed", self, "abrir_painel_e5", ["perfil"])
+	rotulo(menu, "WASD anda - Mouse olha - Botao direito mira - Clique atira - B emotes", Vector2(64, 578), 17, Color(0.8,0.88,0.98), true)
 	var b_tutorial = botao(menu, "TUTORIAL", Vector2(262, 592), Vector2(220, 52))
 	b_tutorial.connect("pressed", self, "comecar_especial", ["tutorial"])
 	var b_treino_tiro = botao(menu, "TREINO DE TIRO", Vector2(498, 592), Vector2(260, 52))
@@ -1351,7 +1482,10 @@ func criar_interface():
 		opcoes.append(extra)
 	var b_sair = botao(menu, "Sair", Vector2(64, 592), Vector2(180, 52))
 	b_sair.connect("pressed", self, "sair")
-	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda, b_tutorial, b_treino_tiro]
+	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda, b_tutorial, b_treino_tiro,
+		b_loja, b_trilha, b_missoes, b_perfil]
+	criar_painel_e5(camada)
+	criar_roda_emotes(camada)
 	for b in botoes_menu:
 		b.set_meta("pos_base", b.rect_position)
 
@@ -1420,7 +1554,15 @@ func criar_interface():
 		minimapa.pois.append([lug["pos"], lug["cor"]])
 	hud.add_child(minimapa)
 	ancorar(minimapa, 1, 0, 1, 0, -174, 16, -20, 170)
-	# vida e escudo embaixo-esquerda
+	# vida e escudo embaixo-esquerda, com icones desenhados (69)
+	var icone_coracao = Icone.new("coracao")
+	icone_coracao.rect_size = Vector2(30, 30)
+	hud.add_child(icone_coracao)
+	ancorar(icone_coracao, 0, 1, 0, 1, 366, -70, 396, -40)
+	var icone_escudo = Icone.new("escudo")
+	icone_escudo.rect_size = Vector2(28, 28)
+	hud.add_child(icone_escudo)
+	ancorar(icone_escudo, 0, 1, 0, 1, 400, -69, 428, -41)
 	rotulo_vida = rotulo(hud, "", Vector2.ZERO, 24, COR_TEXTO, true)
 	ancorar(rotulo_vida, 0, 1, 0, 1, 24, -104, 380, -74)
 	barra_vida_fundo = ColorRect.new()
@@ -1505,8 +1647,16 @@ func criar_interface():
 	ancorar(titulo, 0.5, 0, 0.5, 0, -340, 170, 340, 260)
 	titulo.align = Label.ALIGN_CENTER
 	rotulo_fim_detalhe = rotulo(fim, "", Vector2.ZERO, 26, COR_TEXTO, true)
-	ancorar(rotulo_fim_detalhe, 0.5, 0, 0.5, 0, -340, 272, 340, 360)
+	ancorar(rotulo_fim_detalhe, 0.5, 0, 0.5, 0, -340, 262, 340, 336)
 	rotulo_fim_detalhe.align = Label.ALIGN_CENTER
+	# conta animada de Zins/XP da partida (51)
+	var icone_moeda_fim = Icone.new("moeda")
+	icone_moeda_fim.rect_size = Vector2(36, 36)
+	fim.add_child(icone_moeda_fim)
+	ancorar(icone_moeda_fim, 0.5, 0, 0.5, 0, -196, 338, -160, 374)
+	rotulo_fim_recompensa = rotulo(fim, "", Vector2.ZERO, 28, Color(1, 0.88, 0.4), true)
+	ancorar(rotulo_fim_recompensa, 0.5, 0, 0.5, 0, -150, 338, 340, 380)
+	rotulo_fim_recompensa.align = Label.ALIGN_LEFT
 	var b_de_novo = botao(fim, "JOGAR DE NOVO", Vector2.ZERO, Vector2(360, 84), COR_LIMA, COR_ROXO_ESCURO)
 	ancorar(b_de_novo, 0.5, 0, 0.5, 0, -180, 386, 180, 470)
 	b_de_novo.connect("pressed", self, "reiniciar")
@@ -1519,6 +1669,12 @@ func mostrar_menu():
 	jogando = false
 	menu.visible = true
 	hud.visible = false
+	if painel_e5:
+		painel_e5.visible = false
+	if roda_emotes:
+		roda_emotes.visible = false
+	salvar_progresso()
+	atualizar_lobby_info()
 	atualizar_toque_ui()
 	menu_tempo = 0.0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -1528,8 +1684,11 @@ func mostrar_menu():
 
 func comecar():
 	menu.visible = false
+	if painel_e5:
+		painel_e5.visible = false
 	hud.visible = true
 	jogando = true
+	recompensa_dada = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	tocar("pegar", -6)
 	if not modo_teste:
@@ -1864,10 +2023,15 @@ func atualizar_uso_item(delta):
 		var tipo = usando_item
 		usando_item = ""
 		curas_inv[tipo] -= 1
+		var antes = vida + escudo
 		if tipo == "bandagem": vida = min(100.0, vida + 25.0)
 		elif tipo == "kit": vida = 100.0
 		elif tipo == "suco": escudo = min(50.0, escudo + 25.0)
 		elif tipo == "escudo_cheio": escudo = 50.0
+		if modo_especial == "":
+			var curado = int(vida + escudo - antes)
+			progresso["cura_total"] = int(progresso["cura_total"]) + curado
+			registrar_evento_missao("cura", curado)
 		tocar("pegar", -6)
 		mostrar_msg("Pronto! " + {"bandagem":"Bandagem +25","kit":"Kit: vida cheia","suco":"Suco ZIM: escudo +25","escudo_cheio":"Escudo cheio!"}[tipo])
 		if modo_especial == "tutorial" and tutorial_passo == 3:
@@ -2048,6 +2212,545 @@ func tocar_sino():
 			perto += 1
 	adicionar_feed("Sino: %d rival(is) perto do farol!" % perto, COR_LIMA)
 
+# ---------- Etapa 5: lobby, Zins, Trilha, loja, skins, emotes, missoes ----------
+func caminho_progresso():
+	return "user://zim_progresso_teste.json" if modo_teste else "user://zim_progresso.json"
+
+func progresso_padrao():
+	return {"zins":0,"xp":0,"trilha_pontos":0,"trilha_resgatados":[],
+		"partidas":0,"vitorias":0,"top5":0,"abates_total":0,"dano_total":0,
+		"baus_total":0,"cura_total":0,"skins":["padrao"],"skin_equipada":"padrao",
+		"emotes":["acenar"],"missoes_data":"","missoes":[],"semana":"","missao_semanal":{},
+		"conquistas":[],"entradas_rio":0}
+
+func carregar_progresso():
+	# progresso salvo com backup (58): se o arquivo principal corromper,
+	# recupera do .bak; se os dois falharem, comeca do zero sem travar
+	progresso = progresso_padrao()
+	for caminho in [caminho_progresso(), caminho_progresso() + ".bak"]:
+		var f = File.new()
+		if f.file_exists(caminho) and f.open(caminho, File.READ) == OK:
+			var dados = JSON.parse(f.get_as_text()).result
+			f.close()
+			if typeof(dados) == TYPE_DICTIONARY and dados.has("zins"):
+				for chave in dados.keys():
+					progresso[chave] = dados[chave]
+				break
+	garantir_missoes()
+
+func salvar_progresso():
+	# grava backup do arquivo atual antes de sobrescrever (58)
+	var caminho = caminho_progresso()
+	var f = File.new()
+	if f.file_exists(caminho) and f.open(caminho, File.READ) == OK:
+		var antigo = f.get_as_text()
+		f.close()
+		var dados_antigos = JSON.parse(antigo).result
+		if typeof(dados_antigos) == TYPE_DICTIONARY and dados_antigos.has("zins"):
+			var fb = File.new()
+			if fb.open(caminho + ".bak", File.WRITE) == OK:
+				fb.store_string(antigo)
+				fb.close()
+	if f.open(caminho, File.WRITE) == OK:
+		f.store_string(to_json(progresso))
+		f.close()
+
+func nivel_conta():
+	return 1 + int(progresso["xp"]) / 200
+
+func titulo_conta():
+	var titulos = [[1,"Novato da Ilha"],[3,"Catador de Loot"],[5,"Amigo das Capivaras"],
+		[8,"Guardiao da Pracinha"],[12,"Terror da Pedreira"],[16,"Lenda do Farol"]]
+	var atual = titulos[0][1]
+	for t in titulos:
+		if nivel_conta() >= t[0]:
+			atual = t[1]
+	return atual
+
+func atualizar_lobby_info():
+	if rotulo_lobby_info:
+		rotulo_lobby_info.text = "%d Zins   Nv %d - %s" % [int(progresso["zins"]), nivel_conta(), titulo_conta()]
+
+func skin_por_id(id):
+	for s in SKINS:
+		if s["id"] == id:
+			return s
+	return SKINS[0]
+
+func emote_por_id(id):
+	for e in EMOTES:
+		if e["id"] == id:
+			return e
+	return EMOTES[0]
+
+func aplicar_skin(personagem, id):
+	# skins originais da ilha (55): so cor/forma, mesma caixa de colisao
+	if personagem == null:
+		return
+	var s = skin_por_id(id)
+	personagem.get_node("Tronco").material_override = mat(s["corpo"])
+	personagem.get_node("BracoE").material_override = mat(s["corpo"])
+	personagem.get_node("BracoD").material_override = mat(s["corpo"])
+	personagem.get_node("PernaE").material_override = mat(s["calca"])
+	personagem.get_node("PernaD").material_override = mat(s["calca"])
+	personagem.get_node("Cabeca").material_override = mat(Color(0.72,0.76,0.82) if id == "robo" else Color(0.96,0.76,0.58))
+	var antigo = personagem.get_node_or_null("ChapeuSkin")
+	if antigo:
+		antigo.queue_free()
+	var chapeu = Spatial.new()
+	chapeu.name = "ChapeuSkin"
+	personagem.add_child(chapeu)
+	if s["chapeu"] == "bone":
+		cilindro(chapeu, Vector3(0, 1.2, 0), 0.3, 0.18, s["cor_chapeu"])
+		caixa(chapeu, Vector3(0, 1.13, 0.38), Vector3(0.44, 0.06, 0.34), s["cor_chapeu"], false)
+	elif s["chapeu"] == "palha":
+		cilindro(chapeu, Vector3(0, 1.16, 0), 0.52, 0.07, s["cor_chapeu"])
+		cilindro(chapeu, Vector3(0, 1.3, 0), 0.3, 0.24, s["cor_chapeu"].darkened(0.12))
+	elif s["chapeu"] == "antena":
+		cilindro(chapeu, Vector3(0, 1.45, 0), 0.035, 0.5, Color(0.4,0.44,0.52))
+		esfera(chapeu, Vector3(0, 1.74, 0), 0.11, s["cor_chapeu"])
+		caixa(chapeu, Vector3(-0.3, 0.95, 0), Vector3(0.1, 0.24, 0.24), Color(0.4,0.44,0.52), false)
+		caixa(chapeu, Vector3(0.3, 0.95, 0), Vector3(0.1, 0.24, 0.24), Color(0.4,0.44,0.52), false)
+	elif s["chapeu"] == "pirata":
+		caixa(chapeu, Vector3(0, 1.22, 0), Vector3(0.78, 0.1, 0.6), s["cor_chapeu"], false)
+		caixa(chapeu, Vector3(0, 1.36, 0), Vector3(0.5, 0.22, 0.44), s["cor_chapeu"], false)
+		esfera(chapeu, Vector3(0, 1.36, 0.24), 0.09, Color(0.95,0.95,0.9))
+	elif s["chapeu"] == "capacete":
+		var vidro = esfera(chapeu, Vector3(0, 0.98, 0), 0.4, s["cor_chapeu"])
+		var m = SpatialMaterial.new()
+		m.albedo_color = Color(0.55, 0.85, 1, 0.35)
+		m.flags_transparent = true
+		vidro.material_override = m
+		cilindro(chapeu, Vector3(0, 0.62, 0), 0.34, 0.14, Color(0.85,0.82,0.78))
+
+func criar_lobby():
+	# lobby que e o jogo (10): personagem visivel num palquinho da ilha,
+	# girando devagar, com a skin equipada; a camera do menu olha pra ele
+	var palco = cilindro(self, lobby_pos + Vector3(0, -1.0, 0), 2.6, 0.35, COR_ROXO)
+	palco.name = "PalcoLobby"
+	cilindro(self, lobby_pos + Vector3(0, -0.8, 0), 2.2, 0.12, COR_LIMA)
+	lobby_personagem = pessoa(COR_LIMA, COR_ROXO_ESCURO)
+	lobby_personagem.translation = lobby_pos
+	lobby_personagem.set_collision_layer(0)
+	lobby_personagem.set_collision_mask(0)
+	add_child(lobby_personagem)
+	aplicar_skin(lobby_personagem, progresso["skin_equipada"])
+	atualizar_lobby_info()
+
+# ----- missoes diarias/semanais e conquista secreta (57) -----
+func pool_missoes():
+	return [
+		{"id":"abates3","texto":"Elimine 3 bots","tipo":"abates","meta":3,"zins":60},
+		{"id":"baus2","texto":"Abra 2 baus","tipo":"baus","meta":2,"zins":50},
+		{"id":"top5","texto":"Fique no TOP 5","tipo":"top5","meta":1,"zins":80},
+		{"id":"cura100","texto":"Cure 100 de vida/escudo","tipo":"cura","meta":100,"zins":50},
+		{"id":"partidas2","texto":"Jogue 2 partidas","tipo":"partidas","meta":2,"zins":40},
+		{"id":"dano300","texto":"Cause 300 de dano","tipo":"dano","meta":300,"zins":60}]
+
+func garantir_missoes():
+	# 3 diarias sorteadas pela data (mesmas o dia todo) + 1 semanal simples;
+	# sem punicao por perder o dia: amanha sorteia outras, sem divida
+	var hoje = OS.get_date()
+	var chave_dia = "%04d-%02d-%02d" % [hoje["year"], hoje["month"], hoje["day"]]
+	if progresso["missoes_data"] != chave_dia:
+		var pool = pool_missoes()
+		var semente = hoje["year"] * 372 + hoje["month"] * 31 + hoje["day"]
+		progresso["missoes"] = []
+		for i in range(3):
+			var m = pool[(semente + i * 2) % pool.size()].duplicate()
+			m["progresso"] = 0
+			m["resgatada"] = false
+			progresso["missoes"].append(m)
+		progresso["missoes_data"] = chave_dia
+	var semana = "%04d-S%02d" % [hoje["year"], int(hoje["day"]) / 7 + hoje["month"] * 5]
+	if progresso["semana"] != semana:
+		progresso["missao_semanal"] = {"id":"semana_abates","texto":"Semana: elimine 15 bots",
+			"tipo":"abates","meta":15,"zins":200,"progresso":0,"resgatada":false}
+		progresso["semana"] = semana
+
+func registrar_evento_missao(tipo, qtd):
+	if modo_especial != "":
+		return
+	garantir_missoes()
+	var mudou = false
+	for m in progresso["missoes"]:
+		if m["tipo"] == tipo and not m["resgatada"]:
+			m["progresso"] = min(m["meta"], int(m["progresso"]) + qtd)
+			mudou = true
+	var ms = progresso["missao_semanal"]
+	if typeof(ms) == TYPE_DICTIONARY and ms.get("tipo", "") == tipo and not ms.get("resgatada", false):
+		ms["progresso"] = min(ms["meta"], int(ms["progresso"]) + qtd)
+		mudou = true
+	# sem gravar a cada tiro: o progresso vai pro disco no fim da partida,
+	# ao voltar pro menu e em toda compra/resgate
+	return mudou
+
+func resgatar_missao(missao):
+	if int(missao["progresso"]) >= int(missao["meta"]) and not missao["resgatada"]:
+		missao["resgatada"] = true
+		progresso["zins"] = int(progresso["zins"]) + int(missao["zins"])
+		salvar_progresso()
+		atualizar_lobby_info()
+		tocar("bau", -6)
+		return true
+	return false
+
+func verificar_conquista_secreta():
+	# conquista secreta engracada (57): "Pescador de Respingo"
+	if "pescador_respingo" in progresso["conquistas"]:
+		return
+	if int(progresso["entradas_rio"]) >= 5:
+		progresso["conquistas"].append("pescador_respingo")
+		progresso["zins"] = int(progresso["zins"]) + 100
+		salvar_progresso()
+		atualizar_lobby_info()
+		mostrar_msg("Conquista secreta: Pescador de Respingo! +100 Zins")
+		tocar("vitoria", -10)
+
+# ----- Trilha ZIM: passe gratis que nao expira (53) -----
+func recompensa_trilha(nivel):
+	# 30 niveis, recompensa visivel; skins/emotes da trilha tambem estao na
+	# loja pelo preco normal, entao ninguem fica refem de prazo
+	var especiais = {3:["skin","festa"], 6:["emote","sentar"], 10:["skin","pescador"],
+		14:["emote","coracao"], 18:["skin","exploradora"], 22:["emote","danca"],
+		26:["skin","robo"], 30:["skin","astronauta"]}
+	if especiais.has(nivel):
+		return especiais[nivel]
+	return ["zins", 40 + nivel * 5]
+
+func texto_recompensa_trilha(nivel):
+	var r = recompensa_trilha(nivel)
+	if r[0] == "zins":
+		return "%d Zins" % r[1]
+	if r[0] == "skin":
+		return "Skin " + skin_por_id(r[1])["nome"]
+	return "Emote " + emote_por_id(r[1])["nome"]
+
+func nivel_trilha():
+	return min(30, int(progresso["trilha_pontos"]) / 100)
+
+func resgatar_trilha(nivel):
+	if nivel > nivel_trilha() or nivel in progresso["trilha_resgatados"]:
+		return false
+	var r = recompensa_trilha(nivel)
+	if r[0] == "zins":
+		progresso["zins"] = int(progresso["zins"]) + int(r[1])
+	elif r[0] == "skin" and not (r[1] in progresso["skins"]):
+		progresso["skins"].append(r[1])
+	elif r[0] == "emote" and not (r[1] in progresso["emotes"]):
+		progresso["emotes"].append(r[1])
+	progresso["trilha_resgatados"].append(nivel)
+	salvar_progresso()
+	atualizar_lobby_info()
+	tocar("bau", -6)
+	return true
+
+# ----- loja so com Zins, sem armadilha (54) -----
+func comprar_skin(id):
+	var s = skin_por_id(id)
+	if id in progresso["skins"]:
+		return equipar_skin(id)
+	if int(progresso["zins"]) < int(s["preco"]):
+		return false
+	progresso["zins"] = int(progresso["zins"]) - int(s["preco"])
+	progresso["skins"].append(id)
+	salvar_progresso()
+	atualizar_lobby_info()
+	tocar("bau", -6)
+	return equipar_skin(id)
+
+func equipar_skin(id):
+	if not (id in progresso["skins"]):
+		return false
+	progresso["skin_equipada"] = id
+	skin_preview = ""
+	aplicar_skin(jogador, id)
+	aplicar_skin(lobby_personagem, id)
+	salvar_progresso()
+	atualizar_lobby_info()
+	return true
+
+func comprar_emote(id):
+	var e = emote_por_id(id)
+	if id in progresso["emotes"]:
+		return true
+	if int(progresso["zins"]) < int(e["preco"]):
+		return false
+	progresso["zins"] = int(progresso["zins"]) - int(e["preco"])
+	progresso["emotes"].append(id)
+	salvar_progresso()
+	atualizar_lobby_info()
+	tocar("bau", -6)
+	return true
+
+# ----- emotes simples e originais (56), roda na tecla B -----
+func criar_roda_emotes(camada):
+	roda_emotes = Control.new()
+	roda_emotes.set_anchors_preset(Control.PRESET_WIDE)
+	camada.add_child(roda_emotes)
+	var fundo = ColorRect.new()
+	fundo.color = Color(0.05, 0.04, 0.12, 0.55)
+	fundo.set_anchors_preset(Control.PRESET_WIDE)
+	roda_emotes.add_child(fundo)
+	var titulo = rotulo(roda_emotes, "EMOTES  (B fecha)", Vector2.ZERO, 34, COR_LIMA, true)
+	ancorar(titulo, 0.5, 0.5, 0.5, 0.5, -170, -190, 170, -140)
+	titulo.align = Label.ALIGN_CENTER
+	for i in range(EMOTES.size()):
+		var e = EMOTES[i]
+		var b = botao(roda_emotes, "%d  %s" % [i + 1, e["nome"]], Vector2.ZERO, Vector2(320, 60))
+		ancorar(b, 0.5, 0.5, 0.5, 0.5, -160, -120 + i * 74, 160, -60 + i * 74)
+		b.connect("pressed", self, "_emote_roda", [e["id"]])
+	roda_emotes.visible = false
+
+func _emote_roda(id):
+	roda_emotes.visible = false
+	if jogando:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	fazer_emote(id, jogador)
+
+func fazer_emote(id, personagem):
+	if not (id in progresso["emotes"]):
+		mostrar_msg("Emote bloqueado: pegue na Loja ou na Trilha ZIM (so com Zins jogando).")
+		return false
+	emote_atual = id
+	emote_tempo = 2.4
+	emote_no = personagem
+	if id == "danca":
+		tocar("bau", -10, 1.3)
+	elif id == "coracao":
+		tocar("pegar", -10, 1.4)
+		if coracao_no == null:
+			coracao_no = Spatial.new()
+			esfera(coracao_no, Vector3(-0.16, 0.12, 0), 0.17, Color(1, 0.3, 0.45))
+			esfera(coracao_no, Vector3(0.16, 0.12, 0), 0.17, Color(1, 0.3, 0.45))
+			var ponta = caixa(coracao_no, Vector3(0, -0.14, 0), Vector3(0.34, 0.34, 0.18), Color(1, 0.3, 0.45), false)
+			ponta.rotation_degrees.z = 45
+			add_child(coracao_no)
+		coracao_no.visible = true
+	else:
+		tocar("clique", -12)
+	return true
+
+func atualizar_emote(delta):
+	if emote_atual == "" or emote_no == null:
+		return
+	emote_tempo -= delta
+	var t = OS.get_ticks_msec() * 0.001
+	var braco_d = emote_no.get_node("BracoD")
+	var braco_e = emote_no.get_node("BracoE")
+	if emote_atual == "acenar":
+		braco_d.rotation_degrees.z = -150.0 + sin(t * 10.0) * 28.0
+	elif emote_atual == "danca":
+		# danca de 2 tempos: dois pulinhos e um giro
+		emote_no.rotation.y += delta * 5.2
+		var base_y = lobby_pos.y if emote_no == lobby_personagem else jogador.translation.y
+		if emote_no == lobby_personagem:
+			emote_no.translation.y = base_y + abs(sin(t * 7.0)) * 0.4
+		braco_d.rotation_degrees.z = -120.0 + sin(t * 7.0) * 40.0
+		braco_e.rotation_degrees.z = 120.0 - sin(t * 7.0) * 40.0
+	elif emote_atual == "sentar":
+		braco_d.rotation_degrees.x = -35.0
+		braco_e.rotation_degrees.x = -35.0
+		if emote_no == lobby_personagem:
+			emote_no.translation.y = lobby_pos.y - 0.45
+	elif emote_atual == "coracao":
+		braco_d.rotation_degrees.z = -55.0
+		braco_e.rotation_degrees.z = 55.0
+		if coracao_no:
+			coracao_no.translation = emote_no.translation + Vector3(0, 2.1 + sin(t * 4.0) * 0.12, 0)
+			coracao_no.rotation.y += delta * 2.4
+	if emote_tempo <= 0:
+		braco_d.rotation = Vector3.ZERO
+		braco_e.rotation = Vector3.ZERO
+		if emote_no == lobby_personagem:
+			emote_no.translation.y = lobby_pos.y
+		if coracao_no:
+			coracao_no.visible = false
+		emote_atual = ""
+		emote_no = null
+
+# ----- paineis do lobby: loja / trilha / missoes / perfil -----
+func criar_painel_e5(camada):
+	painel_e5 = Control.new()
+	painel_e5.set_anchors_preset(Control.PRESET_WIDE)
+	camada.add_child(painel_e5)
+	var fundo = ColorRect.new()
+	fundo.color = Color(0.04, 0.03, 0.1, 0.88)
+	fundo.set_anchors_preset(Control.PRESET_WIDE)
+	painel_e5.add_child(fundo)
+	painel_titulo = rotulo(painel_e5, "", Vector2(70, 34), 46, COR_LIMA, true)
+	painel_msg = rotulo(painel_e5, "", Vector2(70, 92), 21, Color(0.88, 0.94, 1), true)
+	var rolagem = ScrollContainer.new()
+	rolagem.rect_position = Vector2(70, 132)
+	rolagem.rect_size = Vector2(1140, 500)
+	painel_e5.add_child(rolagem)
+	painel_conteudo = VBoxContainer.new()
+	painel_conteudo.rect_min_size = Vector2(1120, 0)
+	painel_conteudo.add_constant_override("separation", 10)
+	rolagem.add_child(painel_conteudo)
+	var b_fechar = botao(painel_e5, "VOLTAR", Vector2(70, 648), Vector2(200, 56), COR_LIMA, COR_ROXO_ESCURO)
+	b_fechar.connect("pressed", self, "fechar_painel_e5")
+	painel_e5.visible = false
+
+func fechar_painel_e5():
+	painel_e5.visible = false
+	# desfaz a experimentacao da loja e volta pra skin equipada
+	if skin_preview != "":
+		skin_preview = ""
+		aplicar_skin(lobby_personagem, progresso["skin_equipada"])
+	atualizar_lobby_info()
+	tocar("clique", -10)
+
+func linha_painel(texto, tamanho = 24, cor = COR_TEXTO):
+	var l = rotulo(painel_conteudo, texto, Vector2.ZERO, tamanho, cor, true)
+	l.rect_min_size = Vector2(1120, tamanho + 12)
+	return l
+
+func botao_painel(texto, funcao, arg):
+	var b = botao(painel_conteudo, texto, Vector2.ZERO, Vector2(1120, 58))
+	b.rect_min_size = Vector2(1120, 58)
+	b.align = Button.ALIGN_LEFT
+	b.connect("pressed", self, funcao, [arg])
+	return b
+
+func abrir_painel_e5(qual):
+	garantir_missoes()
+	for filho in painel_conteudo.get_children():
+		filho.queue_free()
+	painel_e5.visible = true
+	tocar("clique", -8)
+	if qual == "loja":
+		painel_titulo.text = "LOJA  -  %d Zins" % int(progresso["zins"])
+		painel_msg.text = "Loja permanente, preco fixo, sem caixa aleatoria e sem dinheiro real. Clique numa skin para experimentar no personagem do lobby."
+		linha_painel("SKINS DA ILHA (so visual, nenhuma da vantagem)", 26, COR_LIMA)
+		for s in SKINS:
+			var estado = "EQUIPADA" if progresso["skin_equipada"] == s["id"] else ("sua - clique p/ equipar" if s["id"] in progresso["skins"] else "%d Zins" % int(s["preco"]))
+			botao_painel("%s  -  %s  |  %s" % [s["nome"], estado, s["desc"]], "_loja_skin", s["id"])
+		linha_painel("EMOTES (tecla B na partida)", 26, COR_LIMA)
+		for e in EMOTES:
+			var estado_e = "seu - clique p/ testar no lobby" if e["id"] in progresso["emotes"] else "%d Zins" % int(e["preco"])
+			botao_painel("%s  -  %s  |  %s" % [e["nome"], estado_e, e["desc"]], "_loja_emote", e["id"])
+	elif qual == "trilha":
+		painel_titulo.text = "TRILHA ZIM  -  nivel %d de 30" % nivel_trilha()
+		painel_msg.text = "Passe 100%% gratis e sem prazo: nao expira, nao apaga, continue quando quiser. Cada nivel = 100 pontos (XP das partidas). Voce tem %d pontos." % int(progresso["trilha_pontos"])
+		for nivel in range(1, 31):
+			var estado = "RESGATADO" if nivel in progresso["trilha_resgatados"] else ("clique p/ resgatar" if nivel <= nivel_trilha() else "faltam %d pontos" % (nivel * 100 - int(progresso["trilha_pontos"])))
+			botao_painel("Nivel %d  -  %s  |  %s" % [nivel, texto_recompensa_trilha(nivel), estado], "_trilha_resgatar", nivel)
+	elif qual == "missoes":
+		painel_titulo.text = "MISSOES"
+		painel_msg.text = "3 missoes por dia + 1 da semana. Perdeu um dia? Sem divida e sem punicao: amanha tem outras."
+		for i in range(progresso["missoes"].size()):
+			var m = progresso["missoes"][i]
+			var estado = "RESGATADA" if m["resgatada"] else ("clique p/ resgatar +%d Zins" % int(m["zins"]) if int(m["progresso"]) >= int(m["meta"]) else "em andamento")
+			botao_painel("%s  -  %d/%d  |  +%d Zins  |  %s" % [m["texto"], int(m["progresso"]), int(m["meta"]), int(m["zins"]), estado], "_missao_resgatar", i)
+		var ms = progresso["missao_semanal"]
+		if typeof(ms) == TYPE_DICTIONARY and not ms.empty():
+			var estado_s = "RESGATADA" if ms["resgatada"] else ("clique p/ resgatar +%d Zins" % int(ms["zins"]) if int(ms["progresso"]) >= int(ms["meta"]) else "em andamento")
+			botao_painel("%s  -  %d/%d  |  +%d Zins  |  %s" % [ms["texto"], int(ms["progresso"]), int(ms["meta"]), int(ms["zins"]), estado_s], "_missao_semanal_resgatar", 0)
+		if "pescador_respingo" in progresso["conquistas"]:
+			linha_painel("Conquista secreta: Pescador de Respingo (entrou no rio 5 vezes) - +100 Zins ja pagos", 22, Color(1, 0.88, 0.4))
+		else:
+			linha_painel("Conquista secreta: ???  (dica: tem a ver com agua...)", 22, Color(0.75, 0.8, 0.9))
+	elif qual == "perfil":
+		painel_titulo.text = "PERFIL"
+		painel_msg.text = "Seu progresso fica salvo neste PC, com copia de seguranca automatica."
+		linha_painel("Nivel %d - %s   |   %d Zins   |   Skin: %s" % [nivel_conta(), titulo_conta(), int(progresso["zins"]), skin_por_id(progresso["skin_equipada"])["nome"]], 28, COR_LIMA)
+		linha_painel("Partidas: %d   Vitorias: %d   TOP 5: %d" % [int(progresso["partidas"]), int(progresso["vitorias"]), int(progresso["top5"])])
+		linha_painel("Abates no total: %d   Dano no total: %d" % [int(progresso["abates_total"]), int(progresso["dano_total"])])
+		linha_painel("Baus abertos: %d   Cura usada: %d" % [int(progresso["baus_total"]), int(progresso["cura_total"])])
+		linha_painel("Skins suas: %d de %d   Emotes seus: %d de %d" % [progresso["skins"].size(), SKINS.size(), progresso["emotes"].size(), EMOTES.size()])
+		linha_painel("Trilha ZIM: nivel %d de 30 (%d pontos, nunca expira)" % [nivel_trilha(), int(progresso["trilha_pontos"])])
+
+func _loja_skin(id):
+	# primeiro clique experimenta no personagem; se ja e sua, equipa;
+	# se nao e, o segundo clique (ja experimentando) compra
+	if id in progresso["skins"]:
+		equipar_skin(id)
+		painel_msg.text = "Skin equipada: " + skin_por_id(id)["nome"]
+	elif skin_preview == id:
+		if comprar_skin(id):
+			painel_msg.text = "Comprou e equipou: " + skin_por_id(id)["nome"] + "  |  Saldo: %d Zins" % int(progresso["zins"])
+		else:
+			painel_msg.text = "Zins insuficientes: faltam %d. Jogue partidas e missoes para ganhar mais (sem dinheiro real, nunca)." % (int(skin_por_id(id)["preco"]) - int(progresso["zins"]))
+			tocar("vazio", -8)
+	else:
+		skin_preview = id
+		aplicar_skin(lobby_personagem, id)
+		fazer_emote("acenar", lobby_personagem)
+		painel_msg.text = "Experimentando %s no personagem. Clique de novo para comprar por %d Zins (saldo %d)." % [skin_por_id(id)["nome"], int(skin_por_id(id)["preco"]), int(progresso["zins"])]
+	var msg_guardada = painel_msg.text
+	abrir_painel_e5("loja")
+	if msg_guardada != "":
+		painel_msg.text = msg_guardada
+
+func _loja_emote(id):
+	if id in progresso["emotes"]:
+		fazer_emote(id, lobby_personagem)
+		painel_msg.text = "Testando o emote no personagem do lobby. Na partida, aperte B."
+	elif comprar_emote(id):
+		fazer_emote(id, lobby_personagem)
+		painel_msg.text = "Comprou o emote %s! Saldo: %d Zins. Na partida, aperte B." % [emote_por_id(id)["nome"], int(progresso["zins"])]
+	else:
+		painel_msg.text = "Zins insuficientes: faltam %d. Jogue partidas e missoes para ganhar mais." % (int(emote_por_id(id)["preco"]) - int(progresso["zins"]))
+		tocar("vazio", -8)
+	var msg_guardada = painel_msg.text
+	abrir_painel_e5("loja")
+	if msg_guardada != "":
+		painel_msg.text = msg_guardada
+
+func _trilha_resgatar(nivel):
+	if resgatar_trilha(nivel):
+		painel_msg.text = "Resgatou o nivel %d: %s" % [nivel, texto_recompensa_trilha(nivel)]
+	var msg_guardada = painel_msg.text
+	abrir_painel_e5("trilha")
+	if msg_guardada != "":
+		painel_msg.text = msg_guardada
+
+func _missao_resgatar(i):
+	if resgatar_missao(progresso["missoes"][i]):
+		painel_msg.text = "Missao resgatada! Saldo: %d Zins" % int(progresso["zins"])
+	var msg_guardada = painel_msg.text
+	abrir_painel_e5("missoes")
+	if msg_guardada != "":
+		painel_msg.text = msg_guardada
+
+func _missao_semanal_resgatar(_i):
+	if resgatar_missao(progresso["missao_semanal"]):
+		painel_msg.text = "Missao da semana resgatada! Saldo: %d Zins" % int(progresso["zins"])
+	var msg_guardada = painel_msg.text
+	abrir_painel_e5("missoes")
+	if msg_guardada != "":
+		painel_msg.text = msg_guardada
+
+# ----- recompensa da partida: toda partida rende algo (51/52) -----
+func premiar_partida(posicao):
+	# tabela clara: participacao + abates + posicao; XP vira nivel e Trilha
+	var bonus_pos = 0
+	if posicao == 1:
+		bonus_pos = 150
+	elif posicao <= 5:
+		bonus_pos = 70
+	elif posicao <= 10:
+		bonus_pos = 35
+	else:
+		bonus_pos = max(0, 20 - posicao)
+	var zins = 20 + abates * 15 + bonus_pos
+	var xp = 30 + abates * 20 + bonus_pos
+	progresso["zins"] = int(progresso["zins"]) + zins
+	progresso["xp"] = int(progresso["xp"]) + xp
+	progresso["trilha_pontos"] = int(progresso["trilha_pontos"]) + xp
+	progresso["partidas"] = int(progresso["partidas"]) + 1
+	if posicao == 1:
+		progresso["vitorias"] = int(progresso["vitorias"]) + 1
+	if posicao <= 5:
+		progresso["top5"] = int(progresso["top5"]) + 1
+	progresso["abates_total"] = int(progresso["abates_total"]) + abates
+	salvar_progresso()
+	atualizar_lobby_info()
+	recompensa_partida = {"zins":zins, "xp":xp, "posicao":posicao}
+	recompensa_anim = 0.0
+	return recompensa_partida
+
 # ---------- tutorial, treino e toque (86-88) ----------
 func criar_alvo(pos, movel = false):
 	var no = Spatial.new()
@@ -2204,7 +2907,21 @@ func _input(evento):
 		if evento.button_index == BUTTON_RIGHT and evento.pressed:
 			mirando = not mirando
 	if evento is InputEventKey and evento.pressed and not evento.echo:
-		if evento.scancode == KEY_ESCAPE and jogando:
+		if roda_emotes and roda_emotes.visible:
+			if evento.scancode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+				_emote_roda(EMOTES[evento.scancode - KEY_1]["id"])
+			elif evento.scancode in [KEY_B, KEY_ESCAPE]:
+				roda_emotes.visible = false
+				if jogando:
+					Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			return
+		if painel_e5 and painel_e5.visible and evento.scancode == KEY_ESCAPE:
+			fechar_painel_e5()
+			return
+		if evento.scancode == KEY_B and jogando and not caindo:
+			roda_emotes.visible = true
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		elif evento.scancode == KEY_ESCAPE and jogando:
 			if modo_especial != "":
 				reiniciar()
 			else:
@@ -2296,6 +3013,15 @@ func _process(delta):
 			if feed_tempos[i] <= 0:
 				feed_rotulos[i].text = ""
 	atualizar_efeitos(delta)
+	atualizar_emote(delta)
+	if fim.visible and recompensa_partida["zins"] > 0 and recompensa_anim < 1.0:
+		# conta animada moeda a moeda na tela de fim (51)
+		recompensa_anim = min(1.0, recompensa_anim + delta / 1.2)
+		var mostrado = int(recompensa_partida["zins"] * recompensa_anim)
+		rotulo_fim_recompensa.text = "+%d Zins   +%d XP (Nv %d - %s)" % [mostrado,
+			int(recompensa_partida["xp"] * recompensa_anim), nivel_conta(), titulo_conta()]
+		if recompensa_anim >= 1.0:
+			tocar("bau", -12)
 	if modo_teste:
 		atualizar_teste(delta)
 	if not jogando:
@@ -2315,10 +3041,14 @@ func _process(delta):
 				var base = b.get_meta("pos_base")
 				b.rect_position = Vector2(base.x - (1.0 - e) * 70.0, base.y)
 				b.modulate.a = e
-		var t2 = OS.get_ticks_msec() * 0.00008
-		camera.translation = Vector3(cos(t2) * 95, 42, sin(t2) * 95)
-		camera.fov = 62
-		camera.look_at(Vector3(0, 2, 0), Vector3.UP)
+		# lobby (10): camera em arco lento em volta do personagem no palquinho,
+		# com a ilha ao fundo; personagem gira devagar (para se estiver de emote)
+		var t2 = OS.get_ticks_msec() * 0.00012
+		if lobby_personagem and emote_no != lobby_personagem:
+			lobby_personagem.rotation.y += delta * 0.45
+		camera.translation = lobby_pos + Vector3(sin(t2) * 7.5, 2.4, cos(t2) * 7.5)
+		camera.fov = 55
+		camera.look_at(lobby_pos + Vector3(0, 0.7, 0), Vector3.UP)
 		return
 	tempo_partida += delta
 	tiro_cooldown -= delta
@@ -2416,6 +3146,9 @@ func _physics_process(delta):
 	# rio raso desacelera e respinga (29); ponte nao molha
 	var estava_rio = no_rio
 	no_rio = abs(jogador.translation.x - rio_x) < 5.5 and jogador.translation.y < 1.7
+	if no_rio and not estava_rio and modo_especial == "":
+		progresso["entradas_rio"] = int(progresso["entradas_rio"]) + 1
+		verificar_conquista_secreta()
 	if no_rio:
 		velocidade *= 0.52
 		respingo_timer -= delta
@@ -2888,6 +3621,9 @@ func pegar_loot():
 		if jogador.translation.distance_to(bau["no"].translation) < 2.6:
 			bau["aberto"] = true
 			tocar("bau", -4)
+			if modo_especial == "":
+				progresso["baus_total"] = int(progresso["baus_total"]) + 1
+				registrar_evento_missao("baus", 1)
 			mostrar_msg("Bau aberto! Loot bom pra voce.")
 			var base = bau["no"].translation
 			criar_item("arma", base + Vector3(1.6, 0.55, 0.8), arma_aleatoria(3))
@@ -3035,6 +3771,9 @@ func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 		b["escudo_bot"] -= absorve
 		dano -= absorve
 	b["vida"] -= dano
+	if foi_jogador and modo_especial == "":
+		progresso["dano_total"] = int(progresso["dano_total"]) + int(dano)
+		registrar_evento_missao("dano", int(dano))
 	if foi_jogador:
 		# bot pisca branco, amassa e leva empurraozinho (ideia 18)
 		b["corpo"].get_node("Tronco").material_override = mat_brilho(Color(1, 1, 1))
@@ -3053,6 +3792,7 @@ func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 		criar_item("caixa", Vector3(b["corpo"].translation.x, 0.55, b["corpo"].translation.z))
 		if foi_jogador:
 			abates += 1
+			registrar_evento_missao("abates", 1)
 			hitmarker_timer = 0.35
 			hitmarker.add_color_override("font_color", Color(1, 0.25, 0.2))
 			tocar("eliminacao", -4)
@@ -3430,6 +4170,17 @@ func fim_de_partida(venceu):
 	var titulo = fim.get_node("TituloFim")
 	var minutos = int(tempo_partida) / 60
 	var segundos = int(tempo_partida) % 60
+	# recompensa da partida (51/52): so partida de verdade, uma vez so
+	if modo_especial == "" and not recompensa_dada:
+		recompensa_dada = true
+		premiar_partida(1 if venceu else vivos)
+		registrar_evento_missao("partidas", 1)
+		if venceu or vivos <= 5:
+			registrar_evento_missao("top5", 1)
+		rotulo_fim_recompensa.text = "+0 Zins"
+	else:
+		recompensa_partida = {"zins":0,"xp":0,"posicao":0}
+		rotulo_fim_recompensa.text = ""
 	if venceu:
 		titulo.text = "VOCE VENCEU!"
 		titulo.add_color_override("font_color", COR_LIMA)
@@ -3624,6 +4375,69 @@ func atualizar_teste(delta):
 		print("ZIM_TESTE_E4: tutorial_passo_apos_alvo=", tutorial_passo)
 	elif teste_etapa == 4 and teste_tempo > 3.0:
 		teste_etapa = 5
+		# ---- E5: Zins, loja, skin, emote, missao, trilha, save/backup ----
+		modo_especial = ""
+		var zins_antes = int(progresso["zins"])
+		abates = 3
+		var premio = premiar_partida(4)
+		print("ZIM_TESTE_E5: premio_zins=", premio["zins"], " premio_xp=", premio["xp"],
+			" saldo=", progresso["zins"], " esperado=", zins_antes + premio["zins"],
+			" nivel=", nivel_conta(), " titulo=", titulo_conta(),
+			" partidas=", progresso["partidas"], " top5=", progresso["top5"])
+		progresso["zins"] = 1000
+		var comprou = comprar_skin("pescador")
+		print("ZIM_TESTE_E5: comprou_skin=", comprou, " equipada=", progresso["skin_equipada"],
+			" saldo_apos_skin=", progresso["zins"], " chapeu=", jogador.get_node_or_null("ChapeuSkin") != null,
+			" lobby_chapeu=", lobby_personagem.get_node_or_null("ChapeuSkin") != null)
+		var comprou_emote = comprar_emote("danca")
+		var fez_emote = fazer_emote("danca", lobby_personagem)
+		atualizar_emote(0.2)
+		print("ZIM_TESTE_E5: comprou_emote=", comprou_emote, " fez_emote=", fez_emote,
+			" emote_atual=", emote_atual, " saldo=", progresso["zins"])
+		# missao diaria: completa e resgata
+		var m0 = progresso["missoes"][0]
+		registrar_evento_missao(m0["tipo"], int(m0["meta"]))
+		var saldo_antes_missao = int(progresso["zins"])
+		var resgatou = resgatar_missao(m0)
+		print("ZIM_TESTE_E5: missoes_dia=", progresso["missoes"].size(),
+			" missao=", m0["id"], " progresso=", m0["progresso"], "/", m0["meta"],
+			" resgatou=", resgatou, " ganhou=", int(progresso["zins"]) - saldo_antes_missao)
+		# trilha: pontos suficientes pro nivel 3 (skin festa) e resgate
+		progresso["trilha_pontos"] = 350
+		var resgatou_trilha = resgatar_trilha(3)
+		print("ZIM_TESTE_E5: trilha_nivel=", nivel_trilha(), " resgatou_n3=", resgatou_trilha,
+			" tem_festa=", "festa" in progresso["skins"],
+			" recompensa_n30=", texto_recompensa_trilha(30))
+		# conquista secreta do rio
+		progresso["entradas_rio"] = 5
+		verificar_conquista_secreta()
+		print("ZIM_TESTE_E5: conquista_secreta=", "pescador_respingo" in progresso["conquistas"])
+		# salvar, recarregar e recuperar do backup com principal corrompido
+		salvar_progresso()
+		var saldo_salvo = int(progresso["zins"])
+		salvar_progresso() # segunda gravacao gera o .bak com o mesmo saldo
+		var f_teste = File.new()
+		var tem_backup = f_teste.file_exists(caminho_progresso() + ".bak")
+		progresso["zins"] = -999
+		carregar_progresso()
+		var recarregou = int(progresso["zins"]) == saldo_salvo
+		if f_teste.open(caminho_progresso(), File.WRITE) == OK:
+			f_teste.store_string("{corrompido!!!")
+			f_teste.close()
+		progresso["zins"] = -999
+		carregar_progresso()
+		print("ZIM_TESTE_E5: backup_existe=", tem_backup, " recarregou=", recarregou,
+			" recuperou_do_backup=", int(progresso["zins"]) == saldo_salvo,
+			" skin_apos_recuperar=", progresso["skin_equipada"])
+		# paineis abrem sem erro e fonte propria carregou
+		abrir_painel_e5("loja")
+		var itens_loja = painel_conteudo.get_child_count()
+		abrir_painel_e5("trilha")
+		var itens_trilha = painel_conteudo.get_child_count()
+		abrir_painel_e5("perfil")
+		fechar_painel_e5()
+		print("ZIM_TESTE_E5: painel_loja_itens=", itens_loja, " painel_trilha_itens=", itens_trilha,
+			" fonte=", fonte_jogo(20).font_data.font_path, " lobby_info=", rotulo_lobby_info.text)
 		print("ZIM_TESTE_OK vivos=", vivos_total(), " abates=", abates, " zona_raio=", zona_raio,
 			" fase=", zona_fase, " municao=", municao)
 		get_tree().quit()

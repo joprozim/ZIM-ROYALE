@@ -10,7 +10,7 @@ Battle Royale leve e original feito na **Godot 3.3**, pensado para rodar liso em
 2. Abra a Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Aperte **F5** ou o botão de play.
 
-**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira · **1/2/3** troca de arma · **R** recarrega · **G** joga granada (**Q** troca o tipo) · **4** bandagem · **5** kit · **6** suco de escudo · **7** escudo cheio · **E** tirolesa · **F** coloca Mola de Circo · **V** skate · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro · F3 desempenho · Esc menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
+**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira · **1/2/3** troca de arma · **R** recarrega · **G** joga granada (**Q** troca o tipo) · **4** bandagem · **5** kit · **6** suco de escudo · **7** escudo cheio · **E** tirolesa · **F** coloca Mola de Circo · **V** skate · **B** roda de emotes · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro · F3 desempenho · Esc menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
 
 ## O que já tem
 
@@ -36,9 +36,9 @@ Da pesquisa de 100 ideias aprovada pelo dono, entraram os itens da E2:
 - **Performance medida e presets honestos** (9, 75, 78–80): pooling de traçantes/impactos/cápsulas/sons/dano (nada é criado no meio do tiroteio), uma luz só (o sol), tecla **F3** mostra FPS, desenhos e objetos. Presets: **Baixo** sem sombra real (só sombra falsa), sem brilho, névoa perto, partículas em 35%, menos detalhes; **Médio** sombra curta, antisserrilhado 2x, partículas em 70%; **Alto** sombra mais longe, antisserrilhado 4x, brilho leve, tudo visível.
 
 **Ficou parcial / para depois (honesto):**
-- Fonte de título própria (66): ainda usa a fonte padrão da Godot em negrito por contorno; baixar uma fonte livre (ex.: Lilita One, licença OFL) fica para uma próxima leva.
+- Fonte de título própria (66): entrou na E5 (Lilita One, licença OFL, em `fontes/`).
 - Sons de biblioteca CC0 (70, 71): não foram usados; todos os sons atuais são sintetizados (72). Se um dia entrar arquivo externo, será só CC0 com crédito registrado aqui.
-- Lobby com personagem 3D (10): o menu já mostra a ilha 3D ao fundo; o personagem no lobby é da E5.
+- Lobby com personagem 3D (10): entrou na E5.
 - Resolução interna dinâmica (76) é da E3; os presets ainda não mexem na resolução.
 - A meta de desenhos por quadro ainda precisa ser medida no PC fraco de verdade (F3 na vila, no meio do tiroteio).
 
@@ -58,7 +58,7 @@ Da pesquisa de 100 ideias, entraram os itens da E3:
 - Resolução dinâmica (76) usa o stretch de viewport da Godot 3.3: baixa o jogo e o HUD juntos; funciona, mas não é resolução interna separada do HUD.
 - A queda inicial (26) é guarda-chuva guiado, sem balão/dirigível atravessando a ilha.
 - Bot "lootear caixa do morto" (34) ainda não pega a caixa de verdade; ele rotaciona/looteia lugares, e a caixa fica para você.
-- Fonte de título própria (66) e sons CC0 de biblioteca (70, 71) seguem pendentes da E2; todos os sons continuam sintetizados.
+- Sons CC0 de biblioteca (70, 71) seguem sem uso; todos os sons continuam sintetizados. A fonte própria (66) entrou na E5.
 - Visual, FPS e sensação no notebook fraco ainda precisam do teste jogando de verdade — headless não prova isso.
 
 ### Etapa 4 — armas com nome, itens e eventos ✅
@@ -86,6 +86,33 @@ Da pesquisa de 100 ideias, entraram os itens da E4:
 - Bot ainda não usa acessório nem cura da mochila com item do chão (cura escondido como antes); granada do bot é só explosiva.
 - Visual, FPS, sensação das armas e botões de toque ainda precisam do teste jogando de verdade no notebook/celular — headless não prova isso.
 
+### Etapa 5 — lobby, Zins, Trilha, loja, skins e emotes ✅
+Da pesquisa de 100 ideias, entraram os itens da E5 (e a fonte pendente da E2):
+
+- **Lobby que é o jogo** (10): personagem visível num palquinho roxo na ilha, girando devagar com a skin equipada, câmera em arco lento, JOGAR gigante, saldo de Zins e nível/título sempre visíveis, botões LOJA / TRILHA ZIM / MISSÕES / PERFIL.
+- **Moeda Zins só jogando** (51): toda partida rende — 20 de participação + 15 por abate + bônus de posição (150 vitória, 70 TOP 5, 35 TOP 10). Tela de fim mostra a conta animada de Zins e XP. **Nada de dinheiro real, nunca.**
+- **Nível, título e estatísticas** (52): XP vira nível (200 XP por nível) e título, de "Novato da Ilha" até "Lenda do Farol". Tela de perfil com partidas, vitórias, TOP 5, abates, dano, baús e cura no total.
+- **Trilha ZIM** (53): passe 100% grátis com 30 níveis e recompensa visível (Zins, skins e emotes). **Não expira e não apaga** — continue quando quiser, sem pressão. As skins/emotes da Trilha também estão na loja pelo preço normal, então ninguém fica refém de prazo. Missão semanal simples incluída.
+- **Loja só com Zins, sem armadilha** (54): loja permanente, preço fixo, sem caixa aleatória, sem escassez falsa e sem item que some. Clique numa skin para **experimentar no personagem do lobby** antes de comprar; clique de novo para comprar e equipar.
+- **Skins originais da ilha** (55): Aventureiro da Ilha, Pescador de Rio, Festa Junina, Exploradora do Cerrado, Robô de Lata, Pirata de Lago e Astronauta de Papelão — só cor/forma (chapéu de palha, antena, capacete de vidro...), mesma caixa de colisão, nenhuma dá vantagem.
+- **Emotes simples e originais** (56): acenar (grátis), sentar e descansar, mostrar coração e dança de 2 tempos com som. Roda de emotes na tecla **B** (teclas 1–4 ou clique); dá para testar no personagem do lobby pela loja.
+- **Missões diárias e conquista secreta** (57): 3 missões por dia (abates, baús, TOP 5, cura, partidas, dano) + 1 da semana, resgate manual em Zins. Perdeu um dia? Sem dívida e sem punição. Conquista secreta engraçada com dica no painel de missões (+100 Zins).
+- **Progresso salvo com backup** (58): tudo em `user://zim_progresso.json`, com cópia `zim_progresso.json.bak` gravada antes de cada sobrescrita; se o arquivo principal corromper, o jogo recupera do backup sozinho.
+- **Ícones desenhados no mesmo estilo** (69): moeda, coração, escudo, bala, baú, granada, estrela e troféu desenhados por código (contorno grosso, 2 cores) — usados no lobby, HUD e tela de fim. Nada de emoji solto.
+- **Fonte própria** (66, pendente da E2): **Lilita One** em títulos, botões, HUD e placas do mundo.
+
+**Ficou parcial / para depois (honesto):**
+- A dança gira e pula no personagem do lobby; na partida, o emote mexe os braços (a rotação do corpo é da mira), e "sentar" na partida abaixa só os braços — sentar de verdade no chão fica para uma próxima leva.
+- Ícones (69) entraram nos lugares principais (moeda/coração/escudo); bala/baú/granada/estrela/troféu já estão desenhados no código, mas ainda não aparecem em todos os lugares do HUD/loja.
+- Missões diárias são sorteadas pela data do PC (sem servidor): trocar a data do relógio troca as missões — como é tudo grátis e local, não há o que proteger.
+- Visual do lobby, skins e emotes ainda precisam do teste jogando de verdade no notebook — headless não prova isso.
+
+## Créditos
+
+- **Fonte Lilita One** © Juan Montoreano, licença SIL Open Font License 1.1 — arquivo e licença em `fontes/`.
+- Sons: todos sintetizados por código dentro do jogo (nenhum arquivo externo).
+- Modelos/texturas: gerados por código; nenhum asset copiado de outro jogo.
+
 ## Roteiro
 
 O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 ideias de melhoria aprovadas pelo dono do projeto:
@@ -93,7 +120,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 - **E2** — Sensação do tiro, identidade visual, som, câmera de ombro, HUD limpo, performance medida ✅
 - **E3** — Mapa com lugares nomeados, casas com interior, bots mais humanos ✅
 - **E4** — Armas com nome próprio, raridades, acessórios, granadas, cura ✅
-- **E5** — Lobby, moeda Zins (só jogando, sem dinheiro real), passe grátis, skins e emotes originais
+- **E5** — Lobby, moeda Zins (só jogando, sem dinheiro real), passe grátis, skins e emotes originais ✅
 - **E6** — Modos extras e um veículo leve
 - **E7** — Online (parte difícil, por último)
 
@@ -105,7 +132,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 
 ## Teste automático (desenvolvedor)
 
-Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, imprimindo `ZIM_TESTE_OK` antes de sair sozinho.
+Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, confere também a E5 (ganhar Zins, comprar/equipar skin, emote, missão, Trilha, salvar/recarregar e recuperar do backup com o arquivo principal corrompido, usando save de teste separado), imprimindo `ZIM_TESTE_OK` antes de sair sozinho.
 
 ---
 
