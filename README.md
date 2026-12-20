@@ -10,7 +10,7 @@ Battle Royale leve e original feito na **Godot 3.3**, pensado para rodar liso em
 2. Abra a Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Aperte **F5** ou o botão de play.
 
-**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira (segure para rajada) · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro da câmera · F3 mostra o desempenho · Esc volta ao menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
+**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira · **1/2/3** troca de arma · **R** recarrega · **G** joga granada (**Q** troca o tipo) · **4** bandagem · **5** kit · **6** suco de escudo · **7** escudo cheio · **E** tirolesa · **F** coloca Mola de Circo · **V** skate · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro · F3 desempenho · Esc menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
 
 ## O que já tem
 
@@ -61,13 +61,38 @@ Da pesquisa de 100 ideias, entraram os itens da E3:
 - Fonte de título própria (66) e sons CC0 de biblioteca (70, 71) seguem pendentes da E2; todos os sons continuam sintetizados.
 - Visual, FPS e sensação no notebook fraco ainda precisam do teste jogando de verdade — headless não prova isso.
 
+### Etapa 4 — armas com nome, itens e eventos ✅
+Da pesquisa de 100 ideias, entraram os itens da E4:
+
+- **6 armas com nome próprio** (43): Pistola Piu (rápida, um tiro por clique), Sub Ligeirinha, Fuzil ZIM-1, Escopeta Trovão Curto (7 balins, dano cai com a distância), Rifle Olho Roxo (lento, zoom forte) e Arco de Bambu (silencioso, flecha voa e cai com a gravidade). Até 3 armas nos slots 1/2/3; pegar arma pior que a sua vira munição.
+- **Raridades com nome e cor próprios** (44): Comum, Boa, Rara, Épica e **Lenda ZIM** dourada (só baú/caixa de suprimento/lugar rico). Cada nível dá mais dano, menos espalhamento, pente maior e recarga mais rápida; a cor aparece no loot, no HUD, no traçante e na arma da mão.
+- **Acessórios visíveis na arma** (45): Mira Simples (mais zoom), Cano Longo (precisão), Pente Grande e Abafador de Lata (som menor e bot ouve menos, dano longe um pouco menor) — todos aparecem desenhados na arma; se a arma já tiver, o acessório fica guardado e instala na próxima arma nova.
+- **Granadas originais** (46): Explosiva Estouro (apita antes), Fumaça Roxa (bloqueia a visão dos bots de verdade), Pimenta (visão turva/tosse 2 s, sem dano) e Gosma (gruda no chão e desacelera). G joga, Q troca o tipo.
+- **Cura e escudo com tempo e barulho** (47): bandagem 3 s (+25), kit 6 s (vida cheia), Suco ZIM 2 s (escudo +25), Escudo Cheio 4 s (50). Barra de progresso na tela, som durante o uso entrega a posição, atirar cancela.
+- **Itens de movimento** (48): Mola de Circo (F coloca, pulo alto), Skate de Madeira (V: rápido, barulhento, não atira) e 3 tirolesas (farol ↔ torre ↔ pedreira/porto, aperte E na ponta verde).
+- **Munição e recarga claras** (50): 4 tipos com nome/cor (Leve, Pesada, Cartucho, Flecha), HUD mostra pente/reserva e nome+raridade da arma, recarga com barra e som em 2 tempos, arma vazia faz "clic" e tenta recarregar.
+- **Rio raso que faz barulho** (29): Rio do Respingo corta a ilha — dentro dele você anda devagar, respinga, faz barulho que bot perto ouve; 3 pontes de tábua são a rota segura e silenciosa. Bot também atrasa no rio.
+- **Eventos de mapa** (31): caixa de suprimento cai de paraquedas com fumaça laranja e loot raro; o sino do Farol do Zim toca de tempos em tempos e revela no minimapa quem está perto do farol por 3 s.
+- **Bot esperto com item** (40): bot pega arma melhor, escudo e granada do chão (a arma da mão dele muda de cor/tamanho), usa escudo de verdade, joga granada raramente quando você está a média distância, agacha atrás de cobertura e espreita subindo/descendo, sofre com pimenta/gosma/rio e o dano/ritmo dele vem da arma que ele carrega (dentro do teto da dificuldade).
+- **Anúncio com voz e legenda** (74) + **legenda de sons importantes** (85): "A zona está fechando!", "Restam 5!", caixa caindo e sino têm voz robótica sintetizada por código e legenda grande; tiros, explosão, granada, respingo e recarga viram legenda com direção ("[tiro à esquerda]"). Dá para desligar a legenda no menu.
+- **Tutorial jogável** (86) e **treino de tiro** (88): botões no menu. Tutorial em 5 passos na ilha vazia (andar, mirar/atirar em alvo, pegar bandagem, curar com tempo, ver a zona encolher). Treino com 6 alvos (metade se mexendo, levantam de novo) e armas boas no chão para testar.
+- **Pensando no celular** (87): botões de toque grandes (ATIRAR/MIRAR/PULAR/USAR), joystick virtual à esquerda e arrastar à direita para olhar; aparece sozinho em aparelho com toque ou pelo menu (auto/ligado/desligado). No PC não atrapalha.
+
+**Ficou parcial / para depois (honesto):**
+- A voz do anúncio (74) é robótica sintetizada por código, não é fala de verdade nem TTS — a legenda grande é quem garante o entendimento.
+- Tutorial (86) é guiado por objetivo na tela, sem placas 3D em cada passo; treino (88) mostra dano no acerto, mas não tem placar de precisão.
+- Toque (87) é básico: sem mira assistida, sem botão para trocar de arma/granada/cura na tela — é a base para o celular, não a versão de celular pronta.
+- Fumaça da caixa de suprimento é uma esfera brilhante, não rastro de partículas; nadar no rio não existe (é raso de propósito).
+- Bot ainda não usa acessório nem cura da mochila com item do chão (cura escondido como antes); granada do bot é só explosiva.
+- Visual, FPS, sensação das armas e botões de toque ainda precisam do teste jogando de verdade no notebook/celular — headless não prova isso.
+
 ## Roteiro
 
 O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 ideias de melhoria aprovadas pelo dono do projeto:
 
 - **E2** — Sensação do tiro, identidade visual, som, câmera de ombro, HUD limpo, performance medida ✅
 - **E3** — Mapa com lugares nomeados, casas com interior, bots mais humanos ✅
-- **E4** — Armas com nome próprio, raridades, acessórios, granadas, cura
+- **E4** — Armas com nome próprio, raridades, acessórios, granadas, cura ✅
 - **E5** — Lobby, moeda Zins (só jogando, sem dinheiro real), passe grátis, skins e emotes originais
 - **E6** — Modos extras e um veículo leve
 - **E7** — Online (parte difícil, por último)
@@ -80,7 +105,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 
 ## Teste automático (desenvolvedor)
 
-Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot com atraso, atira num bot, força TOP 5 e a zona, e imprime `ZIM_TESTE_OK` antes de sair sozinho.
+Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, imprimindo `ZIM_TESTE_OK` antes de sair sozinho.
 
 ---
 

@@ -1,6 +1,6 @@
 extends Spatial
-# ZIM ROYALE - Etapa 3: lugares nomeados, casas com interior, bots humanos,
-# queda inicial, acessibilidade e performance (sobre a base da Etapa 2).
+# ZIM ROYALE - Etapa 4: armas com nome, raridades, acessorios, granadas,
+# cura com tempo, rio, eventos, tutorial/treino e toque (sobre E1-E3).
 # Jogo original inspirado no genero battle royale, sem copiar nenhum jogo.
 # Tudo gerado por codigo (inclusive os sons), leve para PC fraco (Godot 3.3 GLES2).
 
@@ -153,6 +153,86 @@ var coleta_timer = 0.0
 var modo_teste = false
 var teste_tempo = 0.0
 var teste_etapa = 0
+# ---- Etapa 4: armas, raridades e acessorios (43-45, 50) ----
+# dano/intervalo/pente/recarga/espalhamento/recuo/zoom por arma original
+var ARMAS = {
+ "piu": {"nome":"Pistola Piu","dano":13.0,"intervalo":0.21,"pente":12,"recarga":1.0,"esp":0.012,"recuo":0.012,"zoom":0.0,"municao":"leve","cor":Color(0.25,0.7,0.95),"auto":false,"alcance":150.0},
+ "ligeirinha": {"nome":"Sub Ligeirinha","dano":9.0,"intervalo":0.075,"pente":28,"recarga":1.4,"esp":0.02,"recuo":0.009,"zoom":0.0,"municao":"leve","cor":Color(0.95,0.55,0.15),"auto":true,"alcance":130.0},
+ "zim1": {"nome":"Fuzil ZIM-1","dano":19.0,"intervalo":0.13,"pente":24,"recarga":1.7,"esp":0.008,"recuo":0.02,"zoom":4.0,"municao":"pesada","cor":Color(0.55,0.95,0.25),"auto":true,"alcance":220.0},
+ "trovao": {"nome":"Escopeta Trovao Curto","dano":9.0,"intervalo":0.85,"pente":5,"recarga":2.3,"esp":0.045,"recuo":0.055,"zoom":0.0,"municao":"cartucho","cor":Color(0.95,0.3,0.25),"auto":false,"alcance":55.0,"balins":7},
+ "olho": {"nome":"Rifle Olho Roxo","dano":62.0,"intervalo":1.35,"pente":4,"recarga":2.6,"esp":0.0015,"recuo":0.07,"zoom":18.0,"municao":"pesada","cor":Color(0.62,0.35,1.0),"auto":false,"alcance":320.0},
+ "arco": {"nome":"Arco de Bambu","dano":42.0,"intervalo":0.75,"pente":1,"recarga":0.55,"esp":0.002,"recuo":0.006,"zoom":6.0,"municao":"flecha","cor":Color(0.75,0.6,0.3),"auto":false,"alcance":200.0,"projetil":true}}
+var RARIDADES = [
+ {"nome":"Comum","cor":Color(0.72,0.74,0.78),"dano":1.0,"esp":1.0,"pente":0,"recarga":1.0},
+ {"nome":"Boa","cor":Color(0.3,0.9,0.4),"dano":1.08,"esp":0.88,"pente":2,"recarga":0.95},
+ {"nome":"Rara","cor":Color(0.25,0.6,1.0),"dano":1.16,"esp":0.76,"pente":4,"recarga":0.9},
+ {"nome":"Epica","cor":Color(0.72,0.35,1.0),"dano":1.26,"esp":0.64,"pente":6,"recarga":0.84},
+ {"nome":"Lenda ZIM","cor":Color(1.0,0.8,0.15),"dano":1.4,"esp":0.5,"pente":10,"recarga":0.75}]
+var MUNICOES = {"leve":{"nome":"Leve","cor":Color(0.4,0.85,1)},"pesada":{"nome":"Pesada","cor":Color(1,0.75,0.3)},
+ "cartucho":{"nome":"Cartucho","cor":Color(1,0.35,0.3)},"flecha":{"nome":"Flecha","cor":Color(0.7,0.95,0.4)}}
+var ACESSORIOS = {"mira":"Mira Simples","cano":"Cano Longo","pente":"Pente Grande","abafador":"Abafador de Lata"}
+var armas_jogador = [] # ate 3 armas: {id, raridade, acessorios, pente}
+var arma_atual = -1
+var reserva = {"leve":0,"pesada":0,"cartucho":0,"flecha":0}
+var recarregando = 0.0
+var recarga_total = 1.0
+var recarga_som2 = false
+var flechas = []
+# granadas (46), cura/escudo com tempo (47), movimento (48)
+var GRANADAS = {"explosiva":"Granada Estouro","fumaca":"Fumaca Roxa","pimenta":"Granada Pimenta","gosma":"Granada Gosma"}
+var granadas_inv = {"explosiva":1,"fumaca":1,"pimenta":0,"gosma":0}
+var granada_atual = "explosiva"
+var granadas_voando = []
+var fumacas = []
+var gosmas = []
+var pimenta_timer = 0.0
+var curas_inv = {"bandagem":1,"kit":0,"suco":1,"escudo_cheio":0}
+var usando_item = ""
+var uso_timer = 0.0
+var uso_total = 1.0
+var molas_inv = 0
+var molas = []
+var tem_skate = false
+var no_skate = false
+var tirolesas = []
+var na_tirolesa = null
+# rio (29) e eventos de mapa (31)
+var rio_x = 33.0
+var no_rio = false
+var respingo_timer = 0.0
+var evento_drop_timer = 48.0
+var evento_sino_timer = 70.0
+var drop = null
+var revelados_ate = 0.0
+var sino_pos = Vector3(16, 16, -20)
+# anuncio com legenda (74) e legenda de sons (85)
+var rotulo_anuncio = null
+var anuncio_timer = 0.0
+var rotulo_legenda = null
+var legenda_timer = 0.0
+var legendas_ligadas = true
+var rotulo_arma = null
+var rotulo_inventario = null
+var barra_uso = null
+var barra_uso_fundo = null
+var pimenta_tela = null
+# tutorial (86), treino de tiro (88) e toque (87)
+var modo_especial = "" # "", "tutorial" ou "treino"
+var tutorial_passo = 0
+var alvos = []
+var rotulo_objetivo = null
+var toque_modo = 0 # 0 auto, 1 ligado, 2 desligado
+var toque_ui = null
+var toque_mover = Vector2.ZERO
+var toque_atirar = false
+var toque_mirar = false
+var toque_pular = false
+var toque_id_mover = -1
+var toque_id_olhar = -1
+var toque_olhar_ultimo = Vector2.ZERO
+var toque_base = null
+var atirar_anterior = false
+var acessorios_guardados = []
 
 # minimapa desenhado por codigo (ideia 68)
 class Minimapa:
@@ -163,6 +243,7 @@ class Minimapa:
 	var dir_jogador = Vector2.UP
 	var casas = []
 	var pois = []
+	var revelados = []
 	func _draw():
 		var centro = rect_size * 0.5
 		var escala = (rect_size.x * 0.5 - 4.0) / 220.0
@@ -177,6 +258,9 @@ class Minimapa:
 		if raio_proxima < raio_zona - 1.0:
 			draw_arc(centro, raio_proxima * escala, 0, TAU, 48, Color(1, 1, 1, 0.85), 1.5)
 		draw_arc(centro, raio_zona * escala, 0, TAU, 64, Color(0.62, 0.35, 1.0), 3.0)
+		for r in revelados:
+			draw_circle(centro + r * escala, 3.5, Color(1,0.3,0.25))
+			draw_arc(centro + r * escala, 6.0, 0, TAU, 16, Color(1,0.3,0.25,0.8), 1.5)
 		var p = centro + pos_jogador * escala
 		draw_line(p, p + dir_jogador * 11.0, Color(0.55, 0.95, 0.25), 3.0)
 		draw_circle(p, 4.0, Color(0.55, 0.95, 0.25))
@@ -188,6 +272,7 @@ func _ready():
 	carregar_config()
 	gerar_sons()
 	criar_mundo()
+	criar_rio_e_tirolesas()
 	criar_jogador()
 	criar_grama_multimesh()
 	criar_bots()
@@ -199,9 +284,9 @@ func _ready():
 	mostrar_menu()
 	if modo_teste:
 		comecar()
-		tem_arma = true
-		arma_no.visible = true
-		municao = 99
+		dar_arma("zim1", 2, [])
+		reserva["pesada"] = 99
+		sincronizar_municao()
 
 # ---------- utilidades ----------
 func mat(cor):
@@ -496,6 +581,36 @@ func criar_mundo():
 	criar_cobertura()
 	criar_detalhes_historia()
 
+func criar_rio_e_tirolesas():
+	# rio raso que desacelera e faz barulho (29): faixa em x=33, pontes seguras
+	for seg in range(16):
+		var z = -200.0 + seg * 26.0
+		var agua = caixa(self, Vector3(rio_x, 0.06, z + 13.0), Vector3(11, 0.14, 26.5),
+			Color(0.15, 0.62, 0.92), false, "agua")
+		agua.material_override = mat_brilho(Color(0.2, 0.68, 0.95))
+		caixa(self, Vector3(rio_x - 7.2, 0.03, z + 13.0), Vector3(3.4, 0.08, 26.5), COR_AREIA, false, "areia")
+		caixa(self, Vector3(rio_x + 7.2, 0.03, z + 13.0), Vector3(3.4, 0.08, 26.5), COR_AREIA, false, "areia")
+		if seg % 2 == 0: # pedrinhas e espuma no rio
+			esfera(self, Vector3(rio_x + rand_range(-4,4), 0.16, z + rand_range(3,23)), rand_range(0.4,0.8), Color(0.6,0.62,0.66))
+	for ponte_z in [0.0, -112.0, 118.0]: # pontes de tabua: rota segura e silenciosa
+		caixa_tex(self, Vector3(rio_x, 0.32, ponte_z), Vector3(17, 0.35, 4.2), "tabua", true)
+		caixa_tex(self, Vector3(rio_x, 1.0, ponte_z - 2.0), Vector3(17, 0.9, 0.22), "tabua", true)
+		caixa_tex(self, Vector3(rio_x, 1.0, ponte_z + 2.0), Vector3(17, 0.9, 0.22), "tabua", true)
+	placa(self, Vector3(rio_x - 9, 2.6, 8), "Rio do Respingo", Color(0.65,0.9,1), 44)
+	# tirolesas entre pontos altos (48): chegue perto da ponta e aperte E
+	criar_tirolesa(Vector3(16,15.4,-20), Vector3(-34,8.2,34))
+	criar_tirolesa(Vector3(-34,8.2,34), Vector3(122,10.5,-118))
+	criar_tirolesa(Vector3(142,7.6,96), Vector3(16,15.4,-20))
+
+func criar_tirolesa(de, ate):
+	var meio = (de + ate) * 0.5
+	var cabo = caixa(self, meio, Vector3(0.07, 0.07, de.distance_to(ate)), Color(0.15,0.15,0.18), false)
+	cabo.look_at_from_position(meio, ate, Vector3.UP)
+	for ponta in [de, ate]:
+		cilindro(self, ponta + Vector3(0,-0.7,0), 0.16, 1.6, Color(0.45,0.3,0.16))
+		esfera(self, ponta, 0.32, COR_LIMA)
+	tirolesas.append({"de": de, "ate": ate})
+
 func criar_lugares():
 	# 5 lugares com nome e personalidade (ideias 6 e 25); loot melhor = mais perigoso
 	lugares = [
@@ -722,7 +837,8 @@ func criar_bots():
 		var pers = personalidades[i % personalidades.size()]
 		var bot = pessoa(cores[i % cores.size()], Color(0.2, 0.2, 0.24))
 		# arminha visivel na mao do bot
-		caixa(bot, Vector3(0.48,0.28,0.5), Vector3(0.12,0.16,0.8), Color(0.13,0.13,0.16), false)
+		var arma_bot = caixa(bot, Vector3(0.48,0.28,0.5), Vector3(0.12,0.16,0.8), Color(0.13,0.13,0.16), false)
+		arma_bot.name = "ArmaBot"
 		# nasce perto de um lugar nomeado, pesado pela qualidade do loot
 		var lug = lugares[randi() % lugares.size()]
 		bot.translation = Vector3(lug["pos"].x + rand_range(-24,24), 1.15, lug["pos"].y + rand_range(-24,24))
@@ -736,7 +852,8 @@ func criar_bots():
 			"pensar": float(i % 10) * 0.03, # pensar em turnos (42)
 			"reacao": 0.0, "viu_jogador": false, "ultima_pos": Vector3.ZERO, "perdeu_tempo": 0.0,
 			"erro_mira": 3.2, "rajada": 0, "pausa_tiro": 0.0, "tiro_timer": 0.0,
-			"alvo_bot": -1, "cura_timer": 0.0, "vel_y": 0.0,
+			"alvo_bot": -1, "cura_timer": 0.0, "vel_y": 0.0, "arma_id": ["piu","ligeirinha","zim1"][i % 3],
+			"raridade": 0, "escudo_bot": 0.0, "granadas_bot": 1, "agacha_tempo": 0.0, "pimenta": 0.0, "lento_ate": 0.0,
 			"comando": {"mover": Vector3.ZERO, "atirar": false}})
 
 func params_dificuldade():
@@ -747,7 +864,7 @@ func params_dificuldade():
 		return {"reacao": [0.2,0.38], "erro": 2.0, "rajada": [5,8], "pausa": [0.45,0.8], "dano": [4.0,9.0], "acerto": 0.62}
 	return {"reacao": [0.3,0.6], "erro": 3.2, "rajada": [3,6], "pausa": [0.65,1.1], "dano": [3.0,7.0], "acerto": 0.48}
 
-func criar_item(tipo, pos):
+func criar_item(tipo, pos, dados = {}):
 	var no = Spatial.new()
 	no.translation = pos
 	add_child(no)
@@ -766,37 +883,100 @@ func criar_item(tipo, pos):
 		caixa(no, Vector3(0,0.42,0), Vector3(1.06,0.14,1.06), COR_LIMA, false)
 	else:
 		caixa(no, Vector3.ZERO, Vector3(0.7, 0.45, 0.5), Color(0.25, 0.45, 0.2), false)
+	# visuais E4: cada item novo tem desenho proprio, sem copiar ninguem
+	if tipo == "acessorio":
+		caixa(no, Vector3.ZERO, Vector3(0.55,0.35,0.55), Color(0.95,0.75,0.2), false)
+		cilindro(no, Vector3(0,0.35,0), 0.14, 0.4, Color(0.15,0.15,0.18))
+	elif tipo == "granada":
+		esfera(no, Vector3.ZERO, 0.34, {"explosiva":Color(0.3,0.55,0.25),"fumaca":COR_ROXO,"pimenta":Color(0.95,0.25,0.15),"gosma":Color(0.4,0.95,0.35)}.get(dados.get("granada","explosiva"), Color(0.3,0.55,0.25)))
+		caixa(no, Vector3(0,0.38,0), Vector3(0.16,0.22,0.16), Color(0.8,0.8,0.85), false)
+	elif tipo in ["bandagem","kit"]:
+		caixa(no, Vector3.ZERO, Vector3(0.75,0.5,0.75), Color(0.95,0.95,0.95), false)
+		caixa(no, Vector3(0,0.27,0), Vector3(0.55,0.05,0.18), Color(0.9,0.1,0.1), false)
+		caixa(no, Vector3(0,0.28,0), Vector3(0.18,0.05,0.55), Color(0.9,0.1,0.1), false)
+		if tipo == "kit":
+			caixa(no, Vector3(0,-0.1,0), Vector3(0.85,0.18,0.85), Color(0.9,0.25,0.2), false)
+	elif tipo in ["suco","escudo_cheio"]:
+		cilindro(no, Vector3.ZERO, 0.3, 0.85, Color(0.2,0.65,1) if tipo=="suco" else Color(0.15,0.4,1))
+		esfera(no, Vector3(0,0.55,0), 0.2, Color(0.75,0.92,1))
+	elif tipo == "mola":
+		cilindro(no, Vector3(0,-0.2,0), 0.62, 0.22, COR_CORAL)
+		cilindro(no, Vector3(0,0.15,0), 0.45, 0.5, Color(0.85,0.85,0.9))
+		cilindro(no, Vector3(0,0.5,0), 0.62, 0.22, COR_LIMA)
+	elif tipo == "skate":
+		caixa(no, Vector3.ZERO, Vector3(1.5,0.12,0.5), Color(0.75,0.5,0.28), false)
+		for sx in [-0.5,0.5]:
+			var roda = cilindro(no, Vector3(sx,-0.22,0), 0.17, 0.42, Color(0.12,0.12,0.14))
+			roda.rotation_degrees.x = 90
+	elif tipo == "arma" and dados.has("arma"):
+		# cor da arma + detalhe da raridade no corpo do item (43/44)
+		caixa(no, Vector3(0,0.2,0), Vector3(0.7,0.1,0.36), ARMAS[dados["arma"]]["cor"], false)
+		caixa(no, Vector3(-0.45,0.2,0), Vector3(0.22,0.22,0.4), RARIDADES[dados.get("raridade",0)]["cor"], false)
 	var anel = MeshInstance.new()
 	var am = CylinderMesh.new()
 	am.top_radius = 0.85; am.bottom_radius = 0.85; am.height = 0.05; am.radial_segments = 18
 	anel.mesh = am
 	var anel_mat = SpatialMaterial.new()
-	anel_mat.albedo_color = Color(COR_CORAL.r, COR_CORAL.g, COR_CORAL.b, 0.4)
+	var cor_anel = COR_CORAL
+	if tipo == "arma":
+		cor_anel = RARIDADES[dados.get("raridade",0)]["cor"]
+	elif tipo in ["bandagem","kit"]:
+		cor_anel = Color(0.95,0.4,0.4)
+	elif tipo in ["suco","escudo_cheio"]:
+		cor_anel = Color(0.3,0.7,1)
+	anel_mat.albedo_color = Color(cor_anel.r, cor_anel.g, cor_anel.b, 0.45)
 	anel_mat.flags_transparent = true; anel_mat.flags_unshaded = true
 	anel.material_override = anel_mat
 	anel.translation = Vector3(0, -0.48, 0)
 	no.add_child(anel)
-	itens.append({"no": no, "tipo": tipo, "pego": false, "voando": 0.0, "base_y": pos.y})
+	itens.append({"no": no, "tipo": tipo, "dados": dados, "pego": false, "voando": 0.0, "base_y": pos.y})
+
+func arma_aleatoria(qualidade):
+	# lugar rico = arma melhor e raridade maior; Lenda ZIM so caixa/drop/farol (44)
+	var ids = ["piu","ligeirinha","zim1","trovao","olho","arco"]
+	var pesos = {1:[5,3,2,1,0,2], 2:[3,4,4,2,1,2], 3:[1,3,5,3,3,1]}
+	var lista = pesos.get(qualidade, pesos[2])
+	var soma = 0
+	for w in lista: soma += w
+	var sorteio = randi() % soma
+	var id = "piu"
+	for i in range(ids.size()):
+		sorteio -= lista[i]
+		if sorteio < 0:
+			id = ids[i]; break
+	var r = randf()
+	var raridade = 0
+	if qualidade == 1:
+		raridade = 1 if r > 0.82 else 0
+	elif qualidade == 2:
+		raridade = 2 if r > 0.9 else (1 if r > 0.55 else 0)
+	else:
+		raridade = 4 if r > 0.96 else (3 if r > 0.8 else (2 if r > 0.45 else 1))
+	return {"arma": id, "raridade": raridade}
 
 func criar_loot():
-	# loot proporcional ao risco do lugar (6/25): farol/porto ricos, mata fraca
-	var tabelas = {1: ["cura","municao","municao","cura"],
-		2: ["arma","municao","cura","escudo","municao"],
-		3: ["arma","escudo","arma","cura","escudo","municao"]}
+	# loot proporcional ao risco (6/25) + conteudo E4 espalhado com sentido
+	var tabelas = {1: ["bandagem","municao","suco","bandagem","granada"],
+		2: ["arma","municao","bandagem","suco","acessorio","granada"],
+		3: ["arma","escudo_cheio","arma","kit","acessorio","granada"]}
 	for lug in lugares:
 		var qtd = 6 + lug["qualidade"] * 4
 		for i in range(qtd):
 			var tipos = tabelas[lug["qualidade"]]
 			var tipo = tipos[randi() % tipos.size()]
 			var pos = Vector3(lug["pos"].x + rand_range(-26,26), 0.55, lug["pos"].y + rand_range(-26,26))
-			criar_item(tipo, pos)
-	# um pouco de loot espalhado e dentro das casas (interior vale a pena)
-	for i in range(14):
-		criar_item(["arma","municao","cura","escudo"][i % 4],
-			Vector3(rand_range(-185,185), 0.55, rand_range(-185,185)))
+			criar_item_loot(tipo, pos, lug["qualidade"])
+	for i in range(18):
+		criar_item_loot(["arma","municao","bandagem","suco","granada","acessorio"][i % 6],
+			Vector3(rand_range(-185,185), 0.55, rand_range(-185,185)), 2)
 	for i in range(casas_pos.size()):
-		criar_item(["arma","cura","escudo","municao"][i % 4],
-			Vector3(casas_pos[i].x + rand_range(-2,2), 0.8, casas_pos[i].y + rand_range(-2,2)))
+		criar_item_loot(["arma","bandagem","suco","municao"][i % 4],
+			Vector3(casas_pos[i].x + rand_range(-2,2), 0.8, casas_pos[i].y + rand_range(-2,2)), 2)
+	# itens de movimento em pontos que fazem sentido (48)
+	criar_item("mola", Vector3(8, 0.55, -34))
+	criar_item("mola", Vector3(-44, 0.55, 44))
+	criar_item("skate", Vector3(96, 0.55, 70))
+	criar_item("skate", Vector3(-70, 0.55, -88))
 	# baus nos lugares ricos: tampa gira e sai luz (22)
 	for lug in lugares:
 		if lug["qualidade"] < 2: continue
@@ -812,6 +992,21 @@ func criar_loot():
 		luz.material_override = mat_brilho(Color(1,0.9,0.4))
 		luz.visible = false
 		baus.append({"no": bau, "tampa": tampa, "luz": luz, "aberto": false, "anim": 0.0})
+
+func criar_item_loot(tipo, pos, qualidade):
+	if tipo == "arma":
+		criar_item("arma", pos, arma_aleatoria(qualidade))
+	elif tipo == "acessorio":
+		var ids = ACESSORIOS.keys()
+		criar_item("acessorio", pos, {"acessorio": ids[randi() % ids.size()]})
+	elif tipo == "granada":
+		var ids = GRANADAS.keys()
+		criar_item("granada", pos, {"granada": ids[randi() % ids.size()]})
+	elif tipo == "municao":
+		var ids = MUNICOES.keys()
+		criar_item("municao", pos, {"municao": ids[randi() % ids.size()]})
+	else:
+		criar_item(tipo, pos)
 
 func criar_zona():
 	# parede roxa translucida com borda brilhante (ideia 30)
@@ -928,6 +1123,26 @@ func gerar_sons():
 	sons["top5"] = som_notas([330, 330, 494], 0.13, 0.55)
 	sons["queda"] = som_ruido(0.5, 0.3)
 	sons["porta"] = som_tom(0.16, 190, 130, 0.3, 2)
+	# sons E4 sintetizados (sem arquivo externo)
+	sons["recarga1"] = som_ruido(0.07, 0.4, 0.3, 140.0)
+	sons["recarga2"] = som_ruido(0.07, 0.5, 0.4, 110.0)
+	sons["explosao"] = som_ruido(0.65, 1.0, 1.0, 55.0)
+	sons["apito_granada"] = som_tom(0.5, 1500, 900, 0.35)
+	sons["fumaca"] = som_ruido(0.8, 0.35)
+	sons["tosse"] = som_ruido(0.22, 0.55, 0.5, 180.0)
+	sons["gosma"] = som_tom(0.4, 240, 70, 0.6, 2)
+	sons["respingo"] = som_ruido(0.16, 0.45)
+	sons["sino"] = som_notas([880, 880, 660], 0.35, 0.55)
+	sons["drop"] = som_notas([523, 659, 784], 0.13, 0.5)
+	sons["mola"] = som_tom(0.3, 180, 720, 0.55)
+	sons["skate"] = som_ruido(0.22, 0.3, 0.25, 90.0)
+	sons["cura"] = som_tom(0.35, 520, 780, 0.3)
+	sons["suco"] = som_tom(0.3, 380, 620, 0.35)
+	sons["arco"] = som_tom(0.18, 900, 300, 0.35, 2)
+	sons["escopeta"] = som_ruido(0.32, 1.0, 1.0, 65.0)
+	sons["rifle"] = som_ruido(0.4, 1.0, 0.9, 75.0)
+	# voz robotica do anuncio (74): silabas formantes sintetizadas, sem TTS externo
+	sons["voz"] = som_notas([210, 300, 240, 340, 260, 310], 0.11, 0.42)
 	# vento ambiente em loop (ruido bem suavizado)
 	var valores = []
 	var total = 22050 * 2
@@ -1101,8 +1316,12 @@ func criar_interface():
 	b_medio.connect("pressed", self, "mudar_qualidade", [1])
 	b_alto.connect("pressed", self, "mudar_qualidade", [2])
 	rotulo(menu, "WASD anda - Mouse olha - Botao direito mira - Clique atira (segure p/ rajada)", Vector2(64, 492), 19, COR_TEXTO, true)
-	rotulo(menu, "Shift corre - Espaco pula - Ctrl agacha - H troca o ombro - F3 desempenho - Esc menu", Vector2(64, 520), 19, COR_TEXTO, true)
-	rotulo(menu, "Etapa 3: lugares nomeados, casas com interior e bots humanos.", Vector2(64, 552), 17, Color(0.8,0.88,0.98), true)
+	rotulo(menu, "1/2/3 arma - R recarrega - G granada (Q troca) - 4/5 cura - 6/7 escudo - E tirolesa - V skate - F mola", Vector2(64, 520), 18, COR_TEXTO, true)
+	rotulo(menu, "Etapa 4: 6 armas com nome, raridades, granadas, rio e eventos.", Vector2(64, 552), 17, Color(0.8,0.88,0.98), true)
+	var b_tutorial = botao(menu, "TUTORIAL", Vector2(262, 592), Vector2(220, 52))
+	b_tutorial.connect("pressed", self, "comecar_especial", ["tutorial"])
+	var b_treino_tiro = botao(menu, "TREINO DE TIRO", Vector2(498, 592), Vector2(260, 52))
+	b_treino_tiro.connect("pressed", self, "comecar_especial", ["treino"])
 	# dificuldade escolhivel e transparente (41)
 	rotulo_dificuldade = rotulo(menu, "", Vector2(700, 64), 24, COR_TEXTO, true)
 	var b_treino = botao(menu, "Treino", Vector2(700, 100), Vector2(150, 52))
@@ -1123,9 +1342,16 @@ func criar_interface():
 		var b = botao(menu, "", Vector2(1010, y), Vector2(168, 48))
 		b.connect("pressed", self, "alternar_config", [opcoes[i][0]])
 		botoes_config[opcoes[i][0]] = b
+	for extra in [["legenda", "Legenda de sons"], ["toque", "Botoes de toque"]]:
+		var y2 = 234 + opcoes.size() * 58
+		rotulo(menu, extra[1], Vector2(700, y2 + 10), 19, COR_TEXTO, true)
+		var be = botao(menu, "", Vector2(1010, y2), Vector2(168, 48))
+		be.connect("pressed", self, "alternar_config", [extra[0]])
+		botoes_config[extra[0]] = be
+		opcoes.append(extra)
 	var b_sair = botao(menu, "Sair", Vector2(64, 592), Vector2(180, 52))
 	b_sair.connect("pressed", self, "sair")
-	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda]
+	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda, b_tutorial, b_treino_tiro]
 	for b in botoes_menu:
 		b.set_meta("pos_base", b.rect_position)
 
@@ -1231,6 +1457,39 @@ func criar_interface():
 	rotulo_coleta.align = Label.ALIGN_CENTER
 	rotulo_debug = rotulo(hud, "", Vector2(24, 210), 18, Color(0.6, 1, 0.7), true)
 	rotulo_debug.visible = false
+	rotulo_arma = rotulo(hud, "", Vector2.ZERO, 24, COR_TEXTO, true)
+	ancorar(rotulo_arma, 1, 1, 1, 1, -430, -140, -24, -104)
+	rotulo_arma.align = Label.ALIGN_RIGHT
+	rotulo_inventario = rotulo(hud, "", Vector2.ZERO, 18, Color(0.88,0.94,1), true)
+	ancorar(rotulo_inventario, 1, 1, 1, 1, -560, -36, -24, -8)
+	rotulo_inventario.align = Label.ALIGN_RIGHT
+	rotulo_anuncio = rotulo(hud, "", Vector2.ZERO, 30, Color(1,0.92,0.45), true)
+	ancorar(rotulo_anuncio, 0.5, 0, 0.5, 0, -420, 178, 420, 222)
+	rotulo_anuncio.align = Label.ALIGN_CENTER
+	rotulo_legenda = rotulo(hud, "", Vector2.ZERO, 21, Color(0.8,0.95,1), true)
+	ancorar(rotulo_legenda, 0.5, 1, 0.5, 1, -420, -150, 420, -118)
+	rotulo_legenda.align = Label.ALIGN_CENTER
+	rotulo_objetivo = rotulo(hud, "", Vector2.ZERO, 25, COR_LIMA, true)
+	ancorar(rotulo_objetivo, 0.5, 0, 0.5, 0, -460, 224, 460, 266)
+	rotulo_objetivo.align = Label.ALIGN_CENTER
+	barra_uso_fundo = ColorRect.new()
+	barra_uso_fundo.color = Color(0.05,0.08,0.1,0.8)
+	barra_uso_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(barra_uso_fundo)
+	ancorar(barra_uso_fundo, 0.5, 1, 0.5, 1, -130, -252, 130, -228)
+	barra_uso = ColorRect.new()
+	barra_uso.color = COR_LIMA
+	barra_uso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(barra_uso)
+	ancorar(barra_uso, 0.5, 1, 0.5, 1, -128, -250, -128, -230)
+	barra_uso_fundo.visible = false
+	barra_uso.visible = false
+	pimenta_tela = ColorRect.new()
+	pimenta_tela.color = Color(0.95,0.25,0.1,0)
+	pimenta_tela.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(pimenta_tela)
+	pimenta_tela.set_anchors_preset(Control.PRESET_WIDE)
+	criar_toque_ui(camada)
 	hud.visible = false
 
 	# ----- fim de partida (ideia 98: derrota leve e engracada) -----
@@ -1260,6 +1519,7 @@ func mostrar_menu():
 	jogando = false
 	menu.visible = true
 	hud.visible = false
+	atualizar_toque_ui()
 	menu_tempo = 0.0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	atualizar_rotulo_grafico()
@@ -1285,6 +1545,8 @@ func comecar():
 	else:
 		mostrar_msg("Boa sorte, amigo! Pegue uma arma e fique na zona.")
 	adicionar_feed("A partida comecou: 20 na ilha! Dificuldade " + nomes_dificuldade[dificuldade], COR_LIMA)
+	if modo_especial == "":
+		anunciar("Bem-vindo a Ilha Final!")
 
 func sair():
 	get_tree().quit()
@@ -1352,6 +1614,8 @@ func salvar_config():
 	cfg.set_value("conforto", "reduzir_tremida", reduzir_tremida)
 	cfg.set_value("conforto", "hud_escala", hud_escala)
 	cfg.set_value("conforto", "cor_mira", indice_cor_mira)
+	cfg.set_value("conforto", "legendas", legendas_ligadas)
+	cfg.set_value("controles", "toque", toque_modo)
 	cfg.save("user://zim_royale.cfg")
 
 func carregar_config():
@@ -1365,6 +1629,8 @@ func carregar_config():
 		reduzir_tremida = bool(cfg.get_value("conforto", "reduzir_tremida", false))
 		hud_escala = float(cfg.get_value("conforto", "hud_escala", 1.0))
 		indice_cor_mira = int(cfg.get_value("conforto", "cor_mira", 0))
+		legendas_ligadas = bool(cfg.get_value("conforto", "legendas", true))
+		toque_modo = int(cfg.get_value("controles", "toque", 0))
 
 func mudar_dificuldade(d):
 	dificuldade = d
@@ -1384,6 +1650,11 @@ func alternar_config(chave):
 	elif chave == "hud":
 		hud_escala = 0.85 if hud_escala >= 1.2 else hud_escala + 0.15
 		aplicar_conforto()
+	elif chave == "legenda":
+		legendas_ligadas = not legendas_ligadas
+	elif chave == "toque":
+		toque_modo = (toque_modo + 1) % 3
+		atualizar_toque_ui()
 	elif chave == "cormira":
 		indice_cor_mira = (indice_cor_mira + 1) % cores_mira.size()
 		aplicar_conforto()
@@ -1409,6 +1680,10 @@ func atualizar_rotulos_config():
 	botoes_config["tremida"].text = "reduzida" if reduzir_tremida else "normal"
 	botoes_config["hud"].text = "%d%%" % int(hud_escala * 100)
 	botoes_config["cormira"].text = ["verde","azul","amarela","rosa"][indice_cor_mira]
+	if botoes_config.has("legenda"):
+		botoes_config["legenda"].text = "LIGADA" if legendas_ligadas else "desligada"
+	if botoes_config.has("toque"):
+		botoes_config["toque"].text = ["auto","ligado","desligado"][toque_modo]
 
 func mostrar_msg(texto):
 	rotulo_msg.text = texto
@@ -1423,6 +1698,501 @@ func adicionar_feed(texto, cor = COR_TEXTO):
 	feed_rotulos[0].add_color_override("font_color", cor)
 	feed_tempos[0] = 4.5
 
+# ---------- Etapa 4: armas, itens e eventos ----------
+func tamanho_pente(arma):
+	var base = ARMAS[arma["id"]]["pente"] + RARIDADES[arma["raridade"]]["pente"]
+	if "pente" in arma["acessorios"]:
+		base = int(base * 1.6)
+	return base
+
+func sincronizar_municao():
+	tem_arma = arma_atual >= 0
+	municao = armas_jogador[arma_atual]["pente"] if tem_arma else 0
+	arma_no.visible = tem_arma
+
+func dar_arma(id, raridade, acessorios):
+	# ate 3 armas nos slots 1/2/3 (50); a quarta troca a atual
+	var nova = {"id": id, "raridade": raridade, "acessorios": acessorios.duplicate(), "pente": 0}
+	nova["pente"] = tamanho_pente(nova)
+	if armas_jogador.size() < 3:
+		armas_jogador.append(nova)
+		arma_atual = armas_jogador.size() - 1
+	else:
+		armas_jogador[arma_atual] = nova
+	for ac in acessorios_guardados:
+		if not ac in nova["acessorios"]:
+			nova["acessorios"].append(ac)
+	acessorios_guardados = []
+	nova["pente"] = tamanho_pente(nova)
+	reserva[ARMAS[id]["municao"]] += 12
+	reconstruir_arma_visual()
+	sincronizar_municao()
+	return nova
+
+func trocar_arma(indice):
+	if indice < 0 or indice >= armas_jogador.size() or indice == arma_atual:
+		return
+	arma_atual = indice
+	recarregando = 0.0
+	usando_item = ""
+	tocar("recarga1", -10, 1.3)
+	reconstruir_arma_visual()
+	sincronizar_municao()
+	var a = armas_jogador[arma_atual]
+	mostrar_msg(ARMAS[a["id"]]["nome"] + " (" + RARIDADES[a["raridade"]]["nome"] + ")")
+
+func reconstruir_arma_visual():
+	# acessorios visiveis na arma da mao (45) + cor da raridade
+	for filho in arma_no.get_children():
+		if filho != arma_ponta:
+			filho.queue_free()
+	if arma_atual < 0:
+		return
+	var a = armas_jogador[arma_atual]
+	var def = ARMAS[a["id"]]
+	var cor_rar = RARIDADES[a["raridade"]]["cor"]
+	var comprimento = 0.95
+	if a["id"] == "olho": comprimento = 1.35
+	elif a["id"] == "piu": comprimento = 0.55
+	elif a["id"] == "trovao": comprimento = 0.85
+	if "cano" in a["acessorios"]: comprimento += 0.35
+	if a["id"] == "arco":
+		var arco = cilindro(arma_no, Vector3(0, 0.1, 0.35), 0.05, 1.25, Color(0.72,0.55,0.3))
+		arco.rotation_degrees.z = 12
+		caixa(arma_no, Vector3(0, 0.1, 0.3), Vector3(0.03, 1.2, 0.03), Color(0.9,0.9,0.9), false)
+	else:
+		caixa(arma_no, Vector3(0, 0, comprimento * 0.28), Vector3(0.14, 0.2, comprimento), Color(0.13,0.13,0.16), false)
+		caixa(arma_no, Vector3(0, 0.12, comprimento * 0.28), Vector3(0.15, 0.05, comprimento * 0.8), def["cor"], false)
+		caixa(arma_no, Vector3(0, -0.18, 0.05), Vector3(0.12, 0.32, 0.16), Color(0.13,0.13,0.16), false)
+		caixa(arma_no, Vector3(0, 0.02, -0.08), Vector3(0.17, 0.17, 0.2), cor_rar, false)
+	if "mira" in a["acessorios"]:
+		cilindro(arma_no, Vector3(0, 0.24, 0.32), 0.07, 0.3, Color(0.1,0.1,0.12)).rotation_degrees.x = 90
+		esfera(arma_no, Vector3(0, 0.24, 0.48), 0.055, Color(0.5,0.9,1))
+	if "pente" in a["acessorios"]:
+		caixa(arma_no, Vector3(0, -0.34, 0.18), Vector3(0.13, 0.34, 0.18), Color(0.85,0.7,0.25), false)
+	if "abafador" in a["acessorios"]:
+		var lata = cilindro(arma_no, Vector3(0, 0, comprimento * 0.28 + comprimento * 0.5 + 0.14), 0.11, 0.34, Color(0.75,0.78,0.82))
+		lata.rotation_degrees.x = 90
+	arma_ponta.translation = Vector3(0, 0.02, comprimento * 0.78 + 0.15)
+
+func comecar_recarga():
+	if arma_atual < 0 or recarregando > 0:
+		return
+	var a = armas_jogador[arma_atual]
+	var def = ARMAS[a["id"]]
+	var falta = tamanho_pente(a) - a["pente"]
+	if falta <= 0:
+		return
+	if reserva[def["municao"]] <= 0:
+		tocar("vazio", -4)
+		mostrar_msg("Sem municao " + MUNICOES[def["municao"]]["nome"] + " na reserva!")
+		return
+	usando_item = ""
+	recarga_total = def["recarga"] * RARIDADES[a["raridade"]]["recarga"]
+	recarregando = recarga_total
+	recarga_som2 = false
+	tocar("recarga1", -6) # recarga com som em 2 tempos (50)
+	legenda_som("[recarregando]", jogador.translation)
+
+func atualizar_recarga(delta):
+	if recarregando <= 0:
+		return
+	recarregando -= delta
+	if not recarga_som2 and recarregando < recarga_total * 0.45:
+		recarga_som2 = true
+		tocar("recarga2", -6)
+	if recarregando <= 0:
+		var a = armas_jogador[arma_atual]
+		var tipo = ARMAS[a["id"]]["municao"]
+		var falta = tamanho_pente(a) - a["pente"]
+		var pegou = min(falta, reserva[tipo])
+		a["pente"] += pegou
+		reserva[tipo] -= pegou
+		sincronizar_municao()
+		mostrar_msg("Recarregou! " + str(a["pente"]) + " no pente.")
+
+func anunciar(texto):
+	# anuncio com voz robotica sintetizada + legenda grande (74)
+	rotulo_anuncio.text = texto
+	anuncio_timer = 3.2
+	tocar("voz", -7, rand_range(0.92, 1.05))
+
+func legenda_som(texto, pos):
+	# legenda de sons importantes com direcao (85)
+	if not legendas_ligadas:
+		return
+	var para = pos - jogador.translation
+	var dir_texto = ""
+	if para.length() > 4.0:
+		var angulo = atan2(-para.x, -para.z) - cam_yaw
+		var rel = fmod(angulo + PI, TAU) - PI
+		if abs(rel) < PI * 0.25: dir_texto = " a frente"
+		elif abs(rel) > PI * 0.75: dir_texto = " atras"
+		elif rel > 0: dir_texto = " a esquerda"
+		else: dir_texto = " a direita"
+	rotulo_legenda.text = texto.replace("]", dir_texto + "]")
+	legenda_timer = 2.2
+
+func usar_cura(tipo):
+	# cura/escudo com tempo e barulho; atirar cancela (47)
+	if usando_item != "" or curas_inv.get(tipo, 0) <= 0:
+		if curas_inv.get(tipo, 0) <= 0:
+			mostrar_msg("Voce nao tem esse item. Procure no loot!")
+		return
+	if tipo in ["bandagem","kit"] and vida >= 100.0:
+		mostrar_msg("Vida ja esta cheia.")
+		return
+	if tipo in ["suco","escudo_cheio"] and escudo >= 50.0:
+		mostrar_msg("Escudo ja esta cheio.")
+		return
+	usando_item = tipo
+	uso_total = {"bandagem":3.0,"kit":6.0,"suco":2.0,"escudo_cheio":4.0}[tipo]
+	uso_timer = uso_total
+	recarregando = 0.0
+	tocar("suco" if tipo in ["suco","escudo_cheio"] else "cura", -8)
+	legenda_som("[usando item]", jogador.translation)
+	ultimo_tiro_pos = jogador.translation # barulho entrega posicao
+	ultimo_tiro_tempo = tempo_partida
+
+func atualizar_uso_item(delta):
+	if usando_item == "":
+		return
+	uso_timer -= delta
+	if int(uso_timer * 2) != int((uso_timer + delta) * 2):
+		tocar("cura", -16, rand_range(0.9, 1.1))
+	if uso_timer <= 0:
+		var tipo = usando_item
+		usando_item = ""
+		curas_inv[tipo] -= 1
+		if tipo == "bandagem": vida = min(100.0, vida + 25.0)
+		elif tipo == "kit": vida = 100.0
+		elif tipo == "suco": escudo = min(50.0, escudo + 25.0)
+		elif tipo == "escudo_cheio": escudo = 50.0
+		tocar("pegar", -6)
+		mostrar_msg("Pronto! " + {"bandagem":"Bandagem +25","kit":"Kit: vida cheia","suco":"Suco ZIM: escudo +25","escudo_cheio":"Escudo cheio!"}[tipo])
+		if modo_especial == "tutorial" and tutorial_passo == 3:
+			avancar_tutorial()
+
+func jogar_granada():
+	if granadas_inv.get(granada_atual, 0) <= 0:
+		tocar("vazio", -6)
+		mostrar_msg("Sem " + GRANADAS[granada_atual] + "! Q troca o tipo.")
+		return
+	granadas_inv[granada_atual] -= 1
+	usando_item = ""
+	var tipo = granada_atual
+	var no = esfera(self, jogador.translation + Vector3(0, 1.6, 0),
+		0.3, {"explosiva":Color(0.3,0.55,0.25),"fumaca":COR_ROXO,"pimenta":Color(0.95,0.25,0.15),"gosma":Color(0.4,0.95,0.35)}[tipo])
+	var frente = Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	var vel = frente * 17.0 + Vector3(0, 8.5 + max(0.0, -cam_pitch) * 9.0, 0)
+	granadas_voando.append({"no": no, "tipo": tipo, "vel": vel, "tempo": 1.6, "dono": "jogador"})
+	tocar("pulo", -12, 0.7)
+	if tipo == "explosiva":
+		tocar("apito_granada", -10) # aviso sonoro antes de estourar (46)
+		legenda_som("[granada apitando]", jogador.translation)
+
+func explodir_granada(g):
+	var pos = g["no"].translation
+	g["no"].visible = false
+	if g["tipo"] == "explosiva":
+		tocar_distancia("explosao", pos)
+		legenda_som("[explosao]", pos)
+		impacto(pos, Vector3.UP, "terra")
+		impacto(pos + Vector3(0,0.6,0), Vector3.UP, "corpo")
+		if jogador.translation.distance_to(pos) < 7.0:
+			danificar_jogador(38.0 * (1.0 - jogador.translation.distance_to(pos) / 8.0), pos)
+			trauma = min(1.0, trauma + 0.5)
+		for i in range(bots.size()):
+			if bots[i]["vivo"] and bots[i]["corpo"].translation.distance_to(pos) < 7.5:
+				danificar_bot(i, 55.0, g["dono"] == "jogador", (bots[i]["corpo"].translation - pos).normalized())
+	elif g["tipo"] == "fumaca":
+		tocar_distancia("fumaca", pos)
+		legenda_som("[fumaca roxa]", pos)
+		var nuvem = esfera(self, pos + Vector3(0, 1.6, 0), 4.2, COR_ROXO)
+		var m = SpatialMaterial.new()
+		m.albedo_color = Color(0.45, 0.25, 0.85, 0.55)
+		m.flags_transparent = true
+		nuvem.material_override = m
+		fumacas.append({"no": nuvem, "tempo": 9.0})
+	elif g["tipo"] == "pimenta":
+		tocar_distancia("tosse", pos)
+		legenda_som("[pimenta no ar]", pos)
+		if jogador.translation.distance_to(pos) < 8.0:
+			pimenta_timer = 2.0
+			tocar("tosse", -5)
+			mostrar_msg("Pimenta nos olhos! Visao turva por 2s.")
+		for b in bots:
+			if b["vivo"] and b["corpo"].translation.distance_to(pos) < 8.0:
+				b["pimenta"] = 3.0
+				b["erro_mira"] = 6.0
+	else: # gosma gruda e desacelera
+		tocar_distancia("gosma", pos)
+		legenda_som("[gosma no chao]", pos)
+		var mancha = cilindro(self, Vector3(pos.x, 0.12, pos.z), 3.6, 0.18, Color(0.4,0.95,0.35))
+		gosmas.append({"no": mancha, "tempo": 10.0})
+
+func atualizar_granadas(delta):
+	for g in granadas_voando:
+		if g["tempo"] <= 0:
+			continue
+		g["tempo"] -= delta
+		g["vel"].y -= 22.0 * delta
+		g["no"].translation += g["vel"] * delta
+		g["no"].rotation += Vector3(4, 3, 0) * delta
+		if g["no"].translation.y < 0.35:
+			g["no"].translation.y = 0.35
+			g["vel"].y = abs(g["vel"].y) * 0.42
+			g["vel"].x *= 0.75; g["vel"].z *= 0.75
+		if g["tempo"] <= 0:
+			explodir_granada(g)
+	for f in fumacas:
+		f["tempo"] -= delta
+		if f["tempo"] <= 0:
+			f["no"].visible = false
+		elif f["tempo"] < 2.0:
+			f["no"].scale = Vector3.ONE * (f["tempo"] / 2.0)
+	for gm in gosmas:
+		gm["tempo"] -= delta
+		if gm["tempo"] <= 0:
+			gm["no"].visible = false
+
+func linha_bloqueada_por_fumaca(de, ate):
+	# fumaca roxa bloqueia a visao dos bots (46)
+	for f in fumacas:
+		if f["tempo"] <= 0:
+			continue
+		var centro = f["no"].translation
+		var ab = ate - de
+		var t = clamp((centro - de).dot(ab) / max(0.01, ab.length_squared()), 0.0, 1.0)
+		if de.linear_interpolate(ate, t).distance_to(centro) < 4.0:
+			return true
+	return false
+
+func usar_mola():
+	if molas_inv <= 0:
+		mostrar_msg("Sem Mola de Circo. Ache uma no loot!")
+		return
+	molas_inv -= 1
+	var base = cilindro(self, jogador.translation + Vector3(0, -0.95, 0), 0.85, 0.3, COR_CORAL)
+	var topo = cilindro(self, jogador.translation + Vector3(0, -0.68, 0), 0.85, 0.2, COR_LIMA)
+	molas.append({"no": topo, "base": base, "tempo": 25.0})
+
+func usar_tirolesa():
+	if na_tirolesa != null:
+		return
+	for t in tirolesas:
+		for ponta in ["de", "ate"]:
+			if jogador.translation.distance_to(t[ponta]) < 4.5:
+				var destino = t["ate"] if ponta == "de" else t["de"]
+				na_tirolesa = {"de": jogador.translation, "ate": destino + Vector3(0,-1.4,0), "t": 0.0,
+					"duracao": jogador.translation.distance_to(destino) / 21.0}
+				tocar("queda", -10, 1.4)
+				mostrar_msg("Tirolesa! Segura firme...")
+				return
+	mostrar_msg("Nenhuma tirolesa por perto. Pontas verdes no farol, torre e porto.")
+
+func atualizar_eventos(delta):
+	# caixa de suprimento de paraquedas com fumaca colorida (31)
+	evento_drop_timer -= delta
+	evento_sino_timer -= delta
+	if evento_drop_timer <= 0 and modo_especial == "":
+		evento_drop_timer = rand_range(55, 80)
+		disparar_drop()
+	if evento_sino_timer <= 0 and modo_especial == "":
+		evento_sino_timer = rand_range(70, 95)
+		tocar_sino()
+	if drop != null and drop["caindo"]:
+		drop["no"].translation.y -= delta * 4.5
+		drop["paraquedas"].rotation_degrees.z = sin(OS.get_ticks_msec() * 0.004) * 9.0
+		if drop["no"].translation.y <= 0.9:
+			drop["no"].translation.y = 0.9
+			drop["caindo"] = false
+			drop["paraquedas"].visible = false
+			tocar_distancia("pouso", drop["no"].translation)
+			var base = drop["no"].translation
+			var dados = arma_aleatoria(3)
+			criar_item("arma", base + Vector3(1.8, 0.4, 0), dados)
+			criar_item("acessorio", base + Vector3(-1.8, 0.4, 0.6),
+				{"acessorio": ACESSORIOS.keys()[randi() % ACESSORIOS.size()]})
+			criar_item("kit", base + Vector3(0, 0.4, 1.9))
+			criar_item("escudo_cheio", base + Vector3(0, 0.4, -1.9))
+			anunciar("Caixa de suprimento no chao!")
+			legenda_som("[caixa de suprimento]", base)
+
+func disparar_drop():
+	var limite = min(zona_raio * 0.7, 130.0)
+	var pos = Vector3(rand_range(-limite, limite), 55, rand_range(-limite, limite))
+	var no = Spatial.new()
+	no.translation = pos
+	add_child(no)
+	caixa_tex(no, Vector3.ZERO, Vector3(2.0, 1.5, 2.0), "tabua", false)
+	caixa(no, Vector3(0, 0.82, 0), Vector3(2.1, 0.22, 2.1), COR_LIMA, false)
+	var paraquedas = cilindro(no, Vector3(0, 3.2, 0), 2.6, 0.5, COR_CORAL)
+	var fumaca_no = esfera(no, Vector3(0, 1.6, 0), 0.55, Color(1, 0.55, 0.2))
+	fumaca_no.material_override = mat_brilho(Color(1, 0.55, 0.2))
+	drop = {"no": no, "paraquedas": paraquedas, "caindo": true}
+	tocar("drop", -6)
+	anunciar("Caixa de suprimento caindo! Olhe a fumaca laranja.")
+	legenda_som("[caixa caindo]", pos)
+	adicionar_feed("Caixa de suprimento caindo na ilha!", Color(1, 0.75, 0.35))
+
+func tocar_sino():
+	# sino do farol revela quem esta perto dele por 3s no minimapa (31)
+	tocar("sino", -5)
+	anunciar("O sino do Farol do Zim tocou!")
+	legenda_som("[sino do farol]", sino_pos)
+	revelados_ate = tempo_partida + 3.0
+	var perto = 0
+	for b in bots:
+		if b["vivo"] and b["corpo"].translation.distance_to(Vector3(16,1,-20)) < 55.0:
+			perto += 1
+	adicionar_feed("Sino: %d rival(is) perto do farol!" % perto, COR_LIMA)
+
+# ---------- tutorial, treino e toque (86-88) ----------
+func criar_alvo(pos, movel = false):
+	var no = Spatial.new()
+	no.translation = pos
+	add_child(no)
+	cilindro(no, Vector3(0,-0.9,0), 0.14, 1.8, Color(0.45,0.3,0.16))
+	var disco = cilindro(no, Vector3(0,0.35,0), 0.85, 0.18, Color(0.95,0.95,0.95))
+	disco.rotation_degrees.x = 90
+	var meio = cilindro(no, Vector3(0,0.35,0.12), 0.45, 0.1, COR_CORAL)
+	meio.rotation_degrees.x = 90
+	var centro = cilindro(no, Vector3(0,0.35,0.2), 0.2, 0.1, COR_LIMA)
+	centro.rotation_degrees.x = 90
+	var corpo = StaticBody.new()
+	corpo.translation = Vector3(0, 0.35, 0)
+	var forma = CollisionShape.new()
+	var esfera_forma = SphereShape.new()
+	esfera_forma.radius = 0.95
+	forma.shape = esfera_forma
+	corpo.add_child(forma)
+	no.add_child(corpo)
+	corpo.set_meta("alvo", alvos.size())
+	alvos.append({"no": no, "corpo": corpo, "movel": movel, "base": pos, "caido": false, "tempo": 0.0})
+	return alvos.size() - 1
+
+func comecar_especial(modo):
+	modo_especial = modo
+	comecar()
+	caindo = false
+	guarda_chuva.visible = false
+	for b in bots: # ilha vazia no tutorial/treino
+		b["corpo"].visible = false
+		b["corpo"].set_collision_layer(0)
+		b["corpo"].set_collision_mask(0)
+	jogador.translation = Vector3(0, 1.15, 42)
+	cam_yaw = 0.0
+	cam_pitch = -0.18
+	zona_raio = 400.0
+	zona_visual.visible = false
+	zona_borda.visible = false
+	dar_arma("zim1", 1, [])
+	reserva["pesada"] = 200
+	reserva["leve"] = 200
+	if modo == "tutorial":
+		tutorial_passo = 0
+		criar_alvo(Vector3(4, 1.1, 18))
+		criar_item("bandagem", Vector3(-4, 0.55, 26))
+		mostrar_objetivo_tutorial()
+		anunciar("Tutorial! Sem pressa, amigo.")
+	else:
+		# treino de tiro: alvos que se mexem e armas para testar (88)
+		for i in range(6):
+			criar_alvo(Vector3(-15 + i * 6, 1.1, 14 - (i % 3) * 7), i % 2 == 0)
+		criar_item("arma", Vector3(-6, 0.55, 34), {"arma":"trovao","raridade":2})
+		criar_item("arma", Vector3(0, 0.55, 34), {"arma":"olho","raridade":3})
+		criar_item("arma", Vector3(6, 0.55, 34), {"arma":"arco","raridade":2})
+		rotulo_objetivo.text = "TREINO DE TIRO: acerte os alvos! 1/2/3 troca de arma. Esc sai."
+		anunciar("Treino de tiro! Mostra essa mira.")
+
+func mostrar_objetivo_tutorial():
+	var textos = [
+		"1/5 Ande com WASD ate a pracinha (marco roxo).",
+		"2/5 Mire com o botao direito e atire no alvo (clique).",
+		"3/5 Pegue a bandagem no chao, perto de voce.",
+		"4/5 Use a bandagem com a tecla 4 (leva 3 segundos).",
+		"5/5 A zona roxa encolhe na partida: fique sempre dentro dela!",
+		"TUTORIAL COMPLETO! Voce ja sabe o basico. Esc volta ao menu."]
+	rotulo_objetivo.text = textos[min(tutorial_passo, textos.size() - 1)]
+
+func avancar_tutorial():
+	tutorial_passo += 1
+	tocar("eliminacao", -6)
+	mostrar_objetivo_tutorial()
+	if tutorial_passo >= 5:
+		anunciar("Tutorial completo! Boa partida, amigo.")
+
+func atualizar_especial(delta):
+	for alvo in alvos:
+		if alvo["caido"]:
+			alvo["tempo"] += delta
+			alvo["no"].rotation_degrees.x = min(85.0, alvo["tempo"] * 300.0)
+			if modo_especial == "treino" and alvo["tempo"] > 2.2:
+				alvo["caido"] = false
+				alvo["tempo"] = 0.0
+				alvo["no"].rotation_degrees.x = 0.0
+		elif alvo["movel"]:
+			alvo["no"].translation.x = alvo["base"].x + sin(OS.get_ticks_msec() * 0.0016 + alvo["base"].z) * 3.2
+	if modo_especial == "tutorial":
+		if tutorial_passo == 0 and Vector2(jogador.translation.x, jogador.translation.z).length() < 15.0:
+			avancar_tutorial()
+		elif tutorial_passo == 4:
+			# mostra a zona encolhendo de verdade por alguns segundos
+			zona_visual.visible = true
+			zona_borda.visible = true
+			zona_raio = max(60.0, zona_raio - delta * 22.0) if zona_raio < 390.0 else 170.0
+			zona_visual.scale = Vector3(zona_raio, 1, zona_raio)
+			zona_borda.scale = Vector3(zona_raio, 1, zona_raio)
+			if zona_raio <= 62.0:
+				avancar_tutorial()
+
+func criar_toque_ui(camada):
+	# botoes grandes longe das bordas, pensando no celular desde ja (87)
+	toque_ui = Control.new()
+	toque_ui.set_anchors_preset(Control.PRESET_WIDE)
+	toque_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(toque_ui)
+	toque_base = ColorRect.new()
+	toque_base.color = Color(1,1,1,0.14)
+	toque_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toque_ui.add_child(toque_base)
+	ancorar(toque_base, 0, 1, 0, 1, 46, -246, 206, -86)
+	var botoes = [["ATIRAR", -196, -246, 150, 110], ["MIRAR", -196, -126, 150, 86],
+		["PULAR", -356, -246, 140, 96], ["USAR", -356, -140, 140, 80]]
+	for bt in botoes:
+		var b = Button.new()
+		b.text = bt[0]
+		var fonte = DynamicFont.new()
+		fonte.size = 24
+		b.add_font_override("font", fonte)
+		b.add_stylebox_override("normal", estilo_botao(Color(0.1,0.14,0.2,0.55), COR_LIMA))
+		b.add_stylebox_override("pressed", estilo_botao(Color(0.55,0.95,0.25,0.7), COR_LIMA))
+		toque_ui.add_child(b)
+		ancorar(b, 1, 1, 1, 1, bt[1], bt[2], bt[1] + bt[3], bt[2] + bt[4])
+		b.connect("button_down", self, "_toque_botao", [bt[0], true])
+		b.connect("button_up", self, "_toque_botao", [bt[0], false])
+	atualizar_toque_ui()
+
+func _toque_botao(nome, apertado):
+	if nome == "ATIRAR":
+		toque_atirar = apertado
+	elif nome == "MIRAR":
+		if apertado:
+			toque_mirar = not toque_mirar
+	elif nome == "PULAR":
+		if apertado:
+			buffer_pulo = 0.12
+	elif nome == "USAR":
+		if apertado:
+			usar_tirolesa()
+
+func atualizar_toque_ui():
+	if toque_ui == null:
+		return
+	var mostrar = toque_modo == 1 or (toque_modo == 0 and OS.has_touchscreen_ui_hint())
+	toque_ui.visible = mostrar and jogando
+
 # ---------- entrada e atualizacao ----------
 func _input(evento):
 	if evento is InputEventMouseMotion and jogando:
@@ -1435,7 +2205,10 @@ func _input(evento):
 			mirando = not mirando
 	if evento is InputEventKey and evento.pressed and not evento.echo:
 		if evento.scancode == KEY_ESCAPE and jogando:
-			mostrar_menu()
+			if modo_especial != "":
+				reiniciar()
+			else:
+				mostrar_menu()
 		elif evento.scancode == KEY_H and jogando:
 			ombro = -ombro
 			mostrar_msg("Camera no ombro " + ("direito" if ombro > 0 else "esquerdo"))
@@ -1444,6 +2217,61 @@ func _input(evento):
 			rotulo_debug.visible = not rotulo_debug.visible
 		elif evento.scancode == KEY_SPACE and jogando:
 			buffer_pulo = 0.12 # buffer de pulo (ideia 21)
+		elif jogando and evento.scancode in [KEY_1, KEY_2, KEY_3]:
+			trocar_arma(evento.scancode - KEY_1)
+		elif jogando and evento.scancode == KEY_R:
+			comecar_recarga()
+		elif jogando and evento.scancode == KEY_G and not caindo:
+			jogar_granada()
+		elif jogando and evento.scancode == KEY_Q:
+			var ids = GRANADAS.keys()
+			granada_atual = ids[(ids.find(granada_atual) + 1) % ids.size()]
+			mostrar_msg("Granada: " + GRANADAS[granada_atual] + " (x" + str(granadas_inv[granada_atual]) + ") - G joga")
+			tocar("clique", -10)
+		elif jogando and evento.scancode == KEY_4:
+			usar_cura("bandagem")
+		elif jogando and evento.scancode == KEY_5:
+			usar_cura("kit")
+		elif jogando and evento.scancode == KEY_6:
+			usar_cura("suco")
+		elif jogando and evento.scancode == KEY_7:
+			usar_cura("escudo_cheio")
+		elif jogando and evento.scancode == KEY_F:
+			usar_mola()
+		elif jogando and evento.scancode == KEY_V:
+			if tem_skate:
+				no_skate = not no_skate
+				mostrar_msg("Skate de Madeira " + ("ligado: rapido e barulhento, sem atirar!" if no_skate else "guardado."))
+				tocar("skate", -8)
+			else:
+				mostrar_msg("Voce ainda nao tem o Skate de Madeira.")
+		elif jogando and evento.scancode == KEY_E:
+			usar_tirolesa()
+	# toque: metade esquerda move (joystick), direita olha (87)
+	if jogando and toque_ui != null and toque_ui.visible:
+		if evento is InputEventScreenTouch:
+			var largura = get_viewport().get_visible_rect().size.x
+			if evento.pressed:
+				if evento.position.x < largura * 0.42 and toque_id_mover == -1:
+					toque_id_mover = evento.index
+				elif toque_id_olhar == -1:
+					toque_id_olhar = evento.index
+					toque_olhar_ultimo = evento.position
+			else:
+				if evento.index == toque_id_mover:
+					toque_id_mover = -1
+					toque_mover = Vector2.ZERO
+				if evento.index == toque_id_olhar:
+					toque_id_olhar = -1
+		elif evento is InputEventScreenDrag:
+			if evento.index == toque_id_mover:
+				var centro = Vector2(126, get_viewport().get_visible_rect().size.y - 166)
+				toque_mover = ((evento.position - centro) / 70.0).clamped(1.0)
+			elif evento.index == toque_id_olhar:
+				var delta_toque = evento.position - toque_olhar_ultimo
+				toque_olhar_ultimo = evento.position
+				cam_yaw -= delta_toque.x * 0.006 * sens_mult
+				cam_pitch = clamp(cam_pitch - delta_toque.y * 0.006 * sens_mult, -1.0, 0.65)
 
 func _process(delta):
 	# hit-stop usa relogio real para nao travar o jogo
@@ -1498,11 +2326,34 @@ func _process(delta):
 	recuo = move_toward(recuo, 0.0, delta * 0.14)
 	trauma = max(0.0, trauma - delta * 2.6)
 	if not mira_alternar:
-		mirando = Input.is_mouse_button_pressed(BUTTON_RIGHT)
+		mirando = Input.is_mouse_button_pressed(BUTTON_RIGHT) or toque_mirar
 	comando_jogador["mirar"] = mirando
-	comando_jogador["atirar"] = Input.is_mouse_button_pressed(BUTTON_LEFT)
+	comando_jogador["atirar"] = Input.is_mouse_button_pressed(BUTTON_LEFT) or toque_atirar
+	atualizar_recarga(delta)
+	atualizar_uso_item(delta)
+	atualizar_granadas(delta)
+	atualizar_flechas(delta)
+	atualizar_eventos(delta)
+	atualizar_especial(delta)
+	if anuncio_timer > 0:
+		anuncio_timer -= delta
+		if anuncio_timer <= 0:
+			rotulo_anuncio.text = ""
+	if legenda_timer > 0:
+		legenda_timer -= delta
+		if legenda_timer <= 0:
+			rotulo_legenda.text = ""
+	if pimenta_timer > 0:
+		pimenta_timer -= delta
+		pimenta_tela.color.a = 0.32 * clamp(pimenta_timer, 0.0, 1.0) * (0.75 + 0.25 * sin(OS.get_ticks_msec() * 0.02))
+	else:
+		pimenta_tela.color.a = 0.0
+	atualizar_toque_ui()
 	if comando_jogador["atirar"] and not caindo:
-		atirar()
+		var automatica = arma_atual >= 0 and ARMAS[armas_jogador[arma_atual]["id"]]["auto"]
+		if automatica or not atirar_anterior:
+			atirar()
+	atirar_anterior = comando_jogador["atirar"]
 	atualizar_camera(delta)
 	atualizar_hud(delta)
 	atualizar_mundo_e3(delta)
@@ -1520,8 +2371,22 @@ func _physics_process(delta):
 	if Input.is_key_pressed(KEY_S): dir -= frente
 	if Input.is_key_pressed(KEY_D): dir += direita
 	if Input.is_key_pressed(KEY_A): dir -= direita
+	if toque_mover.length() > 0.12:
+		dir += direita * toque_mover.x - frente * toque_mover.y
 	dir = dir.normalized()
 	comando_jogador["mover"] = dir
+	if na_tirolesa != null:
+		na_tirolesa["t"] += delta / max(0.4, na_tirolesa["duracao"])
+		var tt = min(1.0, na_tirolesa["t"])
+		var pos_t = na_tirolesa["de"].linear_interpolate(na_tirolesa["ate"], tt)
+		pos_t.y -= sin(tt * PI) * 1.6 # barriga do cabo
+		jogador.translation = pos_t
+		vel_y = 0.0
+		if tt >= 1.0:
+			na_tirolesa = null
+			tocar("pouso", -10)
+			mostrar_msg("Chegou! Desce da tirolesa, campeao.")
+		return
 	comando_jogador["correr"] = Input.is_key_pressed(KEY_SHIFT)
 	comando_jogador["agachar"] = Input.is_key_pressed(KEY_CONTROL) or Input.is_key_pressed(KEY_C)
 	if caindo:
@@ -1546,6 +2411,38 @@ func _physics_process(delta):
 		velocidade = 4.2
 	elif mirando:
 		velocidade = 5.0
+	if no_skate:
+		velocidade = 15.5 # skate: rapido, barulhento, nao atira (48)
+	# rio raso desacelera e respinga (29); ponte nao molha
+	var estava_rio = no_rio
+	no_rio = abs(jogador.translation.x - rio_x) < 5.5 and jogador.translation.y < 1.7
+	if no_rio:
+		velocidade *= 0.52
+		respingo_timer -= delta
+		if dir.length() > 0.1 and respingo_timer <= 0:
+			respingo_timer = 0.34
+			tocar("respingo", -12)
+			impacto(jogador.translation + Vector3(0,-0.95,0), Vector3.UP, "agua")
+			legenda_som("[respingo no rio]", jogador.translation)
+			ultimo_tiro_pos = jogador.translation # bot perto ouve o respingo
+			ultimo_tiro_tempo = tempo_partida
+	elif estava_rio:
+		tocar("respingo", -14, 0.8)
+	for gm in gosmas: # gosma desacelera quem pisa (46)
+		if gm["tempo"] > 0 and Vector2(jogador.translation.x, jogador.translation.z).distance_to(
+				Vector2(gm["no"].translation.x, gm["no"].translation.z)) < 3.6:
+			velocidade *= 0.45
+	for mola in molas:
+		mola["tempo"] -= delta
+		if mola["tempo"] <= 0:
+			mola["no"].visible = false
+			mola["base"].visible = false
+		elif jogador.is_on_floor() and Vector2(jogador.translation.x, jogador.translation.z).distance_to(
+				Vector2(mola["no"].translation.x, mola["no"].translation.z)) < 1.1:
+			vel_y = 17.0 # Mola de Circo: pulo alto (48)
+			buffer_pulo = 0.0
+			tocar("mola", -6)
+			legenda_som("[mola de circo]", jogador.translation)
 	var no_chao = jogador.is_on_floor()
 	if no_chao:
 		coyote = 0.1
@@ -1582,7 +2479,10 @@ func _physics_process(delta):
 		passo_timer -= delta * (1.6 if correndo else 1.0)
 		if passo_timer <= 0:
 			passo_timer = 0.36
-			tocar("passo", -16)
+			tocar("skate" if no_skate else "passo", -13 if no_skate else -16)
+			if no_skate:
+				ultimo_tiro_pos = jogador.translation
+				ultimo_tiro_tempo = tempo_partida
 
 func atualizar_mundo_e3(delta):
 	# espuma da agua pulsando (61)
@@ -1682,6 +2582,10 @@ func atualizar_camera(delta):
 	var fov_alvo = 70.0
 	if mirando:
 		fov_alvo = 54.0
+		if arma_atual >= 0:
+			fov_alvo -= ARMAS[armas_jogador[arma_atual]["id"]]["zoom"]
+			if "mira" in armas_jogador[arma_atual]["acessorios"]:
+				fov_alvo -= 7.0
 	elif correndo:
 		fov_alvo = 74.0
 	camera.fov = lerp(camera.fov, fov_alvo, delta * 10.0)
@@ -1704,11 +2608,36 @@ func atualizar_hud(delta):
 	barra_vida.color = COR_LIMA if vida > 35 else COR_CORAL
 	barra_escudo.margin_right = 26 + largura * clamp(escudo / 50.0, 0, 1)
 	if tem_arma:
-		rotulo_municao.text = str(municao)
-		rotulo_municao.add_color_override("font_color", COR_CORAL if municao <= 5 else COR_TEXTO)
+		var a = armas_jogador[arma_atual]
+		var def = ARMAS[a["id"]]
+		rotulo_municao.text = "%d / %d" % [a["pente"], reserva[def["municao"]]]
+		rotulo_municao.add_color_override("font_color", COR_CORAL if a["pente"] <= 3 else COR_TEXTO)
+		var extras = ""
+		if not a["acessorios"].empty():
+			var nomes_ac = []
+			for ac in a["acessorios"]: nomes_ac.append(ACESSORIOS[ac])
+			extras = "  [" + PoolStringArray(nomes_ac).join(", ") + "]"
+		rotulo_arma.text = "%d. %s - %s%s" % [arma_atual + 1, def["nome"], RARIDADES[a["raridade"]]["nome"], extras]
+		rotulo_arma.add_color_override("font_color", RARIDADES[a["raridade"]]["cor"])
 	else:
 		rotulo_municao.text = "sem arma"
 		rotulo_municao.add_color_override("font_color", Color(0.85, 0.88, 0.95))
+		rotulo_arma.text = "pegue uma arma no chao"
+		rotulo_arma.add_color_override("font_color", Color(0.85,0.88,0.95))
+	rotulo_inventario.text = "G %s x%d | 4 Bandagem x%d  5 Kit x%d  6 Suco x%d  7 Escudo x%d | F Mola x%d%s" % [
+		GRANADAS[granada_atual], granadas_inv[granada_atual], curas_inv["bandagem"], curas_inv["kit"],
+		curas_inv["suco"], curas_inv["escudo_cheio"], molas_inv, "  V Skate" if tem_skate else ""]
+	# barra circular virou barra clara de uso/recarga (47/50)
+	var progresso_uso = -1.0
+	if usando_item != "":
+		progresso_uso = 1.0 - uso_timer / uso_total
+	elif recarregando > 0:
+		progresso_uso = 1.0 - recarregando / recarga_total
+	barra_uso_fundo.visible = progresso_uso >= 0.0
+	barra_uso.visible = progresso_uso >= 0.0
+	if progresso_uso >= 0.0:
+		barra_uso.margin_right = -128 + 256 * clamp(progresso_uso, 0.0, 1.0)
+		barra_uso.color = Color(0.4,0.95,0.5) if usando_item != "" else Color(1,0.8,0.3)
 	# mira abre com o espalhamento (ideia 15)
 	var abertura = 10.0 + espalhamento * 900.0 + (0.0 if mirando else 4.0)
 	var centro = get_viewport().get_visible_rect().size * 0.5
@@ -1743,6 +2672,11 @@ func atualizar_hud(delta):
 		minimapa.raio_proxima = zona_alvo
 		minimapa.pos_jogador = Vector2(jogador.translation.x, jogador.translation.z)
 		minimapa.dir_jogador = Vector2(-sin(cam_yaw), -cos(cam_yaw))
+		minimapa.revelados = []
+		if tempo_partida < revelados_ate:
+			for b in bots:
+				if b["vivo"] and b["corpo"].translation.distance_to(Vector3(16,1,-20)) < 55.0:
+					minimapa.revelados.append(Vector2(b["corpo"].translation.x, b["corpo"].translation.z))
 		minimapa.update()
 	if rotulo_debug.visible:
 		rotulo_debug.text = "FPS %d | desenhos %d | objetos %d | %s | resolucao %d%%" % [
@@ -1850,26 +2784,76 @@ func mostrar_dano(bot_i, dano, pos, cabeca):
 			dano_agrupado[bot_i] = d
 			return
 
-func aplicar_item(tipo):
-	var nomes_item = {"arma": "Fuzil ZIM", "municao": "Municao +24", "cura": "Kit medico +45",
-		"escudo": "Escudo cheio", "caixa": "Caixa do eliminado: municao e cura"}
-	rotulo_coleta.text = "+ " + nomes_item.get(tipo, tipo)
-	coleta_timer = 1.6
+func aplicar_item(tipo, dados = {}):
 	tocar("pegar", -5)
+	var nome_mostrar = tipo
 	if tipo == "arma":
-		tem_arma = true
-		arma_no.visible = true
-		municao += 30
-		mostrar_msg("Pegou um fuzil! Segure o clique para rajada.")
+		var dados_arma = dados if dados.has("arma") else arma_aleatoria(2)
+		# troca so se a nova for melhor ou houver slot livre; senao vira municao
+		var nova_forca = ARMAS[dados_arma["arma"]]["dano"] * RARIDADES[dados_arma["raridade"]]["dano"]
+		var atual_forca = 0.0
+		if arma_atual >= 0:
+			var atual = armas_jogador[arma_atual]
+			atual_forca = ARMAS[atual["id"]]["dano"] * RARIDADES[atual["raridade"]]["dano"]
+		if armas_jogador.size() < 3 or nova_forca >= atual_forca:
+			dar_arma(dados_arma["arma"], dados_arma["raridade"], [])
+			nome_mostrar = ARMAS[dados_arma["arma"]]["nome"] + " (" + RARIDADES[dados_arma["raridade"]]["nome"] + ")"
+			mostrar_msg("Pegou " + nome_mostrar + "! 1/2/3 troca, R recarrega.")
+			if dados_arma["raridade"] >= 3:
+				tocar("bau", -6)
+		else:
+			reserva[ARMAS[dados_arma["arma"]]["municao"]] += 16
+			nome_mostrar = "Municao da " + ARMAS[dados_arma["arma"]]["nome"] + " +16"
+	elif tipo == "acessorio":
+		var ac = dados.get("acessorio", "mira")
+		nome_mostrar = ACESSORIOS[ac]
+		if arma_atual >= 0 and not ac in armas_jogador[arma_atual]["acessorios"]:
+			armas_jogador[arma_atual]["acessorios"].append(ac)
+			if ac == "pente":
+				armas_jogador[arma_atual]["pente"] = tamanho_pente(armas_jogador[arma_atual])
+				sincronizar_municao()
+			reconstruir_arma_visual()
+			mostrar_msg(nome_mostrar + " instalado e visivel na arma!")
+		else:
+			if not ac in acessorios_guardados:
+				acessorios_guardados.append(ac)
+			mostrar_msg(nome_mostrar + " guardado: instala na proxima arma nova.")
+	elif tipo == "granada":
+		var g = dados.get("granada", "explosiva")
+		granadas_inv[g] += 1
+		granada_atual = g
+		nome_mostrar = GRANADAS[g] + " (G joga, Q troca)"
+	elif tipo in ["bandagem","kit","suco","escudo_cheio"]:
+		curas_inv[tipo] += 1
+		nome_mostrar = {"bandagem":"Bandagem (tecla 4, 3s)","kit":"Kit Medico (tecla 5, 6s)",
+			"suco":"Suco ZIM escudo (tecla 6)","escudo_cheio":"Escudo Cheio (tecla 7)"}[tipo]
+		if modo_especial == "tutorial" and tutorial_passo == 2 and tipo == "bandagem":
+			vida = 65.0
+			avancar_tutorial()
+	elif tipo == "mola":
+		molas_inv += 1
+		nome_mostrar = "Mola de Circo (tecla F coloca no chao)"
+	elif tipo == "skate":
+		tem_skate = true
+		nome_mostrar = "Skate de Madeira (tecla V liga/desliga)"
 	elif tipo == "municao":
-		municao += 24
+		var tipo_mun = dados.get("municao", "pesada")
+		reserva[tipo_mun] += 24
+		nome_mostrar = "Municao " + MUNICOES[tipo_mun]["nome"] + " +24"
 	elif tipo == "cura":
-		vida = min(100, vida + 45)
+		curas_inv["bandagem"] += 1
+		nome_mostrar = "Bandagem (tecla 4)"
 	elif tipo == "escudo":
-		escudo = min(50, escudo + 50)
+		curas_inv["suco"] += 1
+		nome_mostrar = "Suco ZIM (tecla 6)"
 	elif tipo == "caixa":
-		municao += 18
-		vida = min(100, vida + 30)
+		reserva["pesada"] += 18
+		reserva["leve"] += 18
+		curas_inv["bandagem"] += 1
+		granadas_inv["explosiva"] += 1
+		nome_mostrar = "Caixa do eliminado: municao, bandagem e granada"
+	rotulo_coleta.text = "+ " + nome_mostrar
+	coleta_timer = 1.9
 
 func pegar_loot():
 	for item in itens:
@@ -1885,7 +2869,7 @@ func pegar_loot():
 			if item["voando"] >= 0.62:
 				item["pego"] = true
 				item["no"].visible = false
-				aplicar_item(item["tipo"])
+				aplicar_item(item["tipo"], item.get("dados", {}))
 			continue
 		item["no"].rotate_y(0.03)
 		item["no"].translation.y = item["base_y"] + sin(OS.get_ticks_msec() * 0.004 + item["no"].translation.x) * 0.09
@@ -1906,73 +2890,150 @@ func pegar_loot():
 			tocar("bau", -4)
 			mostrar_msg("Bau aberto! Loot bom pra voce.")
 			var base = bau["no"].translation
-			criar_item("arma", base + Vector3(1.6, 0.55, 0.8))
-			criar_item("escudo", base + Vector3(-1.6, 0.55, 0.8))
-			criar_item("cura", base + Vector3(0, 0.55, 1.9))
+			criar_item("arma", base + Vector3(1.6, 0.55, 0.8), arma_aleatoria(3))
+			criar_item("acessorio", base + Vector3(-1.6, 0.55, 0.8),
+				{"acessorio": ACESSORIOS.keys()[randi() % ACESSORIOS.size()]})
+			criar_item("kit", base + Vector3(0, 0.55, 1.9))
 
 # ---------- tiro ----------
 func atirar():
-	if tiro_cooldown > 0:
+	if tiro_cooldown > 0 or recarregando > 0 or na_tirolesa != null:
 		return
-	if not tem_arma:
+	if no_skate:
+		tiro_cooldown = 0.3
+		mostrar_msg("No skate nao da para atirar! V guarda o skate.")
+		return
+	if arma_atual < 0:
 		tiro_cooldown = 0.35
-		mostrar_msg("Voce esta sem arma! Procure um fuzil no chao.")
+		mostrar_msg("Voce esta sem arma! Procure loot no chao.")
 		return
-	if municao <= 0:
-		tiro_cooldown = 0.35
-		tocar("vazio", -4)
-		mostrar_msg("Sem municao! Procure caixas verdes.")
+	var a = armas_jogador[arma_atual]
+	var def = ARMAS[a["id"]]
+	if a["pente"] <= 0:
+		tiro_cooldown = 0.32
+		tocar("vazio", -4) # arma vazia faz "clic" e tenta recarregar (50)
+		legenda_som("[clic: sem municao]", jogador.translation)
+		comecar_recarga()
 		return
-	tiro_cooldown = 0.13
-	municao -= 1
-	tocar("tiro", -3)
-	ultimo_tiro_pos = jogador.translation # bots ouvem tiro a ate 60m (35)
-	ultimo_tiro_tempo = tempo_partida
-	# espalhamento: mira/agachado/parado espalha menos (ideia 15)
-	var base = 0.0035 if mirando else 0.011
+	usando_item = "" # atirar cancela cura/escudo (47)
+	tiro_cooldown = def["intervalo"]
+	a["pente"] -= 1
+	sincronizar_municao()
+	var abafado = "abafador" in a["acessorios"]
+	var som_arma = {"trovao":"escopeta","olho":"rifle","arco":"arco"}.get(a["id"], "tiro")
+	tocar(som_arma, -13 if abafado else -3, 0.75 if abafado else 1.0)
+	if not abafado and a["id"] != "arco": # arco e silencioso; abafador entrega menos (45)
+		ultimo_tiro_pos = jogador.translation
+		ultimo_tiro_tempo = tempo_partida
+	var base = def["esp"] * RARIDADES[a["raridade"]]["esp"] * (0.45 if mirando else 1.0)
 	if agachado:
 		base *= 0.6
+	if "cano" in a["acessorios"]:
+		base *= 0.55
 	var esp = base + espalhamento
-	espalhamento = min(0.028, espalhamento + 0.006)
-	# recuo controlavel que volta sozinho + tremida pequena (ideias 15 e 16)
-	recuo = min(0.09, recuo + 0.02)
-	cam_yaw += rand_range(-0.0016, 0.0016)
-	trauma = min(1.0, trauma + 0.16)
-	capsula()
+	espalhamento = min(0.03, espalhamento + def["esp"] * 0.55)
+	recuo = min(0.1, recuo + def["recuo"])
+	cam_yaw += rand_range(-0.0016, 0.0016) * (def["recuo"] * 50.0)
+	trauma = min(1.0, trauma + def["recuo"] * 6.0)
+	if a["id"] != "arco":
+		capsula()
 	var origem = camera.translation
 	var base_cam = camera.global_transform.basis
-	var dir = (-base_cam.z + base_cam.x * rand_range(-esp, esp) + base_cam.y * rand_range(-esp, esp)).normalized()
-	var destino = origem + dir * 240.0
-	var espaco = get_world().direct_space_state
-	var acerto = espaco.intersect_ray(origem, destino, [jogador])
-	var ponto = destino
-	if acerto.has("position"):
-		ponto = acerto["position"]
-	tracante(arma_ponta.global_transform.origin, ponto)
-	# flash do cano: esfera brilhante que some rapido (ideia 13)
-	impacto(arma_ponta.global_transform.origin, dir, "corpo")
-	if acerto.has("collider"):
-		var alvo = acerto["collider"]
-		if alvo.has_meta("bot"):
-			var i = int(alvo.get_meta("bot"))
-			var cabeca = ponto.y - bots[i]["corpo"].translation.y > 0.72
-			var dano = 34.0 * (1.8 if cabeca else 1.0)
-			# pacote de impacto inteiro no mesmo instante (ideia 1)
-			hitmarker_timer = 0.22
-			hitmarker.add_color_override("font_color", Color(1, 0.82, 0.25) if cabeca else Color(1, 1, 1))
-			tocar("tic_cabeca" if cabeca else "tic", -5)
-			mostrar_dano(i, dano, ponto + Vector3(0, 0.5, 0), cabeca)
-			impacto(ponto, acerto.get("normal", Vector3.UP), "corpo")
-			danificar_bot(i, dano, true, dir)
-		else:
-			var tipo = alvo.get_meta("material") if alvo.has_meta("material") else "pedra"
-			impacto(ponto, acerto.get("normal", Vector3.UP), tipo)
-			tocar("impacto", -16, 0.8 if tipo == "madeira" else 1.25)
+	if def.get("projetil", false):
+		# flecha de verdade: voa e cai com a gravidade (43)
+		var dir_flecha = (-base_cam.z + base_cam.x * rand_range(-esp, esp) + base_cam.y * rand_range(-esp, esp)).normalized()
+		var no = caixa(self, arma_ponta.global_transform.origin, Vector3(0.05,0.05,0.85), Color(0.72,0.55,0.3), false)
+		no.look_at_from_position(no.translation, no.translation + dir_flecha, Vector3.UP)
+		flechas.append({"no": no, "vel": dir_flecha * 46.0, "dano": def["dano"] * RARIDADES[a["raridade"]]["dano"], "tempo": 3.0})
+		return
+	var balins = int(def.get("balins", 1))
+	for balim in range(balins):
+		var dir = (-base_cam.z + base_cam.x * rand_range(-esp, esp) + base_cam.y * rand_range(-esp, esp)).normalized()
+		var destino = origem + dir * def["alcance"]
+		var espaco = get_world().direct_space_state
+		var acerto = espaco.intersect_ray(origem, destino, [jogador])
+		var ponto = destino
+		if acerto.has("position"):
+			ponto = acerto["position"]
+		tracante(arma_ponta.global_transform.origin, ponto, RARIDADES[a["raridade"]]["cor"])
+		if balim == 0:
+			impacto(arma_ponta.global_transform.origin, dir, "corpo")
+		if acerto.has("collider"):
+			var alvo = acerto["collider"]
+			var dist = origem.distance_to(ponto)
+			var queda_dano = clamp(1.15 - dist / max(40.0, def["alcance"]), 0.35, 1.0)
+			if abafado and dist > 45.0:
+				queda_dano *= 0.8 # abafador: dano longe menor (45)
+			if alvo.has_meta("bot"):
+				var i = int(alvo.get_meta("bot"))
+				if modo_especial != "" and not bots[i]["corpo"].visible:
+					continue
+				var cabeca = ponto.y - bots[i]["corpo"].translation.y > 0.72
+				var dano = def["dano"] * RARIDADES[a["raridade"]]["dano"] * queda_dano * (1.8 if cabeca else 1.0)
+				hitmarker_timer = 0.22
+				hitmarker.add_color_override("font_color", Color(1, 0.82, 0.25) if cabeca else Color(1, 1, 1))
+				tocar("tic_cabeca" if cabeca else "tic", -5)
+				mostrar_dano(i, dano, ponto + Vector3(0, 0.5, 0), cabeca)
+				impacto(ponto, acerto.get("normal", Vector3.UP), "corpo")
+				danificar_bot(i, dano, true, dir)
+			elif alvo.has_meta("alvo"):
+				acertar_alvo(int(alvo.get_meta("alvo")), def["dano"], ponto)
+			else:
+				var tipo = alvo.get_meta("material") if alvo.has_meta("material") else "pedra"
+				impacto(ponto, acerto.get("normal", Vector3.UP), tipo)
+				tocar("impacto", -16, 0.8 if tipo == "madeira" else 1.25)
+
+func acertar_alvo(indice, dano, ponto):
+	if indice < 0 or indice >= alvos.size() or alvos[indice]["caido"]:
+		return
+	alvos[indice]["caido"] = true
+	alvos[indice]["tempo"] = 0.0
+	hitmarker_timer = 0.25
+	tocar("tic_cabeca", -5)
+	impacto(ponto, Vector3.UP, "madeira")
+	rotulo_coleta.text = "ALVO! Dano " + str(int(dano))
+	coleta_timer = 1.4
+	if modo_especial == "tutorial" and tutorial_passo == 1:
+		avancar_tutorial()
+
+func atualizar_flechas(delta):
+	for f in flechas:
+		if f["tempo"] <= 0:
+			continue
+		f["tempo"] -= delta
+		var de = f["no"].translation
+		f["vel"].y -= 13.0 * delta
+		var ate = de + f["vel"] * delta
+		var espaco = get_world().direct_space_state
+		var acerto = espaco.intersect_ray(de, ate, [jogador])
+		f["no"].translation = ate
+		if f["vel"].length() > 1.0:
+			f["no"].look_at_from_position(ate, ate + f["vel"].normalized(), Vector3.UP)
+		if acerto.has("collider"):
+			f["tempo"] = 0.0
+			f["no"].visible = false
+			var alvo = acerto["collider"]
+			if alvo.has_meta("bot"):
+				var i = int(alvo.get_meta("bot"))
+				var cabeca = acerto["position"].y - bots[i]["corpo"].translation.y > 0.72
+				hitmarker_timer = 0.22
+				mostrar_dano(i, f["dano"] * (1.8 if cabeca else 1.0), acerto["position"] + Vector3(0,0.5,0), cabeca)
+				danificar_bot(i, f["dano"] * (1.8 if cabeca else 1.0), true, f["vel"].normalized())
+			elif alvo.has_meta("alvo"):
+				acertar_alvo(int(alvo.get_meta("alvo")), f["dano"], acerto["position"])
+			else:
+				impacto(acerto["position"], acerto.get("normal", Vector3.UP), "madeira")
+		elif f["tempo"] <= 0:
+			f["no"].visible = false
 
 func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 	var b = bots[i]
 	if not b["vivo"]:
 		return
+	if b.get("escudo_bot", 0.0) > 0:
+		var absorve = min(b["escudo_bot"], dano)
+		b["escudo_bot"] -= absorve
+		dano -= absorve
 	b["vida"] -= dano
 	if foi_jogador:
 		# bot pisca branco, amassa e leva empurraozinho (ideia 18)
@@ -2049,6 +3110,8 @@ func atualizar_zona(delta):
 			zona_alvo = raios[zona_fase]
 			zona_encolhendo = true
 			tocar("zona", -5)
+			anunciar("A zona esta fechando!")
+			legenda_som("[zona fechando]", jogador.translation)
 			mostrar_msg("A zona esta encolhendo! Corra para dentro!")
 			adicionar_feed("Zona fase %d: dano %d/s fora dela" % [zona_fase, int(danos[zona_fase])], Color(0.85, 0.7, 1))
 	zona_visual.scale = Vector3(zona_raio, 1, zona_raio)
@@ -2074,6 +3137,8 @@ func bot_enxerga(b, alvo_pos):
 	if dist > 7.0 and frente.dot(dir_plana) < 0.64: # fora do cone (~100 graus)
 		return false
 	var espaco = get_world().direct_space_state
+	if linha_bloqueada_por_fumaca(olho, alvo_pos):
+		return false
 	var batida = espaco.intersect_ray(olho, alvo_pos, [corpo])
 	if batida.has("position") and olho.distance_to(batida["position"]) < dist - 1.2:
 		return false # parede no meio: nao ve
@@ -2105,6 +3170,48 @@ func bot_pensar(i):
 		ouviu = true
 	if dist_jogador < 12.0 and (correndo or not jogador.is_on_floor()):
 		ouviu = true
+	# bot esperto com item (40): pega arma melhor/escudo/cura do chao perto
+	for item in itens:
+		if item["pego"] or item["voando"] > 0:
+			continue
+		if corpo.translation.distance_to(item["no"].translation) > 3.2:
+			continue
+		if item["tipo"] == "arma":
+			var dados = item.get("dados", {})
+			var forca_nova = ARMAS.get(dados.get("arma","piu"), ARMAS["piu"])["dano"] * RARIDADES[dados.get("raridade",0)]["dano"]
+			var forca_atual = ARMAS[b["arma_id"]]["dano"] * RARIDADES[b["raridade"]]["dano"]
+			if forca_nova > forca_atual:
+				b["arma_id"] = dados.get("arma", "piu")
+				b["raridade"] = dados.get("raridade", 0)
+				var visual_bot = corpo.get_node_or_null("ArmaBot")
+				if visual_bot:
+					visual_bot.material_override = mat(RARIDADES[b["raridade"]]["cor"])
+					visual_bot.scale = Vector3(1, 1, 1.5 if b["arma_id"] == "olho" else 1.0)
+				item["pego"] = true
+				item["no"].visible = false
+				tocar_distancia("pegar", corpo.translation, 0.85)
+				break
+		elif item["tipo"] in ["suco","escudo_cheio","escudo"] and b["escudo_bot"] < 25.0:
+			b["escudo_bot"] = 50.0 if item["tipo"] == "escudo_cheio" else min(50.0, b["escudo_bot"] + 25.0)
+			item["pego"] = true
+			item["no"].visible = false
+			tocar_distancia("suco", corpo.translation, 0.85)
+			break
+		elif item["tipo"] == "granada":
+			b["granadas_bot"] += 1
+			item["pego"] = true
+			item["no"].visible = false
+			break
+	# granada rara: jogador escondido atras de cobertura ou bem perto (40/46)
+	if b["viu_jogador"] and b["granadas_bot"] > 0 and dist_jogador > 10.0 and dist_jogador < 34.0 and randf() < 0.012:
+		b["granadas_bot"] -= 1
+		var no_g = esfera(self, corpo.translation + Vector3(0,1.6,0), 0.3, Color(0.3,0.55,0.25))
+		var dir_g = (jogador.translation - corpo.translation)
+		dir_g.y = 0
+		var vel_g = dir_g.normalized() * min(20.0, dist_jogador * 0.72) + Vector3(0, 8.0, 0)
+		granadas_voando.append({"no": no_g, "tipo": "explosiva", "vel": vel_g, "tempo": 1.7, "dono": "bot"})
+		tocar_distancia("apito_granada", corpo.translation)
+		legenda_som("[granada vindo]", corpo.translation)
 	# vida baixa: medroso cura cedo, outros curam escondido (34/37)
 	var limite_cura = 55.0 if b["personalidade"] == "medroso" else 32.0
 	if b["vida"] < limite_cura and b["cura_timer"] <= 0 and not b["viu_jogador"]:
@@ -2163,7 +3270,9 @@ func bot_atirar(i, alvo_pos, eh_jogador):
 		erro *= 1.7
 	var desvio = Vector3(rand_range(-erro, erro), rand_range(-erro*0.35, erro*0.5), rand_range(-erro, erro))
 	var destino = peito + desvio
-	tracante(boca, destino, Color(1.0, 0.55, 0.4))
+	tracante(boca, destino, RARIDADES[b["raridade"]]["cor"])
+	if eh_jogador and corpo.translation.distance_to(jogador.translation) < 70.0:
+		legenda_som("[tiro]", corpo.translation)
 	impacto(boca, (destino - boca).normalized(), "corpo")
 	tocar_distancia("tiro", corpo.translation, 0.82)
 	ultimo_tiro_pos = corpo.translation
@@ -2171,7 +3280,10 @@ func bot_atirar(i, alvo_pos, eh_jogador):
 	b["erro_mira"] = max(0.55, b["erro_mira"] * 0.78) # corrige a mira aos poucos
 	if desvio.length() < 1.15 and randf() < params["acerto"] + 0.35:
 		if eh_jogador:
-			danificar_jogador(rand_range(params["dano"][0], params["dano"][1]), corpo.translation)
+			# dano pela arma/raridade do bot, dentro do teto da dificuldade (40/43)
+			var dano_arma = ARMAS[b["arma_id"]]["dano"] * RARIDADES[b["raridade"]]["dano"] * 0.32
+			dano_arma = clamp(dano_arma, params["dano"][0], params["dano"][1] + 2.0)
+			danificar_jogador(rand_range(dano_arma * 0.7, dano_arma), corpo.translation)
 			mostrar_msg(b["nome"] + " esta atirando em voce!")
 		elif b["alvo_bot"] >= 0:
 			danificar_bot(b["alvo_bot"], rand_range(9, 20), false)
@@ -2200,6 +3312,8 @@ func atualizar_bots(delta):
 		if b["pensar"] <= 0:
 			bot_pensar(i)
 		b["reacao"] = max(0.0, b["reacao"] - delta)
+		if b["pimenta"] > 0:
+			b["pimenta"] -= delta
 		b["pausa_tiro"] -= delta
 		b["tiro_timer"] -= delta
 		# dano da zona
@@ -2211,6 +3325,8 @@ func atualizar_bots(delta):
 				continue
 		# cura escondido (34)
 		if b["estado"] == "curar":
+			if int(b["cura_timer"] * 2) != int((b["cura_timer"] - delta) * 2):
+				tocar_distancia("cura", corpo.translation, 0.9)
 			b["cura_timer"] -= delta
 			b["vida"] = min(100.0, b["vida"] + delta * 16.0)
 			if b["cura_timer"] <= 0:
@@ -2235,6 +3351,17 @@ func atualizar_bots(delta):
 		dir.y = 0
 		b["comando"]["mover"] = dir.normalized() if dir.length() > 2.2 else Vector3.ZERO
 		b["comando"]["atirar"] = false
+		# agacha atras de cobertura e espreita subindo/descendo (40)
+		var quer_agachar = b["estado"] == "combater" and b["pausa_tiro"] > 0.25
+		b["agacha_tempo"] += delta
+		var escala_alvo = 0.72 if quer_agachar and sin(b["agacha_tempo"] * 2.4) > -0.2 else 1.0
+		corpo.scale.y = lerp(corpo.scale.y, escala_alvo, min(1.0, delta * 8.0))
+		if abs(corpo.translation.x - rio_x) < 5.5:
+			velocidade *= 0.55 # rio tambem atrasa bot (29)
+		for gm in gosmas:
+			if gm["tempo"] > 0 and Vector2(corpo.translation.x, corpo.translation.z).distance_to(
+					Vector2(gm["no"].translation.x, gm["no"].translation.z)) < 3.6:
+				velocidade *= 0.45
 		if b["comando"]["mover"].length() > 0.1:
 			var passo = b["comando"]["mover"] * velocidade
 			corpo.move_and_slide(passo + Vector3(0, -6, 0), Vector3.UP)
@@ -2259,7 +3386,7 @@ func atualizar_bots(delta):
 			b["comando"]["atirar"] = true
 			bot_atirar(i, alvo_tiro, eh_jogador)
 			b["rajada"] -= 1
-			b["tiro_timer"] = 0.16
+			b["tiro_timer"] = max(0.11, ARMAS[b["arma_id"]]["intervalo"])
 			if b["rajada"] <= 0:
 				b["pausa_tiro"] = rand_range(params["pausa"][0], params["pausa"][1])
 
@@ -2276,6 +3403,7 @@ func checar_top5():
 	if vivos_total() <= 5:
 		top5_avisado = true
 		tocar("top5", -3)
+		anunciar("Restam 5!")
 		rotulo_coleta.text = "TOP 5! A Mare Roxa aperta..."
 		coleta_timer = 2.6
 		adicionar_feed("TOP 5: so os brabos sobraram", COR_CORAL)
@@ -2422,8 +3550,80 @@ func atualizar_teste(delta):
 			" comando_chaves=", comando_jogador.keys().size(),
 			" dificuldade=", nomes_dificuldade[dificuldade])
 		print("ZIM_TESTE: vida jogador=", vida, " qualidade ok")
+		# ---- E4: armas/raridade/acessorio/recarga ----
+		dar_arma("trovao", 3, [])
+		dar_arma("arco", 4, [])
+		trocar_arma(0)
+		aplicar_item("acessorio", {"acessorio":"mira"})
+		aplicar_item("acessorio", {"acessorio":"pente"})
+		armas_jogador[0]["pente"] = 2
+		sincronizar_municao()
+		comecar_recarga()
+		atualizar_recarga(99.0)
+		print("ZIM_TESTE_E4: armas=", ARMAS.size(), " slots=", armas_jogador.size(),
+			" atual=", ARMAS[armas_jogador[arma_atual]["id"]]["nome"],
+			" raridade=", RARIDADES[armas_jogador[arma_atual]["raridade"]]["nome"],
+			" acessorios=", armas_jogador[arma_atual]["acessorios"],
+			" pente_apos_recarga=", armas_jogador[arma_atual]["pente"],
+			" reserva_pesada=", reserva["pesada"])
+		# granada explode, fumaca bloqueia visao, gosma/pimenta aplicam
+		granada_atual = "explosiva"
+		granadas_inv["explosiva"] = 2
+		jogar_granada()
+		var g = granadas_voando[granadas_voando.size() - 1]
+		g["no"].translation = bots[1]["corpo"].translation + Vector3(2, 0, 0)
+		var vida_bot1_antes = bots[1]["vida"] + bots[1]["escudo_bot"]
+		explodir_granada(g)
+		granada_atual = "fumaca"
+		granadas_inv["fumaca"] = 1
+		jogar_granada()
+		var gf = granadas_voando[granadas_voando.size() - 1]
+		gf["no"].translation = jogador.translation + Vector3(0, 0, -6)
+		explodir_granada(gf)
+		var fumaca_bloqueia = linha_bloqueada_por_fumaca(jogador.translation, jogador.translation + Vector3(0,0,-14))
+		print("ZIM_TESTE_E4: granada_dano_bot=", vida_bot1_antes - (bots[1]["vida"] + bots[1]["escudo_bot"]),
+			" fumaca_bloqueia=", fumaca_bloqueia, " fumacas=", fumacas.size())
+		# cura com tempo (47): bandagem leva 3s, nao instantaneo
+		vida = 50.0
+		curas_inv["bandagem"] = 1
+		usar_cura("bandagem")
+		var vida_durante = vida
+		atualizar_uso_item(3.1)
+		print("ZIM_TESTE_E4: cura_tempo vida_durante=", vida_durante, " vida_depois=", vida,
+			" bandagens_restantes=", curas_inv["bandagem"])
+		# rio (29), eventos (31), anuncio/legenda (74/85)
+		jogador.translation = Vector3(rio_x, 1.15, 40)
+		disparar_drop()
+		drop["no"].translation.y = 1.0
+		atualizar_eventos(0.5)
+		tocar_sino()
+		anunciar("Teste de anuncio")
+		legenda_som("[tiro]", jogador.translation + Vector3(-10, 0, 0))
+		print("ZIM_TESTE_E4: rio_x=", rio_x, " drop_caindo=", drop["caindo"],
+			" revelados=", tempo_partida < revelados_ate,
+			" anuncio=", rotulo_anuncio.text, " legenda=", rotulo_legenda.text)
+		# movimento (48): mola, skate, tirolesa
+		molas_inv = 1
+		usar_mola()
+		tem_skate = true
+		no_skate = true
+		jogador.translation = tirolesas[0]["de"] + Vector3(0, -1.4, 0)
+		usar_tirolesa()
+		print("ZIM_TESTE_E4: molas=", molas.size(), " skate=", no_skate,
+			" tirolesas=", tirolesas.size(), " na_tirolesa=", na_tirolesa != null,
+			" toque_ui=", toque_ui != null)
 	elif teste_etapa == 3 and teste_tempo > 2.6:
 		teste_etapa = 4
+		# tutorial entra e avanca; treino tem alvos moveis (86/88)
+		comecar_especial("tutorial")
+		jogador.translation = Vector3(0, 1.15, 10)
+		atualizar_especial(0.1)
+		print("ZIM_TESTE_E4: tutorial_modo=", modo_especial, " passo=", tutorial_passo,
+			" objetivo=", rotulo_objetivo.text, " alvos=", alvos.size())
+		acertar_alvo(0, 19.0, alvos[0]["no"].translation)
+		print("ZIM_TESTE_E4: tutorial_passo_apos_alvo=", tutorial_passo)
+	elif teste_etapa == 4 and teste_tempo > 3.0:
+		teste_etapa = 5
 		print("ZIM_TESTE_OK vivos=", vivos_total(), " abates=", abates, " zona_raio=", zona_raio,
 			" fase=", zona_fase, " municao=", municao)
 		get_tree().quit()
