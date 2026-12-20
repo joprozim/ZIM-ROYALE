@@ -10,7 +10,7 @@ Battle Royale leve e original feito na **Godot 3.3**, pensado para rodar liso em
 2. Abra a Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Aperte **F5** ou o botão de play.
 
-**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira · **1/2/3** troca de arma · **R** recarrega · **G** joga granada (**Q** troca o tipo) · **4** bandagem · **5** kit · **6** suco de escudo · **7** escudo cheio · **E** tirolesa · **F** coloca Mola de Circo · **V** skate · **B** roda de emotes · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro · F3 desempenho · Esc menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
+**Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira · **1/2/3** troca de arma · **R** recarrega · **G** joga granada (**Q** troca o tipo) · **4** bandagem · **5** kit · **6** suco de escudo · **7** escudo cheio · **E** tirolesa ou entra/sai do Buggy · **X** buzina do Buggy (Espaço freia dirigindo) · **F** coloca Mola de Circo · **V** skate · **B** roda de emotes · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro · F3 desempenho · Esc menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
 
 ## O que já tem
 
@@ -107,6 +107,25 @@ Da pesquisa de 100 ideias, entraram os itens da E5 (e a fonte pendente da E2):
 - Missões diárias são sorteadas pela data do PC (sem servidor): trocar a data do relógio troca as missões — como é tudo grátis e local, não há o que proteger.
 - Visual do lobby, skins e emotes ainda precisam do teste jogando de verdade no notebook — headless não prova isso.
 
+### Etapa 6 — buggy, modos, evento, desafio e tela dividida ✅
+Da pesquisa de 100 ideias, entraram os itens da E6 (botão **MODOS** no menu):
+
+- **Buggy de Praia** (49): 3 buggies abertos espalhados (pracinha, Porto das Latas e Vila Barro Alto), com gaiola, tetinho de palha, faróis e placa. **E** entra/sai, WASD dirige, Espaço freia/derrapa, **X** buzina (e entrega sua posição, igual tiro). Física simples e divertida: acelera, vira pior em alta velocidade, rio segura o buggy, batida forte machuca a lataria, fumaça quando está quase quebrando e ele quebra de vez com tiro/explosão/batida. A lataria segura parte do tiro em quem dirige, atropelar em velocidade dá dano, som do motor acompanha a velocidade e **bot fugindo da zona pode pegar um buggy livre** e dirigir até a zona.
+- **Corrida da Zona** (89): zona já nasce menor (110 m) e fecha rápido, você começa com Fuzil ZIM-1 bom e 25 de escudo — partida de uns 4 minutos.
+- **Só Escopeta / Só Arco** (90): você, os 19 bots e todo o loot de arma do chão usam só a Escopeta Trovão Curto ou só o Arco de Bambu.
+- **Zumbis de Lata** (90): modo cooperativo de ondas na Vila Barro Alto — 5 ondas de robôs de lata com antena e olhos vermelhos que perseguem, gemem, balançam andando e batem de perto. Onda limpa devolve vida e munição; recompensa em Zins/XP pelas ondas e abates. Dá para jogar de tela dividida junto? Ainda não: zumbis perseguem o jogador mais perto se o Jogador 2 existir, mas o modo é pensado para 1 jogador por vez.
+- **Evento pela data do PC** (91): Festa Junina em junho (bandeirinhas e fogueira), Festa das Luzes em dezembro (pinheiro com luzinhas), Aniversário do ZIM em 19/12 (bolo gigante no farol), Noite Roxa no fim de outubro (abóboras roxas) e Carnaval da Pracinha em fevereiro (confete). Só decoração e mensagem no menu/partida, sem servidor.
+- **Desafio do Dia** (92): a semente é a data de hoje — mesmo loot (posição e arma), mesmos bots, baús e ponto de queda para todo mundo no mesmo dia. Pontos por abates e posição, recorde salvo no progresso e mostrado no painel de modos e na tela de fim.
+- **Tela dividida local** (97): 2 jogadores no mesmo PC/teclado, metade direita da tela com câmera própria no mesmo mundo. Jogador 1 no mouse/WASD; **Jogador 2 nas setas** (cima/baixo anda, esquerda/direita vira), **Enter atira** e **/** pula. Quem cai volta perto do amigo. Recompensa normal da partida, mais bônus de modo (+20 Zins em qualquer modo extra).
+
+**Ficou parcial / para depois (honesto):**
+- Tela dividida (97) é a base jogável, não a versão completa: o Jogador 2 não pega loot, não cura, não usa granada/buggy/tirolesa e não tem mira de ombro; os bots rivais focam o Jogador 1 (os zumbis perseguem o mais perto). HUD principal continua do Jogador 1, com a vida do Jogador 2 no canto da metade dele. Em PC fraco, jogue no gráfico Baixo: são duas câmeras desenhando o mundo.
+- Bot de buggy (49) só pega o carro para fugir da zona e desce ao chegar; ele não atira dirigindo, não buzina e não escolhe rota esperta (vai reto ao alvo, pode enroscar em casa/árvore).
+- Zumbis de Lata (90) não têm chefão nem tipos diferentes ainda: cada onda é mais zumbis, mais vida, mais velocidade e mais dano. A zona não aperta nesse modo.
+- Evento por data (91) é decoração + mensagem; missão especial de evento ainda não entrou. Trocar a data do PC troca o evento e o Desafio do Dia — como é tudo grátis e local, não há o que proteger.
+- Desafio do Dia (92) fixa loot/bots/baús/queda, mas o comportamento dos bots durante a partida continua com sorteio normal: a comparação é do recorde, não uma partida idêntica segundo a segundo.
+- Visual, sensação de dirigir, ondas e tela dividida ainda precisam do teste jogando de verdade no notebook — headless não prova isso.
+
 ## Créditos
 
 - **Fonte Lilita One** © Juan Montoreano, licença SIL Open Font License 1.1 — arquivo e licença em `fontes/`.
@@ -121,7 +140,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 - **E3** — Mapa com lugares nomeados, casas com interior, bots mais humanos ✅
 - **E4** — Armas com nome próprio, raridades, acessórios, granadas, cura ✅
 - **E5** — Lobby, moeda Zins (só jogando, sem dinheiro real), passe grátis, skins e emotes originais ✅
-- **E6** — Modos extras e um veículo leve
+- **E6** — Modos extras e um veículo leve ✅
 - **E7** — Online (parte difícil, por último)
 
 ## Regras do projeto
@@ -132,7 +151,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 
 ## Teste automático (desenvolvedor)
 
-Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, confere também a E5 (ganhar Zins, comprar/equipar skin, emote, missão, Trilha, salvar/recarregar e recuperar do backup com o arquivo principal corrompido, usando save de teste separado), imprimindo `ZIM_TESTE_OK` antes de sair sozinho.
+Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, confere também a E5 (ganhar Zins, comprar/equipar skin, emote, missão, Trilha, salvar/recarregar e recuperar do backup com o arquivo principal corrompido, usando save de teste separado) e a E6 (evento por data simulada, mesma semente do desafio, entrar/dirigir/buzinar/sair do buggy, modos corrida/escopeta/arco, tela dividida com Jogador 2 andando e atirando, onda de zumbis perseguindo e morrendo), imprimindo `ZIM_TESTE_OK` antes de sair sozinho.
 
 ---
 

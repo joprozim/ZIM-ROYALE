@@ -269,6 +269,39 @@ var emote_no = null # personagem fazendo o emote (jogador ou lobby)
 var coracao_no = null
 var roda_emotes = null
 var fonte_titulo_dados = null
+# ---- Etapa 6: buggy, modos, evento por data, desafio do dia, tela dividida ----
+# (49, 89-92, 97) Tudo original e leve: fisica simples, sem servidor.
+var MODOS_E6 = {
+	"corrida":{"nome":"Corrida da Zona","desc":"Mapa menor, zona rapida, loot ja bom. Partida de uns 4 minutos."},
+	"escopeta":{"nome":"So Escopeta","desc":"Todo mundo de Escopeta Trovao Curto. Chegue perto!"},
+	"arco":{"nome":"So Arco","desc":"Todo mundo de Arco de Bambu, silencioso. Flecha cai com a gravidade."},
+	"zumbis":{"nome":"Zumbis de Lata","desc":"Ondas de robos de lata na Vila Barro Alto. Sobreviva as 5 ondas!"},
+	"desafio":{"nome":"Desafio do Dia","desc":"Mesmo loot, bots e queda para todo mundo hoje. Bata seu recorde!"},
+	"dividida":{"nome":"Tela Dividida (2 jogadores)","desc":"Amigo no mesmo teclado: setas andam/viram, Enter atira, / pula."}}
+var modo_partida = "" # "", corrida, escopeta, arco, zumbis, desafio, dividida
+var zona_velocidade = 2.4
+var zona_intervalo = 30.0
+var semente_desafio = 0
+var evento_atual = {}
+var evento_no = null
+var rotulo_evento = null
+var buggies = []
+var buggy_jogador = null # dict do buggy que o jogador esta dirigindo
+var motor_player = null
+var zumbis = []
+var onda_zumbi = 0
+var zumbis_abates = 0
+var ondas_completas = 0
+var proxima_onda_timer = 0.0
+var jogador2 = null
+var camera2 = null
+var tela_dividida_no = null
+var rotulo_p2 = null
+var p2_vida = 100.0
+var p2_yaw = 0.0
+var p2_tiro_cd = 0.0
+var p2_vel_y = 0.0
+var invulneravel_ate = 0.0
 
 # icones desenhados por codigo no mesmo estilo (ideia 69): contorno grosso,
 # 2 cores, nada de emoji solto. Tipos: moeda, coracao, escudo, bala, bau,
@@ -389,6 +422,8 @@ func _ready():
 	criar_bots()
 	criar_loot()
 	criar_zona()
+	criar_buggies()
+	criar_evento_data()
 	criar_pools()
 	criar_interface()
 	criar_lobby()
@@ -966,7 +1001,7 @@ func criar_bots():
 			"erro_mira": 3.2, "rajada": 0, "pausa_tiro": 0.0, "tiro_timer": 0.0,
 			"alvo_bot": -1, "cura_timer": 0.0, "vel_y": 0.0, "arma_id": ["piu","ligeirinha","zim1"][i % 3],
 			"raridade": 0, "escudo_bot": 0.0, "granadas_bot": 1, "agacha_tempo": 0.0, "pimenta": 0.0, "lento_ate": 0.0,
-			"comando": {"mover": Vector3.ZERO, "atirar": false}})
+			"comando": {"mover": Vector3.ZERO, "atirar": false}, "buggy_bot": null, "atropelo_ate": 0.0})
 
 func params_dificuldade():
 	# dificuldade transparente: muda atraso/erro/rajada, nunca vida escondida (41)
@@ -1044,6 +1079,10 @@ func criar_item(tipo, pos, dados = {}):
 	itens.append({"no": no, "tipo": tipo, "dados": dados, "pego": false, "voando": 0.0, "base_y": pos.y})
 
 func arma_aleatoria(qualidade):
+	if modo_partida == "escopeta":
+		return {"arma":"trovao", "raridade":2}
+	if modo_partida == "arco":
+		return {"arma":"arco", "raridade":2}
 	# lugar rico = arma melhor e raridade maior; Lenda ZIM so caixa/drop/farol (44)
 	var ids = ["piu","ligeirinha","zim1","trovao","olho","arco"]
 	var pesos = {1:[5,3,2,1,0,2], 2:[3,4,4,2,1,2], 3:[1,3,5,3,3,1]}
@@ -1254,6 +1293,13 @@ func gerar_sons():
 	sons["escopeta"] = som_ruido(0.32, 1.0, 1.0, 65.0)
 	sons["rifle"] = som_ruido(0.4, 1.0, 0.9, 75.0)
 	# voz robotica do anuncio (74): silabas formantes sintetizadas, sem TTS externo
+	sons["buzina"] = som_notas([392, 392], 0.14, 0.55)
+	sons["zumbi"] = som_tom(0.55, 130, 70, 0.5, 2)
+	sons["onda"] = som_notas([262, 262, 392], 0.16, 0.55)
+	sons["motor"] = som_tom(0.5, 72, 72, 0.5, 2)
+	sons["motor"].loop_mode = AudioStreamSample.LOOP_FORWARD
+	sons["motor"].loop_begin = 0
+	sons["motor"].loop_end = int(0.5 * 22050)
 	sons["voz"] = som_notas([210, 300, 240, 340, 260, 310], 0.11, 0.42)
 	# vento ambiente em loop (ruido bem suavizado)
 	var valores = []
@@ -1426,7 +1472,7 @@ func criar_interface():
 	rotulo(menu, "Ilha Final - Battle Royale contra 19 bots", Vector2(64, 202), 25, COR_TEXTO, true)
 	rotulo(menu, "Pegue loot, fique dentro da zona e seja o ultimo de pe!", Vector2(64, 234), 20, Color(0.85,0.92,1), true)
 	var b_jogar = botao(menu, "JOGAR", Vector2(64, 282), Vector2(340, 82), COR_LIMA, COR_ROXO_ESCURO)
-	b_jogar.connect("pressed", self, "comecar")
+	b_jogar.connect("pressed", self, "comecar_normal")
 	rotulo_grafico = rotulo(menu, "", Vector2(64, 382), 23, COR_TEXTO, true)
 	var b_baixo = botao(menu, "Baixo", Vector2(64, 416), Vector2(150, 54))
 	var b_medio = botao(menu, "Medio", Vector2(228, 416), Vector2(150, 54))
@@ -1480,10 +1526,13 @@ func criar_interface():
 		be.connect("pressed", self, "alternar_config", [extra[0]])
 		botoes_config[extra[0]] = be
 		opcoes.append(extra)
+	var b_modos = botao(menu, "MODOS", Vector2(262, 640), Vector2(220, 52), COR_ROXO)
+	b_modos.connect("pressed", self, "abrir_painel_e5", ["modos"])
+	rotulo_evento = rotulo(menu, "", Vector2(498, 650), 19, Color(1, 0.88, 0.4), true)
 	var b_sair = botao(menu, "Sair", Vector2(64, 592), Vector2(180, 52))
 	b_sair.connect("pressed", self, "sair")
 	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda, b_tutorial, b_treino_tiro,
-		b_loja, b_trilha, b_missoes, b_perfil]
+		b_loja, b_trilha, b_missoes, b_perfil, b_modos]
 	criar_painel_e5(camada)
 	criar_roda_emotes(camada)
 	for b in botoes_menu:
@@ -1667,6 +1716,12 @@ func criar_interface():
 
 func mostrar_menu():
 	jogando = false
+	if tela_dividida_no:
+		tela_dividida_no.visible = false
+	if rotulo_p2:
+		rotulo_p2.visible = false
+	if jogador2:
+		jogador2.visible = false
 	menu.visible = true
 	hud.visible = false
 	if painel_e5:
@@ -1681,6 +1736,8 @@ func mostrar_menu():
 	atualizar_rotulo_grafico()
 	atualizar_rotulos_config()
 	aplicar_conforto()
+	if rotulo_evento:
+		rotulo_evento.text = ("Evento de hoje: " + evento_atual["nome"]) if not evento_atual.empty() else ""
 
 func comecar():
 	menu.visible = false
@@ -1695,7 +1752,13 @@ func comecar():
 		# queda inicial: 4 pontos possiveis, guarda-chuva aberto, WASD guia (26)
 		var pontos = [Vector2(-90,-40), Vector2(90,-80), Vector2(-70,110), Vector2(110,80)]
 		var ponto = pontos[randi() % pontos.size()]
-		jogador.translation = Vector3(ponto.x + rand_range(-18,18), 46, ponto.y + rand_range(-18,18))
+		var desvio = Vector2(rand_range(-18,18), rand_range(-18,18))
+		if modo_partida == "desafio":
+			var rng_q = RandomNumberGenerator.new()
+			rng_q.seed = semente_desafio
+			ponto = pontos[rng_q.randi() % pontos.size()]
+			desvio = Vector2(rng_q.randf_range(-18,18), rng_q.randf_range(-18,18))
+		jogador.translation = Vector3(ponto.x + desvio.x, 46, ponto.y + desvio.y)
 		caindo = true
 		velocidade_queda = -3.0
 		guarda_chuva.visible = true
@@ -2069,6 +2132,12 @@ func explodir_granada(g):
 		for i in range(bots.size()):
 			if bots[i]["vivo"] and bots[i]["corpo"].translation.distance_to(pos) < 7.5:
 				danificar_bot(i, 55.0, g["dono"] == "jogador", (bots[i]["corpo"].translation - pos).normalized())
+		for zi in range(zumbis.size()):
+			if zumbis[zi]["vivo"] and zumbis[zi]["corpo"].translation.distance_to(pos) < 7.5:
+				danificar_zumbi(zi, 70.0, g["dono"] == "jogador", (zumbis[zi]["corpo"].translation - pos).normalized())
+		for bg in buggies:
+			if bg["vida"] > 0 and bg["no"].translation.distance_to(pos) < 8.0:
+				danificar_buggy(bg, 60.0)
 	elif g["tipo"] == "fumaca":
 		tocar_distancia("fumaca", pos)
 		legenda_som("[fumaca roxa]", pos)
@@ -2221,7 +2290,7 @@ func progresso_padrao():
 		"partidas":0,"vitorias":0,"top5":0,"abates_total":0,"dano_total":0,
 		"baus_total":0,"cura_total":0,"skins":["padrao"],"skin_equipada":"padrao",
 		"emotes":["acenar"],"missoes_data":"","missoes":[],"semana":"","missao_semanal":{},
-		"conquistas":[],"entradas_rio":0}
+		"conquistas":[],"entradas_rio":0,"recorde_desafio":0,"ondas_max":0}
 
 func carregar_progresso():
 	# progresso salvo com backup (58): se o arquivo principal corromper,
@@ -2651,6 +2720,14 @@ func abrir_painel_e5(qual):
 			linha_painel("Conquista secreta: Pescador de Respingo (entrou no rio 5 vezes) - +100 Zins ja pagos", 22, Color(1, 0.88, 0.4))
 		else:
 			linha_painel("Conquista secreta: ???  (dica: tem a ver com agua...)", 22, Color(0.75, 0.8, 0.9))
+	elif qual == "modos":
+		painel_titulo.text = "MODOS DE JOGO"
+		painel_msg.text = "Variedade com o mesmo mapa, recompensa em Zins igual a partida normal (mais bonus de modo). %s Recorde do Desafio do Dia: %d pontos." % [
+			("Evento de hoje: " + evento_atual["nome"] + " - " + evento_atual["desc"]) if not evento_atual.empty() else "Hoje nao tem evento de data; volte no Natal, Festa Junina, Noite Roxa ou aniversario do ZIM (19/12).",
+			int(progresso.get("recorde_desafio", 0))]
+		for id_modo in ["corrida", "escopeta", "arco", "zumbis", "desafio", "dividida"]:
+			botao_painel("%s  |  %s" % [MODOS_E6[id_modo]["nome"], MODOS_E6[id_modo]["desc"]], "comecar_modo", id_modo)
+		linha_painel("Buggy de Praia: ache um na pracinha, no porto ou na vila. E entra/sai, WASD dirige, Espaco freia, X buzina.", 22, COR_LIMA)
 	elif qual == "perfil":
 		painel_titulo.text = "PERFIL"
 		painel_msg.text = "Seu progresso fica salvo neste PC, com copia de seguranca automatica."
@@ -2776,6 +2853,7 @@ func criar_alvo(pos, movel = false):
 	return alvos.size() - 1
 
 func comecar_especial(modo):
+	modo_partida = ""
 	modo_especial = modo
 	comecar()
 	caindo = false
@@ -2962,8 +3040,11 @@ func _input(evento):
 				tocar("skate", -8)
 			else:
 				mostrar_msg("Voce ainda nao tem o Skate de Madeira.")
+		elif jogando and evento.scancode == KEY_X and buggy_jogador != null:
+			buzinar_buggy()
 		elif jogando and evento.scancode == KEY_E:
-			usar_tirolesa()
+			if not alternar_buggy():
+				usar_tirolesa()
 	# toque: metade esquerda move (joystick), direita olha (87)
 	if jogando and toque_ui != null and toque_ui.visible:
 		if evento is InputEventScreenTouch:
@@ -3090,6 +3171,9 @@ func _process(delta):
 	pegar_loot()
 	atualizar_zona(delta)
 	atualizar_bots(delta)
+	atualizar_buggies(delta)
+	atualizar_zumbis(delta)
+	atualizar_camera2(delta)
 
 func _physics_process(delta):
 	if not jogando:
@@ -3105,6 +3189,13 @@ func _physics_process(delta):
 		dir += direita * toque_mover.x - frente * toque_mover.y
 	dir = dir.normalized()
 	comando_jogador["mover"] = dir
+	if buggy_jogador != null:
+		var acel = (1.0 if Input.is_key_pressed(KEY_W) else 0.0) - (1.0 if Input.is_key_pressed(KEY_S) else 0.0)
+		var giro = (1.0 if Input.is_key_pressed(KEY_A) else 0.0) - (1.0 if Input.is_key_pressed(KEY_D) else 0.0)
+		dirigir_buggy(delta, acel, giro, Input.is_key_pressed(KEY_SPACE))
+		atualizar_jogador2(delta)
+		return
+	atualizar_jogador2(delta)
 	if na_tirolesa != null:
 		na_tirolesa["t"] += delta / max(0.4, na_tirolesa["duracao"])
 		var tt = min(1.0, na_tirolesa["t"])
@@ -3293,6 +3384,9 @@ func atualizar_camera(delta):
 	# nao atravessa parede e suaviza sem atrasar a mira
 	var alvo = jogador.translation + Vector3(0, 1.85, 0)
 	var distancia = 3.4 if mirando else 7.2
+	if buggy_jogador != null:
+		alvo = buggy_jogador["no"].translation + Vector3(0, 1.6, 0)
+		distancia = 11.0
 	var direita = Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 	var pitch = cam_pitch + recuo
 	var desloc = Vector3(sin(cam_yaw) * cos(pitch), -sin(pitch) + 0.3, cos(cam_yaw) * cos(pitch)) * distancia
@@ -3327,7 +3421,15 @@ func atualizar_hud(delta):
 	var vivos = 1
 	for b in bots:
 		if b["vivo"]: vivos += 1
-	rotulo_info.text = "VIVOS %d    ABATES %d" % [vivos, abates]
+	if modo_partida == "zumbis":
+		var z_vivos = 0
+		for z in zumbis:
+			if z["vivo"]: z_vivos += 1
+		rotulo_info.text = "ONDA %d/5    ZUMBIS %d    ABATES %d" % [max(1, onda_zumbi), z_vivos, zumbis_abates]
+	elif modo_partida != "":
+		rotulo_info.text = "%s   VIVOS %d    ABATES %d" % [MODOS_E6[modo_partida]["nome"].to_upper(), vivos, abates]
+	else:
+		rotulo_info.text = "VIVOS %d    ABATES %d" % [vivos, abates]
 	var rumo = int(fmod(rad2deg(-cam_yaw) + 360.0, 360.0))
 	var letras = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"]
 	rotulo_bussola.text = letras[int(round(rumo / 45.0)) % 8] + "  " + str(rumo) + " graus"
@@ -3357,9 +3459,10 @@ func atualizar_hud(delta):
 		rotulo_municao.add_color_override("font_color", Color(0.85, 0.88, 0.95))
 		rotulo_arma.text = "pegue uma arma no chao"
 		rotulo_arma.add_color_override("font_color", Color(0.85,0.88,0.95))
-	rotulo_inventario.text = "G %s x%d | 4 Bandagem x%d  5 Kit x%d  6 Suco x%d  7 Escudo x%d | F Mola x%d%s" % [
+	rotulo_inventario.text = "G %s x%d | 4 Bandagem x%d  5 Kit x%d  6 Suco x%d  7 Escudo x%d | F Mola x%d%s%s" % [
 		GRANADAS[granada_atual], granadas_inv[granada_atual], curas_inv["bandagem"], curas_inv["kit"],
-		curas_inv["suco"], curas_inv["escudo_cheio"], molas_inv, "  V Skate" if tem_skate else ""]
+		curas_inv["suco"], curas_inv["escudo_cheio"], molas_inv, "  V Skate" if tem_skate else "",
+		("  |  BUGGY %d km/h - E sai, X buzina" % int(abs(buggy_jogador["vel"]) * 3.6)) if buggy_jogador != null else ("  |  E entra no Buggy" if buggy_perto() != null else "")]
 	# barra circular virou barra clara de uso/recarga (47/50)
 	var progresso_uso = -1.0
 	if usando_item != "":
@@ -3635,6 +3738,10 @@ func pegar_loot():
 func atirar():
 	if tiro_cooldown > 0 or recarregando > 0 or na_tirolesa != null:
 		return
+	if buggy_jogador != null:
+		tiro_cooldown = 0.3
+		mostrar_msg("Maos no volante! E sai do Buggy para atirar.")
+		return
 	if no_skate:
 		tiro_cooldown = 0.3
 		mostrar_msg("No skate nao da para atirar! V guarda o skate.")
@@ -3712,6 +3819,19 @@ func atirar():
 				mostrar_dano(i, dano, ponto + Vector3(0, 0.5, 0), cabeca)
 				impacto(ponto, acerto.get("normal", Vector3.UP), "corpo")
 				danificar_bot(i, dano, true, dir)
+			elif alvo.has_meta("zumbi"):
+				var zi = int(alvo.get_meta("zumbi"))
+				var cabeca_z = ponto.y - zumbis[zi]["corpo"].translation.y > 0.72
+				var dano_z = def["dano"] * RARIDADES[a["raridade"]]["dano"] * queda_dano * (1.8 if cabeca_z else 1.0)
+				hitmarker_timer = 0.22
+				tocar("tic_cabeca" if cabeca_z else "tic", -5)
+				mostrar_dano(1000 + zi, dano_z, ponto + Vector3(0, 0.5, 0), cabeca_z)
+				impacto(ponto, acerto.get("normal", Vector3.UP), "corpo")
+				danificar_zumbi(zi, dano_z, true, dir)
+			elif alvo.has_meta("buggy"):
+				danificar_buggy(buggies[int(alvo.get_meta("buggy"))], def["dano"] * 0.8)
+				impacto(ponto, acerto.get("normal", Vector3.UP), "pedra")
+				tocar("impacto", -12, 0.7)
 			elif alvo.has_meta("alvo"):
 				acertar_alvo(int(alvo.get_meta("alvo")), def["dano"], ponto)
 			else:
@@ -3755,6 +3875,11 @@ func atualizar_flechas(delta):
 				hitmarker_timer = 0.22
 				mostrar_dano(i, f["dano"] * (1.8 if cabeca else 1.0), acerto["position"] + Vector3(0,0.5,0), cabeca)
 				danificar_bot(i, f["dano"] * (1.8 if cabeca else 1.0), true, f["vel"].normalized())
+			elif alvo.has_meta("zumbi"):
+				var zi2 = int(alvo.get_meta("zumbi"))
+				hitmarker_timer = 0.22
+				mostrar_dano(1000 + zi2, f["dano"], acerto["position"] + Vector3(0,0.5,0), false)
+				danificar_zumbi(zi2, f["dano"], true, f["vel"].normalized())
 			elif alvo.has_meta("alvo"):
 				acertar_alvo(int(alvo.get_meta("alvo")), f["dano"], acerto["position"])
 			else:
@@ -3811,8 +3936,12 @@ func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 		verificar_fim()
 
 func danificar_jogador(dano, origem = null):
-	if not jogando:
+	if not jogando or tempo_partida < invulneravel_ate:
 		return
+	if buggy_jogador != null and origem != null:
+		# a lataria do Buggy segura parte do tiro (49), mas ele quebra
+		danificar_buggy(buggy_jogador, dano * 0.55)
+		dano *= 0.45
 	if escudo > 0:
 		var absorve = min(escudo, dano)
 		escudo -= absorve
@@ -3831,17 +3960,27 @@ func danificar_jogador(dano, origem = null):
 		indicador_dano.rect_rotation = rad2deg(relativo)
 		dano_dir_timer = 0.7
 	if vida <= 0:
-		fim_de_partida(false)
+		if modo_partida == "dividida" and jogador2 != null and p2_vida > 0:
+			vida = 100.0
+			escudo = 0.0
+			invulneravel_ate = tempo_partida + 3.0
+			jogador.translation = jogador2.translation + Vector3(2.5, 0.2, 0)
+			mostrar_msg("Jogador 1 voltou perto do amigo! (tela dividida)")
+			tocar("bau", -6)
+		else:
+			fim_de_partida(false)
 
 # ---------- zona em fases claras (ideia 30) ----------
 func atualizar_zona(delta):
+	if modo_partida == "zumbis":
+		return # nas ondas quem aperta e o zumbi, nao a Mare Roxa
 	var raios = [190.0, 130.0, 82.0, 48.0, 26.0, 12.0]
 	var danos = [1.0, 2.0, 4.0, 7.0, 10.0, 12.0]
 	if zona_encolhendo:
-		zona_raio = move_toward(zona_raio, zona_alvo, delta * 2.4)
+		zona_raio = move_toward(zona_raio, zona_alvo, delta * zona_velocidade)
 		if zona_raio <= zona_alvo + 0.01:
 			zona_encolhendo = false
-			zona_tempo = 30.0
+			zona_tempo = zona_intervalo
 			mostrar_msg("A zona parou... por enquanto.")
 	else:
 		zona_tempo -= delta
@@ -3962,6 +4101,16 @@ func bot_pensar(i):
 	var dist_centro = Vector2(corpo.translation.x, corpo.translation.z).length()
 	if dist_centro > zona_raio * 0.92:
 		b["estado"] = "fugir_zona"
+		# bot esperto pega Buggy livre perto para fugir da zona (49)
+		if b.get("buggy_bot", null) == null and modo_partida != "zumbis":
+			for bg in buggies:
+				if bg["motorista"] == "" and bg["vida"] > 40.0 and corpo.translation.distance_to(bg["no"].translation) < 16.0 and randf() < 0.5:
+					bg["motorista"] = "bot%d" % i
+					b["buggy_bot"] = bg
+					corpo.set_collision_layer(0)
+					corpo.set_collision_mask(0)
+					adicionar_feed(b["nome"] + " pegou um Buggy de Praia!", Color(1, 0.8, 0.4))
+					break
 		b["alvo"] = Vector3(rand_range(-0.4,0.4), 1.15, rand_range(-0.4,0.4)) * zona_raio
 	elif b["viu_jogador"]:
 		b["estado"] = "combater"
@@ -4029,6 +4178,8 @@ func bot_atirar(i, alvo_pos, eh_jogador):
 			danificar_bot(b["alvo_bot"], rand_range(9, 20), false)
 
 func atualizar_bots(delta):
+	if modo_partida == "zumbis":
+		return # bots escondidos nas ondas: economiza CPU (42)
 	luta_bots_timer -= delta
 	if luta_bots_timer <= 0:
 		# longe de voce, a partida anda com resolucao simplificada (39)
@@ -4072,6 +4223,8 @@ func atualizar_bots(delta):
 			if b["cura_timer"] <= 0:
 				b["estado"] = "rotacionar"; b["troca"] = 0.0
 			continue
+		if b.get("buggy_bot", null) != null:
+			continue # dirigindo: atualizar_buggies move o bot junto (49)
 		# destino conforme o estado; comando igual ao do jogador (93)
 		var destino = b["alvo"]
 		var velocidade = 5.2
@@ -4137,6 +4290,8 @@ func vivos_total():
 	return v
 
 func checar_top5():
+	if modo_partida == "zumbis":
+		return
 	# climax nos ultimos 5 (24): aviso, som tenso e zona acelera
 	if top5_avisado or not jogando:
 		return
@@ -4151,6 +4306,8 @@ func checar_top5():
 			zona_tempo = min(zona_tempo, 8.0)
 
 func verificar_fim():
+	if modo_partida == "zumbis":
+		return # vitoria das ondas e tratada em danificar_zumbi
 	for b in bots:
 		if b["vivo"]:
 			return
@@ -4162,6 +4319,10 @@ func fim_de_partida(venceu):
 	jogando = false
 	hud.visible = false
 	fim.visible = true
+	if tela_dividida_no:
+		tela_dividida_no.visible = false
+	if rotulo_p2:
+		rotulo_p2.visible = false
 	Engine.time_scale = 1.0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var vivos = 1
@@ -4173,7 +4334,21 @@ func fim_de_partida(venceu):
 	# recompensa da partida (51/52): so partida de verdade, uma vez so
 	if modo_especial == "" and not recompensa_dada:
 		recompensa_dada = true
-		premiar_partida(1 if venceu else vivos)
+		if modo_partida == "zumbis":
+			premiar_zumbis(venceu)
+		else:
+			premiar_partida(1 if venceu else vivos)
+			if modo_partida != "":
+				# bonus de modo: variedade tambem rende, sem exagero (89/90/92/97)
+				progresso["zins"] = int(progresso["zins"]) + 20
+				recompensa_partida["zins"] = int(recompensa_partida["zins"]) + 20
+				salvar_progresso()
+			if modo_partida == "desafio":
+				var pontos = abates * 100 + (500 if venceu else max(0, 220 - vivos * 10))
+				if pontos > int(progresso.get("recorde_desafio", 0)):
+					progresso["recorde_desafio"] = pontos
+					salvar_progresso()
+				rotulo_fim_detalhe.text += "\nDesafio do Dia: %d pontos (recorde %d)" % [pontos, int(progresso["recorde_desafio"])]
 		registrar_evento_missao("partidas", 1)
 		if venceu or vivos <= 5:
 			registrar_evento_missao("top5", 1)
@@ -4222,6 +4397,717 @@ func fim_de_partida(venceu):
 		titulo.add_color_override("font_color", COR_CORAL)
 		rotulo_fim_detalhe.text = frases[randi() % frases.size()] + "\nAbates: %d   Tempo: %d:%02d" % [abates, minutos, segundos]
 		tocar("derrota", -5)
+	if modo_partida == "zumbis":
+		titulo.text = "ILHA SALVA!" if venceu else "Os Zumbis de Lata venceram..."
+		titulo.add_color_override("font_color", COR_LIMA if venceu else COR_CORAL)
+		rotulo_fim_detalhe.text = "Ondas completas: %d/5   Zumbis desmontados: %d\nTempo: %d:%02d" % [ondas_completas, zumbis_abates, minutos, segundos]
+
+# ---------- Etapa 6: buggy, modos, evento, desafio, tela dividida (49, 89-92, 97) ----------
+func comecar_normal():
+	modo_partida = ""
+	zona_velocidade = 2.4
+	zona_intervalo = 30.0
+	comecar()
+	if not evento_atual.empty():
+		mostrar_msg("Evento de hoje: " + evento_atual["nome"] + "! " + evento_atual["desc"])
+
+func comecar_modo(modo):
+	# modos extras com o mesmo mapa (89/90/92/97); zumbis e cooperativo (90)
+	modo_partida = modo
+	modo_especial = ""
+	zona_velocidade = 2.4
+	zona_intervalo = 30.0
+	if modo == "desafio":
+		var hoje = OS.get_date()
+		semente_desafio = int(hoje["year"]) * 10000 + int(hoje["month"]) * 100 + int(hoje["day"])
+		aplicar_semente_desafio(semente_desafio)
+	comecar()
+	aplicar_modo()
+	anunciar(MODOS_E6[modo]["nome"] + "!")
+	adicionar_feed(MODOS_E6[modo]["nome"] + ": " + MODOS_E6[modo]["desc"], COR_LIMA)
+
+func aplicar_modo():
+	if modo_partida == "corrida":
+		# mapa menor e zona rapida: partida de uns 4 minutos (89)
+		zona_raio = 110.0
+		zona_alvo = 110.0
+		zona_fase = 1
+		zona_tempo = 5.0
+		zona_encolhendo = false
+		zona_velocidade = 4.2
+		zona_intervalo = 14.0
+		dar_arma("zim1", 2, [])
+		reserva["pesada"] += 90
+		escudo = 25.0
+		for b in bots:
+			b["raridade"] = max(b["raridade"], 1)
+		mostrar_msg("Corrida da Zona: loot ja bom, Mare Roxa com pressa!")
+	elif modo_partida in ["escopeta", "arco"]:
+		# todo mundo com a mesma arma, inclusive loot do chao (90)
+		var arma_modo = "trovao" if modo_partida == "escopeta" else "arco"
+		for item in itens:
+			if item["tipo"] == "arma":
+				item["dados"] = {"arma": arma_modo, "raridade": 2}
+		for b in bots:
+			b["arma_id"] = arma_modo
+			b["raridade"] = 1
+		dar_arma(arma_modo, 2, [])
+		reserva["cartucho"] += 60
+		reserva["flecha"] += 60
+		mostrar_msg(MODOS_E6[modo_partida]["desc"])
+	elif modo_partida == "zumbis":
+		caindo = false
+		guarda_chuva.visible = false
+		for b in bots: # sem rivais: o inimigo e a lata (90)
+			b["vivo"] = false
+			b["corpo"].visible = false
+			b["corpo"].set_collision_layer(0)
+			b["corpo"].set_collision_mask(0)
+		jogador.translation = Vector3(-78, 1.15, -38)
+		cam_yaw = 0.0
+		zona_raio = 400.0
+		zona_visual.visible = false
+		zona_borda.visible = false
+		dar_arma("zim1", 1, [])
+		reserva["pesada"] += 160
+		reserva["leve"] += 80
+		onda_zumbi = 0
+		zumbis_abates = 0
+		ondas_completas = 0
+		proxima_onda_timer = 1.2
+		mostrar_msg("Zumbis de Lata vindo para a Vila Barro Alto! Defenda a pracinha.")
+	elif modo_partida == "desafio":
+		mostrar_msg("Desafio do Dia: mesmo loot e bots para todo mundo hoje. Recorde: %d pontos." % int(progresso.get("recorde_desafio", 0)))
+	elif modo_partida == "dividida":
+		preparar_tela_dividida()
+		mostrar_msg("Tela dividida: Jogador 2 usa setas + Enter (atira) + / (pula).")
+
+func aplicar_semente_desafio(semente):
+	# mesma semente = mesmo loot, bots e baus para comparar recorde (92)
+	semente_desafio = semente
+	var rng = RandomNumberGenerator.new()
+	rng.seed = semente
+	for item in itens:
+		if item["pego"]:
+			continue
+		var lug = lugares[rng.randi() % lugares.size()]
+		var pos = Vector3(lug["pos"].x + rng.randf_range(-26, 26), item["base_y"],
+			lug["pos"].y + rng.randf_range(-26, 26))
+		pos.x = clamp(pos.x, -200, 200)
+		pos.z = clamp(pos.z, -200, 200)
+		item["no"].translation = pos
+		if item["tipo"] == "arma":
+			var ids_arma = ["piu","ligeirinha","zim1","trovao","olho","arco"]
+			item["dados"] = {"arma": ids_arma[rng.randi() % ids_arma.size()],
+				"raridade": rng.randi() % 4}
+	for b in bots:
+		var lug2 = lugares[rng.randi() % lugares.size()]
+		b["corpo"].translation = Vector3(
+			clamp(lug2["pos"].x + rng.randf_range(-24, 24), -195, 195), 1.15,
+			clamp(lug2["pos"].y + rng.randf_range(-24, 24), -195, 195))
+		b["alvo"] = b["corpo"].translation
+	for bau in baus:
+		var lug3 = lugares[rng.randi() % lugares.size()]
+		bau["no"].translation = Vector3(lug3["pos"].x + rng.randf_range(-8, 8), 0,
+			lug3["pos"].y + rng.randf_range(-8, 8))
+
+# ----- evento pela data do PC (91): so decoracao + mensagem, sem servidor -----
+func evento_para_data(dia, mes):
+	if dia == 19 and mes == 12:
+		return {"id":"aniversario","nome":"Aniversario do ZIM","desc":"Bolo gigante no Farol do Zim. Parabens, ilha!"}
+	if mes == 12 and dia <= 26:
+		return {"id":"luzes","nome":"Festa das Luzes da Ilha","desc":"Luzinhas coloridas e pinheiro na pracinha."}
+	if mes == 6:
+		return {"id":"junina","nome":"Festa Junina da Ilha","desc":"Bandeirinhas na pracinha e fogueira acesa."}
+	if mes == 10 and dia >= 24:
+		return {"id":"noite_roxa","nome":"Noite Roxa","desc":"Aboboras roxas vigiando a pracinha. Buu!"}
+	if mes == 2:
+		return {"id":"carnaval","nome":"Carnaval da Pracinha","desc":"Confete colorido espalhado pela ilha."}
+	return {}
+
+func criar_evento_data(data_simulada = null):
+	if evento_no != null:
+		evento_no.queue_free()
+		evento_no = null
+	var dia = 1
+	var mes = 1
+	if data_simulada != null:
+		dia = int(data_simulada["day"]); mes = int(data_simulada["month"])
+	else:
+		var hoje = OS.get_date()
+		dia = int(hoje["day"]); mes = int(hoje["month"])
+	evento_atual = evento_para_data(dia, mes)
+	if evento_atual.empty():
+		return evento_atual
+	evento_no = Spatial.new()
+	add_child(evento_no)
+	var cores_festa = [COR_CORAL, Color(1,0.85,0.25), COR_LIMA, Color(0.3,0.75,1), Color(0.85,0.4,1)]
+	if evento_atual["id"] == "junina":
+		# bandeirinhas cruzando a pracinha + fogueira acesa (91)
+		for linha in range(3):
+			for i in range(13):
+				var t = i / 12.0
+				var pos = Vector3(-16 + t * 32, 6.5 - sin(t * PI) * 1.6, -12 + linha * 12)
+				caixa(evento_no, pos, Vector3(0.85, 1.05, 0.06), cores_festa[(i + linha) % cores_festa.size()], false)
+		for i in range(5):
+			var tronco = cilindro(evento_no, Vector3(10 + cos(i * 1.26) * 1.1, 0.35, 12 + sin(i * 1.26) * 1.1), 0.22, 2.4, Color(0.42,0.26,0.14))
+			tronco.rotation_degrees.z = 72
+		var chama = esfera(evento_no, Vector3(10, 1.15, 12), 0.85, Color(1, 0.55, 0.15))
+		chama.material_override = mat_brilho(Color(1, 0.55, 0.15))
+		chama.scale = Vector3(1, 1.5, 1)
+		placa(evento_no, Vector3(0, 8.6, 0), "FESTA JUNINA DA ILHA", Color(1,0.85,0.3), 56)
+	elif evento_atual["id"] == "luzes":
+		# pinheiro em camadas com luzinhas na pracinha (91)
+		for camada_i in range(4):
+			var cone = MeshInstance.new()
+			var cm = CylinderMesh.new()
+			cm.top_radius = 0.25; cm.bottom_radius = 3.4 - camada_i * 0.72
+			cm.height = 2.6; cm.radial_segments = 12
+			cone.mesh = cm
+			cone.material_override = mat(Color(0.1, 0.45, 0.22))
+			cone.translation = Vector3(-11, 2.0 + camada_i * 1.9, 11)
+			evento_no.add_child(cone)
+		cilindro(evento_no, Vector3(-11, 0.6, 11), 0.4, 1.2, Color(0.42,0.26,0.14))
+		for i in range(26):
+			var ang = i * 2.4
+			var altura = 1.4 + (i % 13) * 0.55
+			var raio_l = max(0.5, 3.2 - altura * 0.32)
+			var luzinha = esfera(evento_no, Vector3(-11 + cos(ang) * raio_l, altura, 11 + sin(ang) * raio_l),
+				0.17, cores_festa[i % cores_festa.size()])
+			luzinha.material_override = mat_brilho(cores_festa[i % cores_festa.size()])
+		var estrela = esfera(evento_no, Vector3(-11, 9.6, 11), 0.5, Color(1, 0.9, 0.3))
+		estrela.material_override = mat_brilho(Color(1, 0.9, 0.3))
+		placa(evento_no, Vector3(0, 8.6, 0), "FESTA DAS LUZES", Color(1,0.9,0.4), 56)
+	elif evento_atual["id"] == "aniversario":
+		# bolo gigante de 3 andares na base do farol (91)
+		var base_bolo = Vector3(24, 0, -12)
+		cilindro(evento_no, base_bolo + Vector3(0, 0.8, 0), 3.4, 1.6, Color(0.98,0.75,0.85))
+		cilindro(evento_no, base_bolo + Vector3(0, 2.3, 0), 2.5, 1.5, Color(0.75,0.9,1))
+		cilindro(evento_no, base_bolo + Vector3(0, 3.7, 0), 1.6, 1.4, Color(1,0.95,0.75))
+		for i in range(5):
+			var ang2 = i * TAU / 5.0
+			cilindro(evento_no, base_bolo + Vector3(cos(ang2) * 1.0, 4.85, sin(ang2) * 1.0), 0.09, 0.9, COR_CORAL)
+			var chama2 = esfera(evento_no, base_bolo + Vector3(cos(ang2) * 1.0, 5.5, sin(ang2) * 1.0), 0.16, Color(1,0.8,0.25))
+			chama2.material_override = mat_brilho(Color(1,0.8,0.25))
+		placa(evento_no, base_bolo + Vector3(0, 7.4, 0), "ANIVERSARIO DO ZIM!", COR_LIMA, 60)
+	elif evento_atual["id"] == "noite_roxa":
+		for i in range(9):
+			var ang3 = i * TAU / 9.0
+			var pos3 = Vector3(cos(ang3) * 14, 0.65, sin(ang3) * 14)
+			var abobora = esfera(evento_no, pos3, 0.85, Color(0.55,0.3,0.85) if i % 2 == 0 else Color(0.95,0.5,0.12))
+			abobora.scale.y = 0.82
+			cilindro(evento_no, pos3 + Vector3(0, 0.8, 0), 0.12, 0.5, Color(0.2,0.5,0.2))
+			esfera(evento_no, pos3 + Vector3(-0.3, 0.12, 0.78), 0.13, Color(1,0.9,0.3)).material_override = mat_brilho(Color(1,0.9,0.3))
+			esfera(evento_no, pos3 + Vector3(0.3, 0.12, 0.78), 0.13, Color(1,0.9,0.3)).material_override = mat_brilho(Color(1,0.9,0.3))
+		placa(evento_no, Vector3(0, 8.6, 0), "NOITE ROXA", Color(0.8,0.55,1), 60)
+	elif evento_atual["id"] == "carnaval":
+		for i in range(70):
+			var confete_p = caixa(evento_no, Vector3(rand_range(-18,18), rand_range(0.15, 4.5), rand_range(-18,18)),
+				Vector3(0.42, 0.05, 0.28), cores_festa[i % cores_festa.size()], false)
+			confete_p.rotation_degrees = Vector3(rand_range(0,180), rand_range(0,180), 0)
+		placa(evento_no, Vector3(0, 8.6, 0), "CARNAVAL DA PRACINHA", COR_CORAL, 54)
+	return evento_atual
+
+# ----- Buggy de Praia (49): um veiculo so, fisica simples e divertida -----
+func criar_buggies():
+	var pontos = [Vector3(14, 0.56, 30), Vector3(132, 0.56, 82), Vector3(-64, 0.56, -48)]
+	var cores_buggy = [COR_CORAL, COR_LIMA, Color(0.3,0.75,1)]
+	for i in range(pontos.size()):
+		var corpo = KinematicBody.new()
+		corpo.translation = pontos[i]
+		corpo.rotation_degrees.y = i * 55.0
+		add_child(corpo)
+		var forma = CollisionShape.new()
+		var caixa_forma = BoxShape.new()
+		caixa_forma.extents = Vector3(1.05, 0.55, 1.85)
+		forma.shape = caixa_forma
+		forma.translation = Vector3.ZERO
+		corpo.add_child(forma)
+		corpo.set_meta("buggy", i)
+		# carroceria aberta de praia: chao, frente, bancos, gaiola, rodas grandes
+		caixa(corpo, Vector3(0, 0.05, 0), Vector3(2.0, 0.35, 3.6), cores_buggy[i], false)
+		caixa(corpo, Vector3(0, 0.42, 1.35), Vector3(1.8, 0.5, 1.0), cores_buggy[i], false)
+		caixa(corpo, Vector3(0, 0.75, 0.72), Vector3(1.7, 0.12, 0.08), Color(0.75,0.92,1), false) # para-brisa
+		for sx in [-0.48, 0.48]:
+			caixa(corpo, Vector3(sx, 0.45, -0.45), Vector3(0.78, 0.22, 0.85), COR_ROXO_ESCURO, false)
+			caixa(corpo, Vector3(sx, 0.85, -0.9), Vector3(0.78, 0.85, 0.18), COR_ROXO_ESCURO, false)
+			var farol = esfera(corpo, Vector3(sx * 1.35, 0.5, 1.88), 0.17, Color(1,0.95,0.6))
+			farol.material_override = mat_brilho(Color(1,0.95,0.6))
+		for sx2 in [-0.95, 0.95]:
+			cilindro(corpo, Vector3(sx2, 1.15, 0.55), 0.07, 1.7, Color(0.16,0.16,0.2))
+			cilindro(corpo, Vector3(sx2, 1.15, -1.15), 0.07, 1.7, Color(0.16,0.16,0.2))
+		caixa(corpo, Vector3(0, 2.02, -0.3), Vector3(2.0, 0.14, 1.9), COR_AREIA, false) # tetinho de palha
+		var rodas = []
+		for rx in [-1.05, 1.05]:
+			for rz in [1.25, -1.25]:
+				var roda = cilindro(corpo, Vector3(rx, -0.02, rz), 0.52, 0.38, Color(0.1,0.1,0.12))
+				roda.rotation_degrees.z = 90
+				rodas.append(roda)
+				esfera(corpo, Vector3(rx, -0.02, rz), 0.2, Color(0.85,0.87,0.9))
+		sombra_falsa(corpo, 1.9).translation.y = -0.52
+		placa(corpo, Vector3(0, 3.0, 0), "BUGGY", cores_buggy[i], 44)
+		buggies.append({"no": corpo, "vel": 0.0, "angulo": deg2rad(i * 55.0), "vida": 180.0,
+			"motorista": "", "rodas": rodas, "cor": cores_buggy[i], "fumaca_timer": 0.0,
+			"batida_cd": 0.0})
+	motor_player = AudioStreamPlayer.new()
+	motor_player.stream = sons["motor"]
+	motor_player.volume_db = -60
+	add_child(motor_player)
+
+func buggy_perto():
+	var melhor = null
+	var melhor_dist = 4.6
+	for bg in buggies:
+		if bg["motorista"] != "" or bg["vida"] <= 0:
+			continue
+		var d = jogador.translation.distance_to(bg["no"].translation)
+		if d < melhor_dist:
+			melhor_dist = d
+			melhor = bg
+	return melhor
+
+func alternar_buggy():
+	if buggy_jogador != null:
+		sair_buggy()
+		return true
+	var bg = buggy_perto()
+	if bg == null or caindo:
+		return false
+	bg["motorista"] = "jogador"
+	buggy_jogador = bg
+	no_skate = false
+	jogador.set_collision_layer(0)
+	jogador.set_collision_mask(0)
+	mostrar_msg("Buggy de Praia! W/S acelera, A/D vira, Espaco freia, X buzina, E sai.")
+	tocar("motor", -10, 0.8)
+	legenda_som("[motor do buggy]", bg["no"].translation)
+	return true
+
+func sair_buggy():
+	if buggy_jogador == null:
+		return
+	var bg = buggy_jogador
+	buggy_jogador = null
+	bg["motorista"] = ""
+	jogador.set_collision_layer(1)
+	jogador.set_collision_mask(1)
+	var lado = Vector3(cos(bg["angulo"]), 0, -sin(bg["angulo"]))
+	jogador.translation = bg["no"].translation + lado * 2.6 + Vector3(0, 0.45, 0)
+	vel_y = 0.0
+	mostrar_msg("Desceu do Buggy. Ele fica ai, quietinho.")
+	tocar("clique", -8)
+
+func buzinar_buggy():
+	if buggy_jogador == null:
+		return false
+	tocar("buzina", -4)
+	legenda_som("[buzina do buggy]", buggy_jogador["no"].translation)
+	ultimo_tiro_pos = buggy_jogador["no"].translation # buzina entrega a posicao, igual tiro
+	ultimo_tiro_tempo = tempo_partida
+	return true
+
+func dirigir_buggy(delta, aceleracao, giro, freio):
+	# fisica simples de proposito (49): acelera, vira mais devagar em alta,
+	# freio de mao derrapa; rio e gosma seguram o buggy tambem
+	var bg = buggy_jogador
+	if bg == null:
+		return
+	_mover_buggy(bg, delta, aceleracao, giro, freio)
+	# jogador sentado no banco do motorista, acompanhando o carro
+	var frente = Vector3(sin(bg["angulo"]), 0, cos(bg["angulo"]))
+	var direita = Vector3(cos(bg["angulo"]), 0, -sin(bg["angulo"]))
+	jogador.translation = bg["no"].translation + Vector3(0, 0.52, 0) - direita * 0.48 - frente * 0.45
+	jogador.rotation.y = bg["angulo"]
+	if abs(bg["vel"]) > 7.0:
+		ultimo_tiro_pos = bg["no"].translation # buggy e barulhento: bot ouve
+		ultimo_tiro_tempo = tempo_partida
+
+func _mover_buggy(bg, delta, aceleracao, giro, freio):
+	var vel_max = 21.0
+	if abs(bg["no"].translation.x - rio_x) < 5.5:
+		vel_max = 8.0 # no rio o buggy vira barco cansado
+	bg["vel"] += aceleracao * 13.0 * delta
+	if freio:
+		bg["vel"] = move_toward(bg["vel"], 0.0, 26.0 * delta)
+	elif aceleracao == 0.0:
+		bg["vel"] = move_toward(bg["vel"], 0.0, 5.5 * delta) # atrito da areia
+	bg["vel"] = clamp(bg["vel"], -8.0, vel_max)
+	if abs(bg["vel"]) > 0.4:
+		var forca_giro = 1.55 * clamp(abs(bg["vel"]) / 9.0, 0.35, 1.0)
+		if freio:
+			forca_giro *= 1.5 # derrapada divertida
+		bg["angulo"] += giro * forca_giro * delta * (1.0 if bg["vel"] > 0 else -1.0)
+	var frente = Vector3(sin(bg["angulo"]), 0, cos(bg["angulo"]))
+	var antes = bg["no"].translation
+	bg["no"].move_and_slide(frente * bg["vel"] + Vector3(0, -7, 0), Vector3.UP)
+	bg["no"].rotation.y = bg["angulo"]
+	bg["no"].translation.x = clamp(bg["no"].translation.x, -205, 205)
+	bg["no"].translation.z = clamp(bg["no"].translation.z, -205, 205)
+	bg["no"].translation.y = max(bg["no"].translation.y, 0.54)
+	for roda in bg["rodas"]:
+		roda.rotate_object_local(Vector3.UP, bg["vel"] * delta * 1.9)
+	# batida: perdeu velocidade de repente = bateu em algo
+	bg["batida_cd"] -= delta
+	var andou = Vector2(bg["no"].translation.x - antes.x, bg["no"].translation.z - antes.z).length()
+	if abs(bg["vel"]) > 7.0 and andou < abs(bg["vel"]) * get_physics_process_delta_time() * 0.35 and bg["batida_cd"] <= 0:
+		bg["batida_cd"] = 0.7
+		danificar_buggy(bg, abs(bg["vel"]) * 0.9)
+		tocar_distancia("impacto", bg["no"].translation, 0.6)
+		impacto(bg["no"].translation + frente * 1.8, -frente, "pedra")
+		if bg["motorista"] == "jogador":
+			trauma = min(1.0, trauma + 0.4)
+			mostrar_msg("Ai! O Buggy sentiu essa batida.")
+		bg["vel"] *= 0.25
+	# atropelar rival/zumbi em velocidade (dano com espera por alvo)
+	if abs(bg["vel"]) > 6.0:
+		for i in range(bots.size()):
+			var b = bots[i]
+			if b["vivo"] and tempo_partida > b.get("atropelo_ate", 0.0) and bg["no"].translation.distance_to(b["corpo"].translation) < 2.3:
+				b["atropelo_ate"] = tempo_partida + 1.2
+				danificar_bot(i, 42.0, bg["motorista"] == "jogador", frente)
+				if bg["motorista"] == "jogador":
+					mostrar_msg("Atropelou " + b["nome"] + " de Buggy!")
+		for zi in range(zumbis.size()):
+			if zumbis[zi]["vivo"] and bg["no"].translation.distance_to(zumbis[zi]["corpo"].translation) < 2.3:
+				danificar_zumbi(zi, 55.0, bg["motorista"] == "jogador", frente)
+
+func danificar_buggy(bg, dano):
+	if bg["vida"] <= 0:
+		return
+	bg["vida"] -= dano
+	if bg["vida"] <= 70.0:
+		bg["fumaca_timer"] = 0.1
+	if bg["vida"] <= 0:
+		bg["vida"] = 0.0
+		bg["vel"] = 0.0
+		impacto(bg["no"].translation + Vector3(0, 0.8, 0), Vector3.UP, "corpo")
+		tocar_distancia("explosao", bg["no"].translation, 0.7)
+		legenda_som("[buggy quebrou]", bg["no"].translation)
+		if bg["motorista"] == "jogador":
+			sair_buggy()
+			mostrar_msg("O Buggy quebrou de vez! Sai dai, amigo.")
+		elif bg["motorista"].begins_with("bot"):
+			var idx = int(bg["motorista"].substr(3))
+			if idx >= 0 and idx < bots.size():
+				bots[idx]["buggy_bot"] = null
+				bots[idx]["corpo"].translation = bg["no"].translation + Vector3(2.6, 0.45, 0)
+			bg["motorista"] = ""
+
+func atualizar_buggies(delta):
+	for bg in buggies:
+		if bg["vida"] > 0 and bg["vida"] <= 70.0:
+			bg["fumaca_timer"] -= delta
+			if bg["fumaca_timer"] <= 0:
+				bg["fumaca_timer"] = 0.28
+				impacto(bg["no"].translation + Vector3(0, 1.1, 1.2), Vector3.UP, "fumaca")
+		# bot dirigindo: vai para o alvo/zona e desce quando chega (49)
+		if bg["motorista"].begins_with("bot") and jogando:
+			var idx = int(bg["motorista"].substr(3))
+			if idx < 0 or idx >= bots.size() or not bots[idx]["vivo"]:
+				bg["motorista"] = ""
+				continue
+			var b = bots[idx]
+			var destino = b["alvo"]
+			if Vector2(bg["no"].translation.x, bg["no"].translation.z).length() > zona_raio * 0.8:
+				destino = Vector3.ZERO
+			var para = destino - bg["no"].translation
+			para.y = 0
+			if para.length() < 13.0:
+				b["buggy_bot"] = null
+				bg["motorista"] = ""
+				bg["vel"] = 0.0
+				b["corpo"].translation = bg["no"].translation + Vector3(2.6, 0.45, 0)
+				b["corpo"].set_collision_layer(1)
+				b["corpo"].set_collision_mask(1)
+			else:
+				var angulo_alvo = atan2(para.x, para.z)
+				var diferenca = wrapf(angulo_alvo - bg["angulo"], -PI, PI)
+				_mover_buggy(bg, delta, 1.0, clamp(diferenca * 1.6, -1.0, 1.0), false)
+				var frente = Vector3(sin(bg["angulo"]), 0, cos(bg["angulo"]))
+				var direita = Vector3(cos(bg["angulo"]), 0, -sin(bg["angulo"]))
+				b["corpo"].translation = bg["no"].translation + Vector3(0, 0.52, 0) - direita * 0.48 - frente * 0.45
+				b["corpo"].rotation.y = bg["angulo"]
+	# som do motor acompanha a velocidade (so quando voce dirige)
+	if motor_player:
+		if buggy_jogador != null and jogando:
+			if not motor_player.playing:
+				motor_player.play()
+			motor_player.pitch_scale = 0.75 + abs(buggy_jogador["vel"]) / 21.0 * 0.9
+			motor_player.volume_db = -17.0 + abs(buggy_jogador["vel"]) / 21.0 * 7.0
+		elif motor_player.playing:
+			motor_player.stop()
+
+# ----- Zumbis de Lata (90): ondas cooperativas na vila -----
+func iniciar_onda_zumbis():
+	onda_zumbi += 1
+	var qtd = 3 + onda_zumbi * 2
+	anunciar("Onda %d de Zumbis de Lata!" % onda_zumbi)
+	tocar("onda", -4)
+	legenda_som("[zumbis de lata chegando]", jogador.translation)
+	for i in range(qtd):
+		var ang = i * TAU / qtd + rand_range(-0.3, 0.3)
+		var pos = Vector3(-78 + cos(ang) * rand_range(38, 52), 1.15, -62 + sin(ang) * rand_range(38, 52))
+		criar_zumbi(pos)
+	adicionar_feed("Onda %d: %d zumbis de lata!" % [onda_zumbi, qtd], COR_CORAL)
+
+func criar_zumbi(pos):
+	var corpo = pessoa(Color(0.45, 0.52, 0.48), Color(0.3, 0.33, 0.36))
+	corpo.translation = pos
+	add_child(corpo)
+	# cara de lata: antena, olhos vermelhos, bracos para a frente
+	cilindro(corpo, Vector3(0, 1.45, 0), 0.045, 0.55, Color(0.7,0.72,0.76))
+	esfera(corpo, Vector3(0, 1.78, 0), 0.11, COR_CORAL).material_override = mat_brilho(COR_CORAL)
+	esfera(corpo, Vector3(-0.11, 1.0, 0.24), 0.06, Color(1,0.2,0.15)).material_override = mat_brilho(Color(1,0.2,0.15))
+	esfera(corpo, Vector3(0.11, 1.0, 0.24), 0.06, Color(1,0.2,0.15)).material_override = mat_brilho(Color(1,0.2,0.15))
+	corpo.get_node("BracoE").rotation_degrees.x = -82
+	corpo.get_node("BracoD").rotation_degrees.x = -82
+	corpo.get_node("BracoE").translation = Vector3(-0.5, 0.35, 0.32)
+	corpo.get_node("BracoD").translation = Vector3(0.5, 0.35, 0.32)
+	corpo.set_meta("zumbi", zumbis.size())
+	zumbis.append({"corpo": corpo, "vida": 55.0 + onda_zumbi * 18.0, "vivo": true,
+		"velocidade": min(5.4, 3.1 + onda_zumbi * 0.32 + rand_range(-0.25, 0.25)),
+		"dano": 7.0 + onda_zumbi * 1.6, "ataque_cd": 0.0, "flash": 0.0,
+		"gemido_timer": rand_range(1.5, 5.0), "cor": Color(0.45,0.52,0.48)})
+	return zumbis.size() - 1
+
+func danificar_zumbi(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
+	if i < 0 or i >= zumbis.size():
+		return
+	var z = zumbis[i]
+	if not z["vivo"]:
+		return
+	z["vida"] -= dano
+	if foi_jogador:
+		z["corpo"].get_node("Tronco").material_override = mat_brilho(Color(1,1,1))
+		z["corpo"].scale = Vector3(1.08, 0.9, 1.08)
+		z["flash"] = 0.1
+		if dir_tiro.length() > 0.1:
+			z["corpo"].move_and_collide(Vector3(dir_tiro.x, 0, dir_tiro.z).normalized() * 0.3)
+	if z["vida"] <= 0:
+		z["vivo"] = false
+		z["corpo"].set_collision_layer(0)
+		z["corpo"].set_collision_mask(0)
+		mortos_anim.append({"corpo": z["corpo"], "tempo": 0.0, "cor": z["cor"]})
+		impacto(z["corpo"].translation + Vector3(0, 0.4, 0), Vector3.UP, "corpo")
+		tocar_distancia("zumbi", z["corpo"].translation, 0.7)
+		if foi_jogador:
+			zumbis_abates += 1
+			abates += 1
+			registrar_evento_missao("abates", 1)
+			hitmarker_timer = 0.3
+			hitmarker.add_color_override("font_color", Color(1, 0.25, 0.2))
+			tocar("eliminacao", -6)
+			rotulo_coleta.text = "Zumbi de lata desmontado! (%d)" % zumbis_abates
+			coleta_timer = 1.6
+			if zumbis_abates % 4 == 0: # recompensa no caminho: municao/cura
+				criar_item("municao", z["corpo"].translation + Vector3(0, 0.55, 0), {"municao":"pesada"})
+			elif zumbis_abates % 7 == 0:
+				criar_item("bandagem", z["corpo"].translation + Vector3(0, 0.55, 0))
+		# onda limpa?
+		var restam = 0
+		for zz in zumbis:
+			if zz["vivo"]:
+				restam += 1
+		if restam == 0 and modo_partida == "zumbis" and jogando:
+			ondas_completas = onda_zumbi
+			if onda_zumbi >= 5:
+				fim_de_partida(true)
+			else:
+				proxima_onda_timer = 5.0
+				anunciar("Onda limpa! Respire, a proxima vem ai.")
+				tocar("bau", -5)
+				vida = min(100.0, vida + 18.0)
+				reserva["pesada"] += 40
+				mostrar_msg("+18 de vida e municao pela onda limpa!")
+
+func atualizar_zumbis(delta):
+	if modo_partida != "zumbis" or not jogando:
+		return
+	if proxima_onda_timer > 0:
+		proxima_onda_timer -= delta
+		if proxima_onda_timer <= 0 and onda_zumbi < 5:
+			iniciar_onda_zumbis()
+	for z in zumbis:
+		if not z["vivo"]:
+			continue
+		var corpo = z["corpo"]
+		if z["flash"] > 0:
+			z["flash"] -= delta
+			if z["flash"] <= 0:
+				corpo.get_node("Tronco").material_override = mat(z["cor"])
+				corpo.scale = Vector3.ONE
+		z["ataque_cd"] -= delta
+		z["gemido_timer"] -= delta
+		if z["gemido_timer"] <= 0:
+			z["gemido_timer"] = rand_range(3.0, 7.0)
+			tocar_distancia("zumbi", corpo.translation, rand_range(0.85, 1.1))
+			if corpo.translation.distance_to(jogador.translation) < 45.0:
+				legenda_som("[gemido de lata]", corpo.translation)
+		# persegue o jogador mais perto (na tela dividida, o amigo tambem conta)
+		var alvo = jogador
+		if jogador2 != null and p2_vida > 0 and corpo.translation.distance_to(jogador2.translation) < corpo.translation.distance_to(jogador.translation):
+			alvo = jogador2
+		var para = alvo.translation - corpo.translation
+		para.y = 0
+		var dist = para.length()
+		if dist > 1.9:
+			var passo = para.normalized() * z["velocidade"]
+			# separacao simples: nao empilha um no outro
+			for outro in zumbis:
+				if outro != z and outro["vivo"]:
+					var longe = corpo.translation - outro["corpo"].translation
+					longe.y = 0
+					if longe.length() > 0.01 and longe.length() < 1.6:
+						passo += longe.normalized() * 1.6
+			corpo.move_and_slide(passo + Vector3(0, -6, 0), Vector3.UP)
+			corpo.rotation.y = lerp_angle(corpo.rotation.y, atan2(para.x, para.z), min(1.0, delta * 5.0))
+			# andado de lata: balanca de um lado para o outro
+			corpo.rotation_degrees.z = sin(OS.get_ticks_msec() * 0.006 + corpo.translation.x) * 5.0
+		elif z["ataque_cd"] <= 0:
+			z["ataque_cd"] = 0.95
+			corpo.rotation_degrees.x = -14
+			tocar_distancia("zumbi", corpo.translation, 1.25)
+			if alvo == jogador:
+				danificar_jogador(z["dano"], corpo.translation)
+				mostrar_msg("Zumbi de lata te alcancou! Corre, amigo!")
+			else:
+				danificar_jogador2(z["dano"])
+
+func premiar_zumbis(venceu):
+	# recompensa coerente com o esforco: ondas + abates, sem exagero (51/90)
+	var zins = 15 + ondas_completas * 20 + zumbis_abates * 3 + (80 if venceu else 0)
+	var xp = 25 + ondas_completas * 25 + zumbis_abates * 4 + (60 if venceu else 0)
+	progresso["zins"] = int(progresso["zins"]) + zins
+	progresso["xp"] = int(progresso["xp"]) + xp
+	progresso["trilha_pontos"] = int(progresso["trilha_pontos"]) + xp
+	progresso["partidas"] = int(progresso["partidas"]) + 1
+	if venceu:
+		progresso["vitorias"] = int(progresso["vitorias"]) + 1
+	progresso["abates_total"] = int(progresso["abates_total"]) + zumbis_abates
+	progresso["ondas_max"] = max(int(progresso.get("ondas_max", 0)), ondas_completas)
+	salvar_progresso()
+	atualizar_lobby_info()
+	recompensa_partida = {"zins": zins, "xp": xp, "posicao": 1 if venceu else 6}
+	recompensa_anim = 0.0
+	return recompensa_partida
+
+# ----- tela dividida local para 2 jogadores (97) -----
+func preparar_tela_dividida():
+	if jogador2 == null:
+		jogador2 = pessoa(Color(0.3, 0.75, 1), COR_ROXO_ESCURO)
+		add_child(jogador2)
+		var arma2 = caixa(jogador2, Vector3(0.48, 0.28, 0.5), Vector3(0.12, 0.16, 0.8), Color(0.13,0.13,0.16), false)
+		arma2.name = "ArmaP2"
+		placa(jogador2, Vector3(0, 2.1, 0), "JOGADOR 2", Color(0.3,0.75,1), 44)
+		# metade direita da tela: viewport proprio, mesmo mundo (97)
+		var camada2 = CanvasLayer.new()
+		camada2.layer = 2
+		add_child(camada2)
+		tela_dividida_no = ViewportContainer.new()
+		tela_dividida_no.stretch = true
+		tela_dividida_no.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		camada2.add_child(tela_dividida_no)
+		ancorar(tela_dividida_no, 0.5, 0, 1, 1, 2, 0, 0, 0)
+		var vp2 = Viewport.new()
+		vp2.own_world = false
+		vp2.transparent_bg = false
+		tela_dividida_no.add_child(vp2)
+		camera2 = Camera.new()
+		camera2.far = 180 # metade da tela, metade do custo: pensando no PC fraco
+		camera2.fov = 70
+		vp2.add_child(camera2)
+		camera2.current = true
+		rotulo_p2 = rotulo(camada2, "", Vector2.ZERO, 24, Color(0.55, 0.85, 1), true)
+		ancorar(rotulo_p2, 0.5, 1, 0.5, 1, 26, -64, 430, -24)
+		var divisor = ColorRect.new()
+		divisor.color = COR_LIMA
+		divisor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		camada2.add_child(divisor)
+		ancorar(divisor, 0.5, 0, 0.5, 1, -2, 0, 2, 0)
+	jogador2.visible = true
+	jogador2.set_collision_layer(1)
+	jogador2.set_collision_mask(1)
+	jogador2.translation = jogador.translation + Vector3(3.2, 0.2, 0)
+	p2_vida = 100.0
+	p2_yaw = cam_yaw
+	tela_dividida_no.visible = true
+	if rotulo_p2:
+		rotulo_p2.visible = true
+
+func danificar_jogador2(dano):
+	if modo_partida != "dividida" or p2_vida <= 0:
+		return
+	p2_vida -= dano
+	if p2_vida <= 0:
+		p2_vida = 100.0
+		jogador2.translation = jogador.translation + Vector3(3.2, 0.2, 0)
+		mostrar_msg("Jogador 2 voltou perto do amigo!")
+		tocar("bau", -6)
+
+func atualizar_jogador2(delta, mover_forcado = null):
+	if modo_partida != "dividida" or jogador2 == null or not jogando:
+		return
+	p2_tiro_cd -= delta
+	var dir = Vector3.ZERO
+	if mover_forcado != null:
+		dir = mover_forcado
+	else:
+		# mesmo teclado: setas viram/anda, Enter atira, / pula (97)
+		if Input.is_key_pressed(KEY_LEFT):
+			p2_yaw += delta * 2.1
+		if Input.is_key_pressed(KEY_RIGHT):
+			p2_yaw -= delta * 2.1
+		var frente = Vector3(-sin(p2_yaw), 0, -cos(p2_yaw))
+		if Input.is_key_pressed(KEY_UP):
+			dir += frente
+		if Input.is_key_pressed(KEY_DOWN):
+			dir -= frente
+		if Input.is_key_pressed(KEY_SLASH) and jogador2.is_on_floor():
+			p2_vel_y = 8.5
+		if Input.is_key_pressed(KEY_ENTER) and p2_tiro_cd <= 0:
+			atirar_jogador2()
+	dir = dir.normalized()
+	p2_vel_y -= 24.0 * delta
+	if jogador2.is_on_floor() and p2_vel_y < 0:
+		p2_vel_y = -2.0
+	jogador2.move_and_slide(dir * 8.2 + Vector3(0, p2_vel_y, 0), Vector3.UP)
+	jogador2.translation.x = clamp(jogador2.translation.x, -208, 208)
+	jogador2.translation.z = clamp(jogador2.translation.z, -208, 208)
+	jogador2.rotation.y = p2_yaw + PI
+	if rotulo_p2:
+		rotulo_p2.text = "JOGADOR 2  Vida %d  (setas + Enter)" % int(max(0, p2_vida))
+
+func atirar_jogador2():
+	p2_tiro_cd = 0.24
+	tocar_distancia("tiro", jogador2.translation, 0.9)
+	var origem = jogador2.translation + Vector3(0, 0.55, 0)
+	var frente = Vector3(-sin(p2_yaw), -0.03, -cos(p2_yaw)).normalized()
+	var destino = origem + frente * 90.0
+	var espaco = get_world().direct_space_state
+	var acerto = espaco.intersect_ray(origem, destino, [jogador2, jogador])
+	var ponto = destino
+	if acerto.has("position"):
+		ponto = acerto["position"]
+	tracante(origem, ponto, Color(0.3, 0.75, 1))
+	if acerto.has("collider"):
+		var alvo = acerto["collider"]
+		if alvo.has_meta("bot"):
+			danificar_bot(int(alvo.get_meta("bot")), 13.0, true, frente)
+		elif alvo.has_meta("zumbi"):
+			danificar_zumbi(int(alvo.get_meta("zumbi")), 16.0, true, frente)
+		elif alvo.has_meta("buggy"):
+			danificar_buggy(buggies[int(alvo.get_meta("buggy"))], 10.0)
+		else:
+			impacto(ponto, acerto.get("normal", Vector3.UP), "pedra")
+
+func atualizar_camera2(delta):
+	if modo_partida != "dividida" or camera2 == null or jogador2 == null:
+		return
+	var alvo = jogador2.translation + Vector3(0, 1.85, 0)
+	var desloc = Vector3(sin(p2_yaw), 0.34, cos(p2_yaw)) * 7.4
+	camera2.translation = alvo + desloc
+	camera2.look_at(alvo + Vector3(-sin(p2_yaw), -0.12, -cos(p2_yaw)) * 6.0, Vector3.UP)
+
 
 # ---------- teste automatico headless: godot --path . -- --zim-teste ----------
 func atualizar_teste(delta):
@@ -4438,6 +5324,86 @@ func atualizar_teste(delta):
 		fechar_painel_e5()
 		print("ZIM_TESTE_E5: painel_loja_itens=", itens_loja, " painel_trilha_itens=", itens_trilha,
 			" fonte=", fonte_jogo(20).font_data.font_path, " lobby_info=", rotulo_lobby_info.text)
+		# ---- E6: evento por data, desafio, buggy, modos, zumbis, tela dividida ----
+		var ev_junina = evento_para_data(24, 6)["nome"]
+		var ev_luzes = evento_para_data(25, 12)["nome"]
+		var ev_aniv = evento_para_data(19, 12)["nome"]
+		var ev_roxa = evento_para_data(31, 10)["nome"]
+		criar_evento_data({"day":24, "month":6})
+		var decor_junina = evento_no.get_child_count() if evento_no else 0
+		criar_evento_data({"day":19, "month":12})
+		var decor_aniv = evento_no.get_child_count() if evento_no else 0
+		criar_evento_data()
+		print("ZIM_TESTE_E6: eventos=", ev_junina, " | ", ev_luzes, " | ", ev_aniv, " | ", ev_roxa,
+			" decor_junina=", decor_junina, " decor_aniversario=", decor_aniv,
+			" evento_hoje=", evento_atual.get("nome", "nenhum"))
+		# desafio do dia: mesma semente, mesmo loot/bots (92)
+		aplicar_semente_desafio(20261220)
+		var item0_pos = itens[0]["no"].translation
+		var bot0_pos = bots[0]["corpo"].translation
+		itens[0]["no"].translation = Vector3(999, 9, 999)
+		bots[0]["corpo"].translation = Vector3(999, 9, 999)
+		aplicar_semente_desafio(20261220)
+		print("ZIM_TESTE_E6: desafio_mesma_semente=", itens[0]["no"].translation == item0_pos,
+			" bots_iguais=", bots[0]["corpo"].translation == bot0_pos, " semente=", semente_desafio)
+		# buggy: entrar, dirigir, buzinar, sair (49)
+		jogador.translation = buggies[0]["no"].translation + Vector3(2.2, 0.4, 0)
+		var entrou_buggy = alternar_buggy()
+		var buggy_antes = buggies[0]["no"].translation
+		buggies[0]["vel"] = 10.0
+		for passo_i in range(60):
+			dirigir_buggy(1.0 / 30.0, 1.0, 0.25, false)
+		var buggy_andou = buggies[0]["no"].translation.distance_to(buggy_antes)
+		var buzinou = buzinar_buggy()
+		var vel_buggy = buggies[0]["vel"]
+		alternar_buggy()
+		print("ZIM_TESTE_E6: buggies=", buggies.size(), " entrou=", entrou_buggy,
+			" andou_m=", stepify(buggy_andou, 0.1), " vel=", stepify(vel_buggy, 0.1),
+			" buzinou=", buzinou, " saiu=", buggy_jogador == null, " vida_buggy=", buggies[0]["vida"])
+		# modos corrida/escopeta/arco (89/90)
+		comecar_modo("corrida")
+		print("ZIM_TESTE_E6: corrida zona=", zona_raio, " vel_zona=", zona_velocidade,
+			" arma=", ARMAS[armas_jogador[arma_atual]["id"]]["nome"], " escudo=", escudo)
+		comecar_modo("escopeta")
+		var bots_escopeta = 0
+		for b in bots:
+			if b["arma_id"] == "trovao": bots_escopeta += 1
+		print("ZIM_TESTE_E6: so_escopeta arma=", armas_jogador[arma_atual]["id"], " bots_trovao=", bots_escopeta)
+		comecar_modo("arco")
+		var bots_arco = 0
+		for b in bots:
+			if b["arma_id"] == "arco": bots_arco += 1
+		print("ZIM_TESTE_E6: so_arco arma=", armas_jogador[arma_atual]["id"], " bots_arco=", bots_arco)
+		# tela dividida (97): P2 existe, viewport visivel, anda e atira
+		comecar_modo("dividida")
+		jogador.translation = Vector3(0, 1.15, 42)
+		jogador2.translation = Vector3(4, 1.15, 42)
+		var p2_antes = jogador2.translation
+		for passo_i2 in range(60):
+			atualizar_jogador2(1.0 / 30.0, Vector3(0, 0, -1))
+		atirar_jogador2()
+		atualizar_camera2(0.1)
+		print("ZIM_TESTE_E6: dividida p2=", jogador2 != null, " camera2=", camera2 != null,
+			" viewport_visivel=", tela_dividida_no.visible,
+			" p2_andou_m=", stepify(jogador2.translation.distance_to(p2_antes), 0.1),
+			" p2_vida=", p2_vida)
+		# zumbis de lata (90): onda nasce, persegue, morre, recompensa
+		comecar_modo("zumbis")
+		iniciar_onda_zumbis()
+		proxima_onda_timer = 99.0
+		var z_vivos = 0
+		for z in zumbis:
+			if z["vivo"]: z_vivos += 1
+		zumbis[0]["corpo"].translation = jogador.translation + Vector3(0, 0, -22)
+		var dist_z_antes = zumbis[0]["corpo"].translation.distance_to(jogador.translation)
+		for passo_i3 in range(60):
+			atualizar_zumbis(1.0 / 30.0)
+		var dist_z_depois = zumbis[0]["corpo"].translation.distance_to(jogador.translation)
+		danificar_zumbi(0, 9999.0, true)
+		print("ZIM_TESTE_E6: zumbis onda=", onda_zumbi, " vivos=", z_vivos,
+			" perseguiu=", dist_z_depois < dist_z_antes,
+			" dist=", stepify(dist_z_antes, 0.1), "->", stepify(dist_z_depois, 0.1),
+			" abates_zumbi=", zumbis_abates, " z0_morto=", not zumbis[0]["vivo"])
 		print("ZIM_TESTE_OK vivos=", vivos_total(), " abates=", abates, " zona_raio=", zona_raio,
 			" fase=", zona_fase, " municao=", municao)
 		get_tree().quit()
