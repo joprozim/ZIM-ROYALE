@@ -10,6 +10,8 @@ Battle Royale leve e original feito na **Godot 3.3**, pensado para rodar liso em
 2. Abra a Godot, clique em **Importar** e escolha o arquivo `project.godot` desta pasta.
 3. Aperte **F5** ou o botão de play.
 
+**Jogar com amigo (LAN):** botão **REDE LAN** no menu — um hospeda, os outros entram pelo IP, todo mundo no mesmo Wi-Fi (detalhes na Etapa 7 abaixo).
+
 **Controles:** WASD anda (e guia o guarda-chuva na queda) · Mouse olha · Botão direito mira (câmera de ombro) · Clique atira · **1/2/3** troca de arma · **R** recarrega · **G** joga granada (**Q** troca o tipo) · **4** bandagem · **5** kit · **6** suco de escudo · **7** escudo cheio · **E** tirolesa ou entra/sai do Buggy · **X** buzina do Buggy (Espaço freia dirigindo) · **F** coloca Mola de Circo · **V** skate · **B** roda de emotes · Shift corre · Espaço pula · Ctrl agacha · H troca o ombro · F3 desempenho · Esc menu. No menu dá para escolher a dificuldade dos bots (Treino/Normal/Lenda), sensibilidade, inverter Y, mira segurar/alternar, reduzir tremida, tamanho do HUD e cor da mira — tudo salvo.
 
 ## O que já tem
@@ -126,6 +128,41 @@ Da pesquisa de 100 ideias, entraram os itens da E6 (botão **MODOS** no menu):
 - Desafio do Dia (92) fixa loot/bots/baús/queda, mas o comportamento dos bots durante a partida continua com sorteio normal: a comparação é do recorde, não uma partida idêntica segundo a segundo.
 - Visual, sensação de dirigir, ondas e tela dividida ainda precisam do teste jogando de verdade no notebook — headless não prova isso.
 
+### Etapa 7 — LAN com amigo, host autoritativo ✅ (a última)
+Da pesquisa de 100 ideias, entraram os itens da E7 (94–96). **É rede local, não online mundial** — leia a parte honesta abaixo antes de prometer pra alguém.
+
+- **Passo 1: LAN 2–4 jogadores** (94): botão **REDE LAN** no menu. Um PC clica **HOSPEDAR PARTIDA** e passa o IP que aparece na tela (ex.: `192.168.0.10`); os amigos digitam esse IP, clicam **ENTRAR NA PARTIDA** e quem hospedou clica **COMECAR**. Todo mundo precisa estar **no mesmo Wi-Fi ou cabo**. Os 19 bots completam a ilha, então a partida continua cheia mesmo com 2 humanos. Cada humano aparece com **nome em cima da cabeça, skin equipada e arma na mão** (cor da raridade), cai de guarda-chuva de um ponto próprio e começa igual aos outros (Pistola Piu + munição); loot melhor continua no chão, com a mesma semente para todo mundo (mesmo loot, mesmos bots e baús em todos os PCs). Quem morre assiste ao resto da partida e a recompensa em Zins/XP entra normal, pela posição.
+- **Passo 2: quem hospeda manda** (95): o PC do host é o juiz — **dano, zona (Maré Roxa), loot, baús, granadas, cura e bots só valem quando o host confirma**. Cliente atira e vê o traçante na hora, mas o dano só conta depois da validação do host (que confere ritmo da arma, distância da origem do tiro e faz o raycast ele mesmo). Posição de cada humano vai 20x/s com interpolação no outro lado; bots e zona vão 10x/s. Tem proteção básica contra teleporte (andou rápido demais, o host devolve pro lugar válido), nome limpo e curto, sala com no máximo 4 humanos e **versão do jogo conferida na entrada** (versão diferente não entra). Se um cliente cair no meio, ele conta como eliminado e a partida segue; se o host fechar, a partida acaba pra todo mundo (não tem servidor pra segurar).
+- **Transporte:** WebSocket (TCP) na **porta 24567**. Um pouco mais de latência que UDP, em troca de simplicidade e de funcionar em qualquer rede de casa sem configurar nada além de permitir o jogo no firewall do Windows (rede privada) quando ele perguntar.
+
+**Riscos e limites reais do online (96), em português simples:**
+- **Casas diferentes (internet) ainda NÃO funciona.** Sem servidor central, um PC de fora não alcança o host atrás do roteador (NAT). Para online de verdade seria preciso servidor pago/relay rodando 24h, conta/login e moderação — custo e trabalho que este projeto, hoje, não tem. Não prometa "online" pra ninguém: é **LAN, mesmo Wi-Fi**.
+- **Quem hospeda tem vantagem e poder:** o host simula tudo no PC dele (latência zero pra ele) e um host modificado poderia trapacear. Cliente modificado é contido pelas validações (dano/loot/vida são do host), mas não existe anti-cheat de verdade — jogue com gente de confiança.
+- **O PC do host precisa aguentar:** ele roda o jogo + os 19 bots + a rede. Num PC muito fraco, hospede no gráfico Baixo e prefira 2–3 humanos.
+- **Sem chat** (de propósito, por enquanto): combine pelo Discord/WhatsApp ou gritando da sala do lado. Nome de jogador é limpo e curto, mas não há moderação além disso.
+- **Lag existe:** em Wi-Fi fraco o tiro pode demorar um tiquinho pra confirmar e o boneco do amigo pode deslizar. Não há compensação de lag avançada (o host valida onde você estava, não onde você viu).
+- **Parciais honestos da LAN:** Buggy de Praia não entra na partida LAN (botão avisa); emote, skate, mola e tirolesa funcionam no seu PC, mas o amigo pode não ver igual; flecha do cliente é validada como tiro direto pelo host (sem a curva completa); depois da partida, JOGAR DE NOVO/Voltar ao menu recarrega o jogo e desconecta — para outra partida, hospede/entre de novo.
+
+**Como testar com amigo, passo a passo:**
+1. Todo mundo no **mesmo Wi-Fi** (ou cabo no mesmo roteador), com a **mesma versão** do jogo.
+2. Quem tem o PC mais forte clica **REDE LAN → HOSPEDAR PARTIDA** e passa o IP da tela.
+3. Os outros: **REDE LAN**, digita o nome, o IP do host e **ENTRAR NA PARTIDA**.
+4. Host confere os nomes na sala e clica **COMECAR**. Se o Windows perguntar do firewall, permita em **rede privada**.
+5. Não conectou? Confira nesta ordem: mesmo Wi-Fi de verdade (não dados móveis), IP digitado igualzinho, host já clicou HOSPEDAR antes, firewall permitido, e nenhum antivírus bloqueando a porta 24567.
+
+## Estado final das 100 ideias
+As 7 etapas entraram (E2 sensação/visual/som, E3 mapa/bots, E4 armas/itens, E5 lobby/Zins/loja, E6 buggy/modos/tela dividida, E7 LAN). O que continua **parcial ou fora**, sem fingir que está pronto:
+
+- **Online mundial (internet): fora.** Só LAN, pelos motivos da Etapa 7 acima. Servidor dedicado é o passo futuro, se um dia houver custo/estrutura.
+- **Sons de biblioteca CC0 (70, 71): não usados.** Todos os sons são sintetizados por código (72); a fonte Lilita One (OFL) é o único arquivo externo, creditado abaixo.
+- **MultiMesh (77)** só na grama; **resolução dinâmica (76)** baixa jogo e HUD juntos; **queda inicial (26)** é guarda-chuva guiado, sem dirigível.
+- **Voz do anúncio (74)** é robótica sintetizada, não fala de verdade — a legenda garante o entendimento.
+- **Toque no celular (87)** é base jogável, sem mira assistida nem todos os botões.
+- **Tela dividida (97)** é base: Jogador 2 não pega loot/cura/granada/buggy e bots focam o Jogador 1.
+- **Buggy (49)**: bot só usa pra fugir da zona; na LAN o buggy não entra. **Zumbis (90)** sem chefão/tipos novos. **Evento por data (91)** é decoração + mensagem, sem missão especial.
+- **Emote de sentar (56)** na partida abaixa só os braços; **ícones (69)** ainda não aparecem em todos os lugares.
+- **Medição no PC fraco de verdade** (FPS/desenhos no Celeron, sensação das armas, visual do lobby, LAN em Wi-Fi real com 3–4 pessoas) continua dependendo do teste jogando — teste automático headless prova lógica e rede local entre duas instâncias, não prova sensação nem Wi-Fi da casa de ninguém.
+
 ## Créditos
 
 - **Fonte Lilita One** © Juan Montoreano, licença SIL Open Font License 1.1 — arquivo e licença em `fontes/`.
@@ -141,7 +178,7 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 - **E4** — Armas com nome próprio, raridades, acessórios, granadas, cura ✅
 - **E5** — Lobby, moeda Zins (só jogando, sem dinheiro real), passe grátis, skins e emotes originais ✅
 - **E6** — Modos extras e um veículo leve ✅
-- **E7** — Online (parte difícil, por último)
+- **E7** — LAN 2–4 jogadores com host autoritativo (online mundial continua fora, sem servidor) ✅
 
 ## Regras do projeto
 
@@ -151,7 +188,9 @@ O jogo está sendo construído por etapas, a partir de uma pesquisa com 100 idei
 
 ## Teste automático (desenvolvedor)
 
-Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, confere também a E5 (ganhar Zins, comprar/equipar skin, emote, missão, Trilha, salvar/recarregar e recuperar do backup com o arquivo principal corrompido, usando save de teste separado) e a E6 (evento por data simulada, mesma semente do desafio, entrar/dirigir/buzinar/sair do buggy, modos corrida/escopeta/arco, tela dividida com Jogador 2 andando e atirando, onda de zumbis perseguindo e morrendo), imprimindo `ZIM_TESTE_OK` antes de sair sozinho.
+Com a Godot 3.3 headless: `godot --path . -- --zim-teste` entra na partida, confere lugares nomeados, parede/porta da casa, percepção do bot, atira num bot, força TOP 5, troca de arma/raridade/acessório, recarrega, explode granada, testa fumaça, cura com tempo, rio, caixa de suprimento, sino, anúncio/legenda, mola/skate/tirolesa e entra no tutorial, confere também a E5 (ganhar Zins, comprar/equipar skin, emote, missão, Trilha, salvar/recarregar e recuperar do backup com o arquivo principal corrompido, usando save de teste separado) e a E6 (evento por data simulada, mesma semente do desafio, entrar/dirigir/buzinar/sair do buggy, modos corrida/escopeta/arco, tela dividida com Jogador 2 andando e atirando, onda de zumbis perseguindo e morrendo), imprimindo `ZIM_TESTE_OK` antes de sair sozinho. A E7 também entra nesse teste (nome limpo, IP válido, painel, dano/morte de humano remoto simulado).
+
+Teste de rede com **duas instâncias de verdade** na mesma máquina (host + cliente em `127.0.0.1`, porta 24567): rode em dois terminais, primeiro `godot --path . -- --zim-rede-teste-host` e depois `godot --path . -- --zim-rede-teste-cliente`. O cliente entra na sala, o host começa, o cliente pousa, pega loot pelo caminho real (pedido validado pelo host), atira no host e o host confirma o dano; os dois imprimem `ZIM_REDE_TESTE_HOST_OK` / `ZIM_REDE_TESTE_CLIENTE_OK` e saem sozinhos. Isso prova conexão, sala, começo sincronizado, estado, loot e dano autoritativo em rede local — não prova Wi-Fi real, 4 jogadores nem latência de casa.
 
 ---
 

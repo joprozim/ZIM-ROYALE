@@ -1,7 +1,7 @@
 extends Spatial
-# ZIM ROYALE - Etapa 5: lobby com personagem, Zins, nivel/titulo, Trilha ZIM,
-# loja so com moeda jogando, skins/emotes originais, missoes e save com backup
-# (sobre E1-E4: armas, raridades, granadas, rio, eventos, tutorial/toque).
+# ZIM ROYALE - Etapa 7: LAN 2-4 jogadores com host autoritativo (94-96),
+# sobre E1-E6 (lobby/Zins, armas, buggy, modos, tela dividida).
+# Online mundial NAO existe: e rede local (mesmo Wi-Fi), sem servidor central.
 # Jogo original inspirado no genero battle royale, sem copiar nenhum jogo.
 # Tudo gerado por codigo (inclusive os sons), leve para PC fraco (Godot 3.3 GLES2).
 
@@ -277,7 +277,8 @@ var MODOS_E6 = {
 	"arco":{"nome":"So Arco","desc":"Todo mundo de Arco de Bambu, silencioso. Flecha cai com a gravidade."},
 	"zumbis":{"nome":"Zumbis de Lata","desc":"Ondas de robos de lata na Vila Barro Alto. Sobreviva as 5 ondas!"},
 	"desafio":{"nome":"Desafio do Dia","desc":"Mesmo loot, bots e queda para todo mundo hoje. Bata seu recorde!"},
-	"dividida":{"nome":"Tela Dividida (2 jogadores)","desc":"Amigo no mesmo teclado: setas andam/viram, Enter atira, / pula."}}
+	"dividida":{"nome":"Tela Dividida (2 jogadores)","desc":"Amigo no mesmo teclado: setas andam/viram, Enter atira, / pula."},
+	"lan":{"nome":"Rede LAN","desc":"2 a 4 humanos no mesmo Wi-Fi, bots completam."}}
 var modo_partida = "" # "", corrida, escopeta, arco, zumbis, desafio, dividida
 var zona_velocidade = 2.4
 var zona_intervalo = 30.0
@@ -302,6 +303,32 @@ var p2_yaw = 0.0
 var p2_tiro_cd = 0.0
 var p2_vel_y = 0.0
 var invulneravel_ate = 0.0
+# ---- Etapa 7: LAN 2-4 jogadores, host autoritativo (94-96) ----
+# Um PC hospeda (ele manda em dano/zona/loot/bots); os outros entram pelo IP
+# na MESMA rede Wi-Fi/cabo. Sem servidor central = sem online mundial.
+const REDE_PORTA = 24567
+const REDE_VERSAO = "E7-1"
+const REDE_MAX_HUMANOS = 4
+var rede_modo = "" # "", "host" ou "cliente"
+var rede_peer = null
+var rede_meu_id = 1
+var rede_nome = "Jogador"
+var rede_sala = {} # id -> {nome, skin} (host e a fonte da verdade)
+var rede_remotos = {} # id -> corpo/vida/alvo de interpolacao (outros humanos)
+var rede_partida = false # partida LAN comecou
+var rede_morto = false # morri na LAN: assisto ate o host declarar o fim
+var rede_posicao_final = 0
+var rede_estado_timer = 0.0
+var rede_mundo_timer = 0.0
+var rede_bot_tiro_timer = 0.0
+var rede_painel = null
+var rede_status = null
+var rede_campo_nome = null
+var rede_campo_ip = null
+var rede_botao_comecar = null
+var rede_teste_modo = "" # "", "host" ou "cliente" (--zim-rede-teste-*)
+var rede_teste_tempo = 0.0
+var rede_teste_flags = {}
 
 # icones desenhados por codigo no mesmo estilo (ideia 69): contorno grosso,
 # 2 cores, nada de emoji solto. Tipos: moeda, coracao, escudo, bala, bau,
@@ -407,6 +434,16 @@ class Minimapa:
 func _ready():
 	randomize()
 	modo_teste = "--zim-teste" in OS.get_cmdline_args()
+	for arg in OS.get_cmdline_args():
+		if arg == "--zim-rede-teste-host":
+			rede_teste_modo = "host"
+		elif arg.begins_with("--zim-rede-teste-cliente"):
+			rede_teste_modo = "cliente"
+	get_tree().connect("network_peer_connected", self, "_rede_peer_conectou")
+	get_tree().connect("network_peer_disconnected", self, "_rede_peer_saiu")
+	get_tree().connect("connected_to_server", self, "_rede_conectei")
+	get_tree().connect("connection_failed", self, "_rede_falhou")
+	get_tree().connect("server_disconnected", self, "_rede_host_caiu")
 	if modo_teste:
 		# teste usa save separado e comeca do zero, sem tocar no progresso real
 		var dir_teste = Directory.new()
@@ -435,6 +472,14 @@ func _ready():
 		dar_arma("zim1", 2, [])
 		reserva["pesada"] = 99
 		sincronizar_municao()
+	if rede_teste_modo != "":
+		Engine.target_fps = 20 # duas instancias no mesmo PC de teste
+	if rede_teste_modo == "host":
+		rede_nome = "HostTeste"
+		rede_hospedar()
+	elif rede_teste_modo == "cliente":
+		rede_nome = "ClienteTeste"
+		rede_entrar("127.0.0.1")
 
 # ---------- utilidades ----------
 func mat(cor):
@@ -1528,12 +1573,15 @@ func criar_interface():
 		opcoes.append(extra)
 	var b_modos = botao(menu, "MODOS", Vector2(262, 640), Vector2(220, 52), COR_ROXO)
 	b_modos.connect("pressed", self, "abrir_painel_e5", ["modos"])
-	rotulo_evento = rotulo(menu, "", Vector2(498, 650), 19, Color(1, 0.88, 0.4), true)
+	var b_rede = botao(menu, "REDE LAN", Vector2(498, 640), Vector2(220, 52), COR_CORAL)
+	b_rede.connect("pressed", self, "abrir_painel_rede")
+	rotulo_evento = rotulo(menu, "", Vector2(734, 650), 19, Color(1, 0.88, 0.4), true)
 	var b_sair = botao(menu, "Sair", Vector2(64, 592), Vector2(180, 52))
 	b_sair.connect("pressed", self, "sair")
 	botoes_menu = [b_jogar, b_baixo, b_medio, b_alto, b_sair, b_treino, b_normal, b_lenda, b_tutorial, b_treino_tiro,
-		b_loja, b_trilha, b_missoes, b_perfil, b_modos]
+		b_loja, b_trilha, b_missoes, b_perfil, b_modos, b_rede]
 	criar_painel_e5(camada)
+	criar_painel_rede(camada)
 	criar_roda_emotes(camada)
 	for b in botoes_menu:
 		b.set_meta("pos_base", b.rect_position)
@@ -2096,6 +2144,8 @@ func atualizar_uso_item(delta):
 			progresso["cura_total"] = int(progresso["cura_total"]) + curado
 			registrar_evento_missao("cura", curado)
 		tocar("pegar", -6)
+		if rede_modo == "cliente" and rede_partida:
+			rpc_id(1, "_rede_pedido_cura", tipo)
 		mostrar_msg("Pronto! " + {"bandagem":"Bandagem +25","kit":"Kit: vida cheia","suco":"Suco ZIM: escudo +25","escudo_cheio":"Escudo cheio!"}[tipo])
 		if modo_especial == "tutorial" and tutorial_passo == 3:
 			avancar_tutorial()
@@ -2108,11 +2158,17 @@ func jogar_granada():
 	granadas_inv[granada_atual] -= 1
 	usando_item = ""
 	var tipo = granada_atual
+	if rede_modo == "cliente" and rede_partida:
+		var frente_p = Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+		rpc_id(1, "_rede_pedido_granada", tipo, jogador.translation + Vector3(0, 1.6, 0),
+			frente_p * 17.0 + Vector3(0, 8.5 + max(0.0, -cam_pitch) * 9.0, 0))
 	var no = esfera(self, jogador.translation + Vector3(0, 1.6, 0),
 		0.3, {"explosiva":Color(0.3,0.55,0.25),"fumaca":COR_ROXO,"pimenta":Color(0.95,0.25,0.15),"gosma":Color(0.4,0.95,0.35)}[tipo])
 	var frente = Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	var vel = frente * 17.0 + Vector3(0, 8.5 + max(0.0, -cam_pitch) * 9.0, 0)
-	granadas_voando.append({"no": no, "tipo": tipo, "vel": vel, "tempo": 1.6, "dono": "jogador"})
+	granadas_voando.append({"no": no, "tipo": tipo, "vel": vel, "tempo": 1.6, "dono": "jogador", "dono_id": rede_meu_id, "dono_nome": rede_nome})
+	if rede_modo == "host" and rede_partida:
+		rpc("_rede_granada_visual", tipo, no.translation, vel)
 	tocar("pulo", -12, 0.7)
 	if tipo == "explosiva":
 		tocar("apito_granada", -10) # aviso sonoro antes de estourar (46)
@@ -2121,6 +2177,8 @@ func jogar_granada():
 func explodir_granada(g):
 	var pos = g["no"].translation
 	g["no"].visible = false
+	if rede_modo == "cliente" and rede_partida:
+		g["dono"] = "visual" # dano de granada e do host (95); aqui so efeito
 	if g["tipo"] == "explosiva":
 		tocar_distancia("explosao", pos)
 		legenda_som("[explosao]", pos)
@@ -2138,6 +2196,12 @@ func explodir_granada(g):
 		for bg in buggies:
 			if bg["vida"] > 0 and bg["no"].translation.distance_to(pos) < 8.0:
 				danificar_buggy(bg, 60.0)
+		if rede_modo == "host" and rede_partida:
+			for id in rede_remotos:
+				var r = rede_remotos[id]
+				if r["vivo"] and r["corpo"].translation.distance_to(pos) < 7.0:
+					danificar_remoto(id, 38.0 * (1.0 - r["corpo"].translation.distance_to(pos) / 8.0),
+						int(g.get("dono_id", 1)), str(g.get("dono_nome", rede_nome)))
 	elif g["tipo"] == "fumaca":
 		tocar_distancia("fumaca", pos)
 		legenda_som("[fumaca roxa]", pos)
@@ -2150,12 +2214,12 @@ func explodir_granada(g):
 	elif g["tipo"] == "pimenta":
 		tocar_distancia("tosse", pos)
 		legenda_som("[pimenta no ar]", pos)
-		if jogador.translation.distance_to(pos) < 8.0:
+		if jogador.translation.distance_to(pos) < 8.0 and rede_modo != "cliente":
 			pimenta_timer = 2.0
 			tocar("tosse", -5)
 			mostrar_msg("Pimenta nos olhos! Visao turva por 2s.")
 		for b in bots:
-			if b["vivo"] and b["corpo"].translation.distance_to(pos) < 8.0:
+			if rede_modo != "cliente" and b["vivo"] and b["corpo"].translation.distance_to(pos) < 8.0:
 				b["pimenta"] = 3.0
 				b["erro_mira"] = 6.0
 	else: # gosma gruda e desacelera
@@ -2226,6 +2290,14 @@ func usar_tirolesa():
 
 func atualizar_eventos(delta):
 	# caixa de suprimento de paraquedas com fumaca colorida (31)
+	if rede_modo == "cliente" and rede_partida:
+		if drop != null and drop["caindo"]:
+			drop["no"].translation.y -= delta * 4.5
+			if drop["no"].translation.y <= 0.9:
+				drop["no"].translation.y = 0.9
+				drop["caindo"] = false
+				drop["paraquedas"].visible = false
+		return # timers e loot do drop sao do host (95)
 	evento_drop_timer -= delta
 	evento_sino_timer -= delta
 	if evento_drop_timer <= 0 and modo_especial == "":
@@ -2249,12 +2321,17 @@ func atualizar_eventos(delta):
 				{"acessorio": ACESSORIOS.keys()[randi() % ACESSORIOS.size()]})
 			criar_item("kit", base + Vector3(0, 0.4, 1.9))
 			criar_item("escudo_cheio", base + Vector3(0, 0.4, -1.9))
+			if rede_modo == "host" and rede_partida:
+				for k in range(itens.size() - 4, itens.size()):
+					rpc("_rede_criar_item", itens[k]["tipo"], itens[k]["no"].translation, itens[k]["dados"])
 			anunciar("Caixa de suprimento no chao!")
 			legenda_som("[caixa de suprimento]", base)
 
-func disparar_drop():
+func disparar_drop(pos_forcada = null):
 	var limite = min(zona_raio * 0.7, 130.0)
-	var pos = Vector3(rand_range(-limite, limite), 55, rand_range(-limite, limite))
+	var pos = pos_forcada if pos_forcada != null else Vector3(rand_range(-limite, limite), 55, rand_range(-limite, limite))
+	if rede_modo == "host" and rede_partida and pos_forcada == null:
+		rpc("_rede_drop", pos)
 	var no = Spatial.new()
 	no.translation = pos
 	add_child(no)
@@ -2269,7 +2346,9 @@ func disparar_drop():
 	legenda_som("[caixa caindo]", pos)
 	adicionar_feed("Caixa de suprimento caindo na ilha!", Color(1, 0.75, 0.35))
 
-func tocar_sino():
+func tocar_sino(veio_da_rede = false):
+	if rede_modo == "host" and rede_partida and not veio_da_rede:
+		rpc("_rede_sino")
 	# sino do farol revela quem esta perto dele por 3s no minimapa (31)
 	tocar("sino", -5)
 	anunciar("O sino do Farol do Zim tocou!")
@@ -3103,6 +3182,7 @@ func _process(delta):
 			int(recompensa_partida["xp"] * recompensa_anim), nivel_conta(), titulo_conta()]
 		if recompensa_anim >= 1.0:
 			tocar("bau", -12)
+	atualizar_rede(delta)
 	if modo_teste:
 		atualizar_teste(delta)
 	if not jogando:
@@ -3160,7 +3240,7 @@ func _process(delta):
 	else:
 		pimenta_tela.color.a = 0.0
 	atualizar_toque_ui()
-	if comando_jogador["atirar"] and not caindo:
+	if comando_jogador["atirar"] and not caindo and not rede_morto:
 		var automatica = arma_atual >= 0 and ARMAS[armas_jogador[arma_atual]["id"]]["auto"]
 		if automatica or not atirar_anterior:
 			atirar()
@@ -3176,7 +3256,7 @@ func _process(delta):
 	atualizar_camera2(delta)
 
 func _physics_process(delta):
-	if not jogando:
+	if not jogando or rede_morto:
 		return
 	var frente = Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	var direita = Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
@@ -3418,9 +3498,7 @@ func atualizar_camera(delta):
 	camera.fov = lerp(camera.fov, fov_alvo, delta * 10.0)
 
 func atualizar_hud(delta):
-	var vivos = 1
-	for b in bots:
-		if b["vivo"]: vivos += 1
+	var vivos = vivos_total()
 	if modo_partida == "zumbis":
 		var z_vivos = 0
 		for z in zumbis:
@@ -3692,6 +3770,27 @@ func aplicar_item(tipo, dados = {}):
 	coleta_timer = 1.9
 
 func pegar_loot():
+	if rede_modo == "cliente" and rede_partida and not rede_morto:
+		# cliente nao pega sozinho: pede e o host confere a distancia (95)
+		for i in range(itens.size()):
+			var it = itens[i]
+			if it["pego"]:
+				continue
+			it["no"].rotate_y(0.03)
+			it["no"].translation.y = it["base_y"] + sin(OS.get_ticks_msec() * 0.004 + it["no"].translation.x) * 0.09
+			if jogador.translation.distance_to(it["no"].translation) < 2.6 and tempo_partida > it.get("pedido_ate", 0.0):
+				it["pedido_ate"] = tempo_partida + 0.6
+				rpc_id(1, "_rede_pedido_loot", i)
+		for j in range(baus.size()):
+			if not baus[j]["aberto"] and jogador.translation.distance_to(baus[j]["no"].translation) < 2.8:
+				if tempo_partida > baus[j].get("pedido_ate", 0.0):
+					baus[j]["pedido_ate"] = tempo_partida + 0.8
+					rpc_id(1, "_rede_pedido_bau", j)
+			if baus[j]["aberto"] and baus[j]["anim"] < 1.0:
+				baus[j]["anim"] = min(1.0, baus[j]["anim"] + 0.03)
+				baus[j]["tampa"].rotation_degrees.x = -105.0 * baus[j]["anim"]
+				baus[j]["luz"].visible = baus[j]["anim"] < 0.9
+		return
 	for item in itens:
 		if item["pego"]:
 			continue
@@ -3706,6 +3805,8 @@ func pegar_loot():
 				item["pego"] = true
 				item["no"].visible = false
 				aplicar_item(item["tipo"], item.get("dados", {}))
+				if rede_modo == "host" and rede_partida:
+					rpc("_rede_item_pego", itens.find(item))
 			continue
 		item["no"].rotate_y(0.03)
 		item["no"].translation.y = item["base_y"] + sin(OS.get_ticks_msec() * 0.004 + item["no"].translation.x) * 0.09
@@ -3733,6 +3834,10 @@ func pegar_loot():
 			criar_item("acessorio", base + Vector3(-1.6, 0.55, 0.8),
 				{"acessorio": ACESSORIOS.keys()[randi() % ACESSORIOS.size()]})
 			criar_item("kit", base + Vector3(0, 0.55, 1.9))
+			if rede_modo == "host" and rede_partida:
+				rpc("_rede_bau_aberto", baus.find(bau))
+				for k in range(itens.size() - 3, itens.size()):
+					rpc("_rede_criar_item", itens[k]["tipo"], itens[k]["no"].translation, itens[k]["dados"])
 
 # ---------- tiro ----------
 func atirar():
@@ -3788,7 +3893,15 @@ func atirar():
 		var no = caixa(self, arma_ponta.global_transform.origin, Vector3(0.05,0.05,0.85), Color(0.72,0.55,0.3), false)
 		no.look_at_from_position(no.translation, no.translation + dir_flecha, Vector3.UP)
 		flechas.append({"no": no, "vel": dir_flecha * 46.0, "dano": def["dano"] * RARIDADES[a["raridade"]]["dano"], "tempo": 3.0})
+		if rede_modo == "cliente" and rede_partida:
+			rpc_id(1, "_rede_pedido_tiro", origem, dir_flecha, a["id"], a["raridade"])
+		elif rede_modo == "host" and rede_partida:
+			rpc_unreliable("_rede_tracante", arma_ponta.global_transform.origin,
+				arma_ponta.global_transform.origin + dir_flecha * 60.0, RARIDADES[a["raridade"]]["cor"])
 		return
+	if rede_modo == "cliente" and rede_partida:
+		var dir_pedido = (-base_cam.z + base_cam.x * rand_range(-esp, esp) + base_cam.y * rand_range(-esp, esp)).normalized()
+		rpc_id(1, "_rede_pedido_tiro", origem, dir_pedido, a["id"], a["raridade"])
 	var balins = int(def.get("balins", 1))
 	for balim in range(balins):
 		var dir = (-base_cam.z + base_cam.x * rand_range(-esp, esp) + base_cam.y * rand_range(-esp, esp)).normalized()
@@ -3799,6 +3912,8 @@ func atirar():
 		if acerto.has("position"):
 			ponto = acerto["position"]
 		tracante(arma_ponta.global_transform.origin, ponto, RARIDADES[a["raridade"]]["cor"])
+		if rede_modo == "host" and rede_partida and balim == 0:
+			rpc_unreliable("_rede_tracante", arma_ponta.global_transform.origin, ponto, RARIDADES[a["raridade"]]["cor"])
 		if balim == 0:
 			impacto(arma_ponta.global_transform.origin, dir, "corpo")
 		if acerto.has("collider"):
@@ -3819,6 +3934,17 @@ func atirar():
 				mostrar_dano(i, dano, ponto + Vector3(0, 0.5, 0), cabeca)
 				impacto(ponto, acerto.get("normal", Vector3.UP), "corpo")
 				danificar_bot(i, dano, true, dir)
+			elif alvo.has_meta("remoto"):
+				var rid = int(alvo.get_meta("remoto"))
+				if rede_modo == "host" and rede_partida and rede_remotos.has(rid):
+					var cabeca_r = ponto.y - rede_remotos[rid]["corpo"].translation.y > 0.72
+					var dano_r = def["dano"] * RARIDADES[a["raridade"]]["dano"] * queda_dano * (1.8 if cabeca_r else 1.0)
+					hitmarker_timer = 0.22
+					hitmarker.add_color_override("font_color", Color(1, 0.82, 0.25) if cabeca_r else Color(1, 1, 1))
+					tocar("tic_cabeca" if cabeca_r else "tic", -5)
+					mostrar_dano(2000 + rid % 900, dano_r, ponto + Vector3(0, 0.5, 0), cabeca_r)
+					impacto(ponto, acerto.get("normal", Vector3.UP), "corpo")
+					danificar_remoto(rid, dano_r, 1, rede_nome)
 			elif alvo.has_meta("zumbi"):
 				var zi = int(alvo.get_meta("zumbi"))
 				var cabeca_z = ponto.y - zumbis[zi]["corpo"].translation.y > 0.72
@@ -3875,6 +4001,12 @@ func atualizar_flechas(delta):
 				hitmarker_timer = 0.22
 				mostrar_dano(i, f["dano"] * (1.8 if cabeca else 1.0), acerto["position"] + Vector3(0,0.5,0), cabeca)
 				danificar_bot(i, f["dano"] * (1.8 if cabeca else 1.0), true, f["vel"].normalized())
+			elif alvo.has_meta("remoto"):
+				var rid2 = int(alvo.get_meta("remoto"))
+				if rede_modo == "host" and rede_partida and rede_remotos.has(rid2):
+					hitmarker_timer = 0.22
+					mostrar_dano(2000 + rid2 % 900, f["dano"], acerto["position"] + Vector3(0,0.5,0), false)
+					danificar_remoto(rid2, f["dano"], 1, rede_nome)
 			elif alvo.has_meta("zumbi"):
 				var zi2 = int(alvo.get_meta("zumbi"))
 				hitmarker_timer = 0.22
@@ -3888,6 +4020,8 @@ func atualizar_flechas(delta):
 			f["no"].visible = false
 
 func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
+	if rede_modo == "cliente" and rede_partida:
+		return # dano em bot so o host aplica (95)
 	var b = bots[i]
 	if not b["vivo"]:
 		return
@@ -3915,6 +4049,8 @@ func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 		mortos_anim.append({"corpo": b["corpo"], "tempo": 0.0, "cor": b["cor"]})
 		impacto(b["corpo"].translation + Vector3(0,0.4,0), Vector3.UP, "corpo")
 		criar_item("caixa", Vector3(b["corpo"].translation.x, 0.55, b["corpo"].translation.z))
+		if rede_modo == "host" and rede_partida:
+			rpc("_rede_criar_item", "caixa", Vector3(b["corpo"].translation.x, 0.55, b["corpo"].translation.z), {})
 		if foi_jogador:
 			abates += 1
 			registrar_evento_missao("abates", 1)
@@ -3936,7 +4072,21 @@ func danificar_bot(i, dano, foi_jogador, dir_tiro = Vector3.ZERO):
 		verificar_fim()
 
 func danificar_jogador(dano, origem = null):
-	if not jogando or tempo_partida < invulneravel_ate:
+	if not jogando or tempo_partida < invulneravel_ate or rede_morto:
+		return
+	if rede_modo == "cliente" and rede_partida:
+		# vida e do host (95): aqui so tremida/som/indicador; o numero
+		# de verdade chega em _rede_minha_vida
+		if origem != null:
+			tocar("dano", -7)
+			trauma = min(1.0, trauma + 0.45)
+			var para_o = origem - jogador.translation
+			var rel = atan2(-para_o.x, -para_o.z) - cam_yaw
+			var centro_t = get_viewport().get_visible_rect().size * 0.5
+			var raio_t = min(centro_t.x, centro_t.y) * 0.62
+			indicador_dano.rect_position = centro_t + Vector2(sin(rel), -cos(rel)) * raio_t - Vector2(32, 5)
+			indicador_dano.rect_rotation = rad2deg(rel)
+			dano_dir_timer = 0.7
 		return
 	if buggy_jogador != null and origem != null:
 		# a lataria do Buggy segura parte do tiro (49), mas ele quebra
@@ -3960,7 +4110,9 @@ func danificar_jogador(dano, origem = null):
 		indicador_dano.rect_rotation = rad2deg(relativo)
 		dano_dir_timer = 0.7
 	if vida <= 0:
-		if modo_partida == "dividida" and jogador2 != null and p2_vida > 0:
+		if rede_partida:
+			rede_morrer_local(vivos_total()) # assiste; host segue simulando
+		elif modo_partida == "dividida" and jogador2 != null and p2_vida > 0:
 			vida = 100.0
 			escudo = 0.0
 			invulneravel_ate = tempo_partida + 3.0
@@ -3974,6 +4126,15 @@ func danificar_jogador(dano, origem = null):
 func atualizar_zona(delta):
 	if modo_partida == "zumbis":
 		return # nas ondas quem aperta e o zumbi, nao a Mare Roxa
+	if rede_modo == "cliente" and rede_partida:
+		# zona e do host: aqui so o visual acompanha o estado recebido (95)
+		zona_visual.scale = Vector3(zona_raio, 1, zona_raio)
+		zona_borda.scale = Vector3(zona_raio, 1, zona_raio)
+		zona_borda.translation.y = 0.8 + 0.35 * sin(OS.get_ticks_msec() * 0.005)
+		if Vector2(jogador.translation.x, jogador.translation.z).length() > zona_raio:
+			if int(tempo_partida * 2) % 4 == 0:
+				mostrar_msg("Voce esta fora da zona!")
+		return
 	var raios = [190.0, 130.0, 82.0, 48.0, 26.0, 12.0]
 	var danos = [1.0, 2.0, 4.0, 7.0, 10.0, 12.0]
 	if zona_encolhendo:
@@ -3997,10 +4158,15 @@ func atualizar_zona(delta):
 	zona_borda.scale = Vector3(zona_raio, 1, zona_raio)
 	zona_borda.translation.y = 0.8 + 0.35 * sin(OS.get_ticks_msec() * 0.005)
 	var dist_jogador = Vector2(jogador.translation.x, jogador.translation.z).length()
-	if dist_jogador > zona_raio:
+	if dist_jogador > zona_raio and not rede_morto:
 		danificar_jogador(delta * danos[zona_fase])
 		if int(tempo_partida * 2) % 4 == 0:
 			mostrar_msg("Voce esta fora da zona!")
+	if rede_modo == "host" and rede_partida:
+		for id in rede_remotos:
+			var r = rede_remotos[id]
+			if r["vivo"] and Vector2(r["corpo"].translation.x, r["corpo"].translation.z).length() > zona_raio:
+				danificar_remoto(id, delta * danos[zona_fase], 0, "a Mare Roxa")
 
 # ---------- bots humanos (ideias 5 e 34-42) ----------
 func bot_enxerga(b, alvo_pos):
@@ -4160,6 +4326,8 @@ func bot_atirar(i, alvo_pos, eh_jogador):
 	var desvio = Vector3(rand_range(-erro, erro), rand_range(-erro*0.35, erro*0.5), rand_range(-erro, erro))
 	var destino = peito + desvio
 	tracante(boca, destino, RARIDADES[b["raridade"]]["cor"])
+	if rede_modo == "host" and rede_partida:
+		rpc_unreliable("_rede_tracante", boca, destino, RARIDADES[b["raridade"]]["cor"])
 	if eh_jogador and corpo.translation.distance_to(jogador.translation) < 70.0:
 		legenda_som("[tiro]", corpo.translation)
 	impacto(boca, (destino - boca).normalized(), "corpo")
@@ -4178,6 +4346,8 @@ func bot_atirar(i, alvo_pos, eh_jogador):
 			danificar_bot(b["alvo_bot"], rand_range(9, 20), false)
 
 func atualizar_bots(delta):
+	if rede_modo == "cliente" and rede_partida:
+		return # bots sao do host; aqui eles sao bonecos sincronizados (95)
 	if modo_partida == "zumbis":
 		return # bots escondidos nas ondas: economiza CPU (42)
 	luta_bots_timer -= delta
@@ -4284,7 +4454,13 @@ func atualizar_bots(delta):
 				b["pausa_tiro"] = rand_range(params["pausa"][0], params["pausa"][1])
 
 func vivos_total():
-	var v = 1
+	var v = 0
+	if rede_partida:
+		if not rede_morto: v += 1
+		for id in rede_remotos:
+			if rede_remotos[id]["vivo"]: v += 1
+	else:
+		v = 1
 	for b in bots:
 		if b["vivo"]: v += 1
 	return v
@@ -4308,6 +4484,9 @@ func checar_top5():
 func verificar_fim():
 	if modo_partida == "zumbis":
 		return # vitoria das ondas e tratada em danificar_zumbi
+	if rede_partida:
+		rede_verificar_fim() # so o host declara o vencedor (95)
+		return
 	for b in bots:
 		if b["vivo"]:
 			return
@@ -4325,9 +4504,9 @@ func fim_de_partida(venceu):
 		rotulo_p2.visible = false
 	Engine.time_scale = 1.0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	var vivos = 1
-	for b in bots:
-		if b["vivo"]: vivos += 1
+	var vivos = vivos_total()
+	if rede_posicao_final > 0:
+		vivos = rede_posicao_final
 	var titulo = fim.get_node("TituloFim")
 	var minutos = int(tempo_partida) / 60
 	var segundos = int(tempo_partida) % 60
@@ -4338,7 +4517,7 @@ func fim_de_partida(venceu):
 			premiar_zumbis(venceu)
 		else:
 			premiar_partida(1 if venceu else vivos)
-			if modo_partida != "":
+			if modo_partida != "" and modo_partida != "lan":
 				# bonus de modo: variedade tambem rende, sem exagero (89/90/92/97)
 				progresso["zins"] = int(progresso["zins"]) + 20
 				recompensa_partida["zins"] = int(recompensa_partida["zins"]) + 20
@@ -4667,6 +4846,10 @@ func buggy_perto():
 	return melhor
 
 func alternar_buggy():
+	if rede_partida:
+		mostrar_msg("Buggy ainda nao entra na LAN (fica pra proxima leva).")
+		tocar("vazio", -8)
+		return false
 	if buggy_jogador != null:
 		sair_buggy()
 		return true
@@ -4772,6 +4955,8 @@ func _mover_buggy(bg, delta, aceleracao, giro, freio):
 				danificar_zumbi(zi, 55.0, bg["motorista"] == "jogador", frente)
 
 func danificar_buggy(bg, dano):
+	if rede_modo == "cliente" and rede_partida:
+		return # lataria tambem e do host na LAN (95)
 	if bg["vida"] <= 0:
 		return
 	bg["vida"] -= dano
@@ -4794,6 +4979,8 @@ func danificar_buggy(bg, dano):
 			bg["motorista"] = ""
 
 func atualizar_buggies(delta):
+	if rede_modo == "cliente" and rede_partida:
+		return # buggy/bot dirigindo e simulacao do host (95)
 	for bg in buggies:
 		if bg["vida"] > 0 and bg["vida"] <= 70.0:
 			bg["fumaca_timer"] -= delta
@@ -5404,6 +5591,946 @@ func atualizar_teste(delta):
 			" perseguiu=", dist_z_depois < dist_z_antes,
 			" dist=", stepify(dist_z_antes, 0.1), "->", stepify(dist_z_depois, 0.1),
 			" abates_zumbi=", zumbis_abates, " z0_morto=", not zumbis[0]["vivo"])
+		# ---- E7: LAN (unidade; rede de verdade e o teste com 2 instancias) ----
+		var nome_teste = rede_nome_limpo("  Ze@@@da Laje!!! NomeGiganteDemais  ")
+		var ip_ok = rede_ip_valido("192.168.0.10") and not rede_ip_valido("999.1.1.1") and not rede_ip_valido("abc")
+		rede_sala = {999: {"nome": "AmigoTeste", "skin": "robo"}}
+		rede_modo = "host"
+		rede_partida = true
+		var remoto_teste = rede_criar_remoto(999)
+		remoto_teste["corpo"].translation = jogador.translation + Vector3(0, 0, -10)
+		danificar_remoto(999, 30.0, 1, "HostTeste")
+		var vida_remoto_teste = remoto_teste["vida"]
+		danificar_remoto(999, 9999.0, 1, "HostTeste")
+		print("ZIM_TESTE_E7: nome_limpo=", nome_teste, " ip_valido=", ip_ok,
+			" porta=", REDE_PORTA, " versao=", REDE_VERSAO, " max_humanos=", REDE_MAX_HUMANOS,
+			" painel=", rede_painel != null, " meu_ip=", rede_meu_ip_local(),
+			" remoto_vida_apos_30=", vida_remoto_teste, " remoto_morreu=", not remoto_teste["vivo"],
+			" abates_host=", abates)
+		rede_desconectar("", true)
+		modo_partida = ""
 		print("ZIM_TESTE_OK vivos=", vivos_total(), " abates=", abates, " zona_raio=", zona_raio,
 			" fase=", zona_fase, " municao=", municao)
 		get_tree().quit()
+
+
+# ---------- Etapa 7: LAN 2-4 jogadores, host autoritativo (94-96) ----------
+# Como funciona, em portugues simples:
+# - Um PC clica HOSPEDAR: ele vira o "dono da partida" (host) e manda em
+#   dano, zona, loot e bots. Os outros clicam ENTRAR com o IP dele.
+# - Todo mundo precisa estar na MESMA rede (mesmo Wi-Fi ou cabo). Nao ha
+#   servidor central nem online mundial: pela internet exigiria servidor
+#   pago/relay e abrir porta no roteador (riscos no README, ideia 96).
+# - Posicao vai 20x/s com interpolacao no outro lado; dano/loot/zona so o
+#   host decide (95). Transporte WebSocket (TCP) na porta 24567: um pouco
+#   mais de latencia que UDP, mas simples e funciona em qualquer rede de casa.
+
+func rede_nome_limpo(nome):
+	# nome curto e sem simbolo estranho: quem entra nao escolhe nome gigante
+	var limpo = ""
+	for c in str(nome).strip_edges():
+		if c.is_valid_identifier() or c in [" ", "-", "_"]:
+			limpo += c
+	limpo = limpo.strip_edges().substr(0, 16)
+	return limpo if limpo != "" else "Jogador"
+
+func rede_ip_valido(ip):
+	var partes = str(ip).strip_edges().split(".")
+	if partes.size() != 4:
+		return false
+	for parte in partes:
+		if not parte.is_valid_integer():
+			return false
+		var n = int(parte)
+		if n < 0 or n > 255:
+			return false
+	return true
+
+func rede_meu_ip_local():
+	# IP que o amigo digita: o da rede de casa (192.168.x.x e parecidos)
+	for endereco in IP.get_local_addresses():
+		var e = str(endereco)
+		if e.begins_with("192.168.") or e.begins_with("10.") or e.begins_with("172."):
+			return e
+	return "127.0.0.1"
+
+func criar_painel_rede(camada):
+	rede_painel = Control.new()
+	rede_painel.set_anchors_preset(Control.PRESET_WIDE)
+	camada.add_child(rede_painel)
+	var fundo = ColorRect.new()
+	fundo.color = Color(0.04, 0.03, 0.1, 0.92)
+	fundo.set_anchors_preset(Control.PRESET_WIDE)
+	rede_painel.add_child(fundo)
+	rotulo(rede_painel, "REDE LAN - JOGAR COM AMIGO (2 a 4)", Vector2(70, 34), 44, COR_LIMA, true)
+	rotulo(rede_painel, "Mesmo Wi-Fi ou cabo, sem servidor central: um hospeda, os outros entram pelo IP.\nPela internet (casas diferentes) ainda NAO funciona - isso exigiria servidor pago.",
+		Vector2(70, 92), 21, Color(0.88, 0.94, 1), true)
+	rotulo(rede_painel, "Seu nome na partida:", Vector2(70, 160), 24, COR_TEXTO, true)
+	rede_campo_nome = LineEdit.new()
+	rede_campo_nome.rect_position = Vector2(70, 196)
+	rede_campo_nome.rect_size = Vector2(380, 54)
+	rede_campo_nome.max_length = 16
+	rede_campo_nome.text = rede_nome
+	rede_campo_nome.add_font_override("font", fonte_jogo(26))
+	rede_painel.add_child(rede_campo_nome)
+	var b_hospedar = botao(rede_painel, "HOSPEDAR PARTIDA", Vector2(70, 272), Vector2(380, 64), COR_LIMA, COR_ROXO_ESCURO)
+	b_hospedar.connect("pressed", self, "_rede_botao_hospedar")
+	rotulo(rede_painel, "IP de quem hospedou (ele te passa o numero):", Vector2(70, 356), 24, COR_TEXTO, true)
+	rede_campo_ip = LineEdit.new()
+	rede_campo_ip.rect_position = Vector2(70, 392)
+	rede_campo_ip.rect_size = Vector2(380, 54)
+	rede_campo_ip.placeholder_text = "ex.: 192.168.0.10"
+	rede_campo_ip.add_font_override("font", fonte_jogo(26))
+	rede_painel.add_child(rede_campo_ip)
+	var b_entrar = botao(rede_painel, "ENTRAR NA PARTIDA", Vector2(70, 462), Vector2(380, 64), COR_CORAL)
+	b_entrar.connect("pressed", self, "_rede_botao_entrar")
+	rede_botao_comecar = botao(rede_painel, "COMECAR (so quem hospeda)", Vector2(540, 272), Vector2(430, 64), COR_LIMA, COR_ROXO_ESCURO)
+	rede_botao_comecar.connect("pressed", self, "_rede_botao_comecar")
+	var b_sair_rede = botao(rede_painel, "SAIR DA REDE", Vector2(540, 356), Vector2(300, 56))
+	b_sair_rede.connect("pressed", self, "rede_desconectar", ["Voce saiu da rede."])
+	var b_voltar = botao(rede_painel, "VOLTAR", Vector2(70, 648), Vector2(200, 56), COR_LIMA, COR_ROXO_ESCURO)
+	b_voltar.connect("pressed", self, "fechar_painel_rede")
+	rede_status = rotulo(rede_painel, "", Vector2(540, 160), 24, Color(1, 0.92, 0.45), true)
+	rede_status.rect_size = Vector2(660, 100)
+	rede_status.autowrap = true
+	rotulo(rede_painel, "Passo a passo: 1) todo mundo no mesmo Wi-Fi  2) um clica HOSPEDAR e passa o IP que aparecer\n3) os outros digitam o IP e clicam ENTRAR  4) quem hospedou clica COMECAR.\nBots completam a ilha ate 20+. Se o Windows perguntar, permita o jogo na rede privada.",
+		Vector2(540, 440), 20, Color(0.85, 0.92, 1), true)
+	rede_painel.visible = false
+
+func abrir_painel_rede():
+	rede_painel.visible = true
+	tocar("clique", -8)
+	rede_atualizar_status()
+
+func fechar_painel_rede():
+	rede_painel.visible = false
+	tocar("clique", -10)
+
+func rede_atualizar_status(extra = ""):
+	if rede_status == null:
+		return
+	var texto = extra
+	if rede_modo == "host":
+		texto += "\nVoce esta HOSPEDANDO. Seu IP: %s (porta %d)\nNa sala: %s" % [
+			rede_meu_ip_local(), REDE_PORTA, rede_lista_nomes()]
+	elif rede_modo == "cliente":
+		texto += "\nConectado! Esperando quem hospedou clicar COMECAR.\nNa sala: %s" % rede_lista_nomes()
+	elif texto == "":
+		texto = "Ninguem conectado ainda."
+	rede_status.text = texto.strip_edges()
+	if rede_botao_comecar:
+		rede_botao_comecar.disabled = rede_modo != "host" or rede_partida
+
+func rede_lista_nomes():
+	var nomes = []
+	for id in rede_sala:
+		nomes.append(str(rede_sala[id]["nome"]) + (" (host)" if id == 1 else ""))
+	return PoolStringArray(nomes).join(", ") if nomes.size() > 0 else "so voce"
+
+func _rede_botao_hospedar():
+	rede_nome = rede_nome_limpo(rede_campo_nome.text)
+	rede_campo_nome.text = rede_nome
+	rede_hospedar()
+
+func _rede_botao_entrar():
+	rede_nome = rede_nome_limpo(rede_campo_nome.text)
+	rede_campo_nome.text = rede_nome
+	var ip = rede_campo_ip.text.strip_edges()
+	if not rede_ip_valido(ip):
+		rede_atualizar_status("Esse IP nao parece certo. Confira o numero que seu amigo passou (ex.: 192.168.0.10).")
+		tocar("vazio", -8)
+		return
+	rede_entrar(ip)
+
+func _rede_botao_comecar():
+	if rede_modo != "host" or rede_partida:
+		return
+	if rede_sala.size() < 2:
+		rede_atualizar_status("Espera pelo menos 1 amigo entrar antes de comecar (2 a 4 humanos; bots completam).")
+		tocar("vazio", -8)
+		return
+	rede_host_comecar()
+
+func rede_hospedar():
+	rede_desconectar("", true)
+	rede_peer = WebSocketServer.new()
+	var erro = rede_peer.listen(REDE_PORTA, PoolStringArray(), true) # gd_mp_api: peer da MultiplayerAPI
+	if erro != OK:
+		rede_peer = null
+		rede_atualizar_status("Nao consegui hospedar (porta %d ocupada?). Feche outro ZIM ROYALE aberto e tente de novo." % REDE_PORTA)
+		return false
+	get_tree().network_peer = rede_peer
+	rede_modo = "host"
+	rede_meu_id = 1
+	rede_sala = {1: {"nome": rede_nome, "skin": progresso["skin_equipada"]}}
+	rede_atualizar_status("Sala criada! Passe seu IP pro amigo e espere ele entrar.")
+	tocar("bau", -8)
+	return true
+
+func rede_entrar(ip):
+	rede_desconectar("", true)
+	rede_peer = WebSocketClient.new()
+	var erro = rede_peer.connect_to_url("ws://" + ip + ":" + str(REDE_PORTA), PoolStringArray(), true)
+	if erro != OK:
+		rede_peer = null
+		rede_atualizar_status("Nao consegui nem tentar conectar nesse IP. Confira o numero e o Wi-Fi.")
+		return false
+	get_tree().network_peer = rede_peer
+	rede_modo = "cliente"
+	rede_atualizar_status("Conectando em %s... (se demorar, confira IP/Wi-Fi/firewall)" % ip)
+	return true
+
+func rede_desconectar(mensagem = "", silencioso = false):
+	if rede_peer != null:
+		if rede_peer is WebSocketServer:
+			rede_peer.stop()
+		elif rede_peer is WebSocketClient:
+			rede_peer.disconnect_from_host()
+		rede_peer = null
+	get_tree().network_peer = null
+	rede_modo = ""
+	rede_partida = false
+	rede_morto = false
+	rede_sala = {}
+	for id in rede_remotos:
+		if is_instance_valid(rede_remotos[id]["corpo"]):
+			rede_remotos[id]["corpo"].queue_free()
+	rede_remotos = {}
+	if not silencioso:
+		rede_atualizar_status(mensagem)
+		if mensagem != "":
+			mostrar_msg(mensagem)
+
+# ----- sinais da conexao -----
+func _rede_peer_conectou(id):
+	# host espera o cliente se apresentar (nome/skin/versao) antes de aceitar
+	if rede_modo == "host":
+		rede_atualizar_status("Alguem conectou, esperando ele se apresentar...")
+
+func _rede_peer_saiu(id):
+	if rede_modo == "host":
+		var nome = str(rede_sala.get(id, {}).get("nome", "Um jogador"))
+		rede_sala.erase(id)
+		if rede_partida and rede_remotos.has(id) and rede_remotos[id]["vivo"]:
+			# saiu no meio: conta como eliminado, partida continua pros outros
+			danificar_remoto(id, 9999.0, 0, "a conexao")
+		rede_remotos.erase(id)
+		rpc("_rede_lista_sala", rede_sala)
+		rpc("_rede_feed", nome + " saiu da partida", Color(0.85, 0.88, 0.95))
+		adicionar_feed(nome + " saiu da partida", Color(0.85, 0.88, 0.95))
+		rede_atualizar_status(nome + " saiu.")
+		rede_verificar_fim()
+
+func _rede_conectei():
+	rede_meu_id = get_tree().get_network_unique_id()
+	rpc_id(1, "_rede_apresentar", rede_nome, progresso["skin_equipada"], REDE_VERSAO)
+	rede_atualizar_status("Conectado! Me apresentei pro host.")
+
+func _rede_falhou():
+	rede_desconectar("", true)
+	rede_atualizar_status("Nao consegui conectar. Confira: mesmo Wi-Fi? IP certo? Host clicou HOSPEDAR? Firewall do Windows permitiu?")
+
+func _rede_host_caiu():
+	var estava_jogando = rede_partida and jogando
+	rede_desconectar("", true)
+	rede_atualizar_status("Quem hospedou saiu/fechou o jogo, a partida acabou pra todo mundo.")
+	if estava_jogando:
+		mostrar_msg("O host saiu: partida encerrada.")
+		fim_de_partida(false)
+
+# ----- apresentacao e sala (host valida: versao, lotacao, nome) -----
+master func _rede_apresentar(nome, skin, versao):
+	var id = get_tree().get_rpc_sender_id()
+	if str(versao) != REDE_VERSAO:
+		rpc_id(id, "_rede_recusado", "Versao diferente do jogo (sua: %s, host: %s). Atualizem pra mesma versao." % [str(versao), REDE_VERSAO])
+		rede_peer.disconnect_peer(id)
+		return
+	if rede_sala.size() >= REDE_MAX_HUMANOS:
+		rpc_id(id, "_rede_recusado", "Sala cheia: maximo %d humanos (bots completam o resto)." % REDE_MAX_HUMANOS)
+		rede_peer.disconnect_peer(id)
+		return
+	if rede_partida:
+		rpc_id(id, "_rede_recusado", "A partida ja comecou. Espere a proxima sala.")
+		rede_peer.disconnect_peer(id)
+		return
+	var skin_ok = skin if skin_por_id(str(skin))["id"] == str(skin) else "padrao"
+	rede_sala[id] = {"nome": rede_nome_limpo(nome), "skin": skin_ok}
+	rpc("_rede_lista_sala", rede_sala)
+	_rede_lista_sala(rede_sala)
+	rede_atualizar_status(str(rede_sala[id]["nome"]) + " entrou na sala!")
+	tocar("pegar", -6)
+
+remote func _rede_recusado(motivo):
+	rede_desconectar("", true)
+	rede_atualizar_status(motivo)
+	tocar("vazio", -6)
+
+remote func _rede_lista_sala(sala):
+	rede_sala = sala
+	if rede_modo == "cliente":
+		rede_atualizar_status("Na sala! Esperando o host comecar.")
+	rede_teste_flags["sala"] = sala.size()
+
+remote func _rede_feed(texto, cor):
+	adicionar_feed(texto, cor)
+
+# ----- comeco da partida: mesma semente = mesmo loot/bots pra todos -----
+func rede_host_comecar():
+	var semente = int(OS.get_ticks_msec() % 2000000000)
+	rpc("_rede_comecar_partida", semente, rede_sala)
+	_rede_comecar_partida(semente, rede_sala)
+
+remote func _rede_comecar_partida(semente, sala):
+	rede_sala = sala
+	rede_partida = true
+	rede_morto = false
+	rede_posicao_final = 0
+	modo_partida = "lan"
+	modo_especial = ""
+	zona_velocidade = 2.4
+	zona_intervalo = 30.0
+	zona_raio = 190.0
+	zona_alvo = 190.0
+	zona_fase = 0
+	zona_tempo = 25.0
+	zona_encolhendo = false
+	zona_visual.visible = true
+	zona_borda.visible = true
+	aplicar_semente_desafio(semente) # mesmo loot, bots e baus em todos os PCs
+	for b in bots: # bots completam a ilha (94)
+		b["vivo"] = true
+		b["vida"] = 100.0
+		b["escudo_bot"] = 0.0
+		b["corpo"].visible = true
+		b["corpo"].set_collision_layer(1)
+		b["corpo"].set_collision_mask(1)
+		b["corpo"].rotation_degrees = Vector3.ZERO
+	vida = 100.0
+	escudo = 0.0
+	abates = 0
+	armas_jogador = []
+	arma_atual = -1
+	dar_arma("piu", 0, []) # todo mundo comeca igual; loot melhor esta no chao
+	reserva = {"leve": 60, "pesada": 0, "cartucho": 0, "flecha": 0}
+	sincronizar_municao()
+	# humanos remotos nascem como bonecos com nome e skin de verdade
+	var ids = rede_sala.keys()
+	ids.sort()
+	for id in ids:
+		if id != rede_meu_id:
+			rede_criar_remoto(id)
+	fechar_painel_rede()
+	comecar()
+	# queda deterministica por posicao na sala (sem sorteio diferente)
+	var meu_indice = ids.find(rede_meu_id)
+	var pontos = [Vector2(-90, -40), Vector2(90, -80), Vector2(-70, 110), Vector2(110, 80)]
+	var ponto = pontos[meu_indice % pontos.size()]
+	jogador.translation = Vector3(ponto.x, 10.0 if rede_teste_modo != "" else 46.0, ponto.y)
+	caindo = true
+	velocidade_queda = -3.0
+	guarda_chuva.visible = true
+	adicionar_feed("LAN: %d humanos + %d bots na ilha. Boa sorte!" % [rede_sala.size(), bots.size()], COR_LIMA)
+	anunciar("Partida LAN comecou!")
+	rede_teste_flags["partida"] = true
+	if rede_modo == "host":
+		# bandagem de boas-vindas perto de cada queda (loot inicial justo)
+		for i in range(ids.size()):
+			var p = pontos[i % pontos.size()]
+			criar_item("bandagem", Vector3(p.x + 2.0, 0.55, p.y))
+			rpc("_rede_criar_item", "bandagem", Vector3(p.x + 2.0, 0.55, p.y), {})
+
+func rede_criar_remoto(id):
+	if rede_remotos.has(id):
+		return rede_remotos[id]
+	var dados = rede_sala.get(id, {"nome": "Jogador", "skin": "padrao"})
+	var corpo = pessoa(COR_LIMA, COR_ROXO_ESCURO)
+	corpo.set_meta("remoto", id)
+	add_child(corpo)
+	var arma = caixa(corpo, Vector3(0.48, 0.28, 0.5), Vector3(0.12, 0.16, 0.8), Color(0.13, 0.13, 0.16), false)
+	arma.name = "ArmaRemoto"
+	placa(corpo, Vector3(0, 2.15, 0), str(dados["nome"]), COR_LIMA, 46)
+	aplicar_skin(corpo, str(dados["skin"]))
+	corpo.translation = Vector3(0, 46, 0)
+	rede_remotos[id] = {"corpo": corpo, "nome": str(dados["nome"]), "skin": str(dados["skin"]),
+		"vida": 100.0, "escudo": 0.0, "vivo": true, "alvo_pos": corpo.translation,
+		"alvo_rot": 0.0, "arma_id": "piu", "raridade": 0, "abates": 0,
+		"ultimo_tiro": -9.0, "ultimo_estado": 0.0, "flash": 0.0}
+	return rede_remotos[id]
+
+# ----- sincronizacao de estado: 20x/s posicao, 10x/s mundo (95) -----
+func atualizar_rede(delta):
+	if rede_peer != null:
+		rede_peer.poll() # WebSocket so anda se a gente girar a manivela
+	if rede_teste_modo != "":
+		atualizar_rede_teste(delta)
+	if rede_modo == "" or not rede_partida:
+		return
+	# interpola bonecos (humanos remotos; e bots, se sou cliente)
+	for id in rede_remotos:
+		var r = rede_remotos[id]
+		if r["vivo"]:
+			r["corpo"].translation = r["corpo"].translation.linear_interpolate(
+				r["alvo_pos"], min(1.0, delta * 12.0))
+			r["corpo"].rotation.y = lerp_angle(r["corpo"].rotation.y, r["alvo_rot"], min(1.0, delta * 12.0))
+		if r["flash"] > 0:
+			r["flash"] -= delta
+			if r["flash"] <= 0 and r["vivo"]:
+				aplicar_skin(r["corpo"], r["skin"])
+	if rede_modo == "cliente":
+		for b in bots:
+			if b["vivo"] and b.has("alvo_rede"):
+				b["corpo"].translation = b["corpo"].translation.linear_interpolate(
+					b["alvo_rede"], min(1.0, delta * 10.0))
+				b["corpo"].rotation.y = lerp_angle(b["corpo"].rotation.y, b.get("rot_rede", 0.0), min(1.0, delta * 10.0))
+			if b["flash"] > 0:
+				b["flash"] -= delta
+				if b["flash"] <= 0 and b["vivo"]:
+					b["corpo"].get_node("Tronco").material_override = mat(b["cor"])
+	# mando meu estado 20x/s (sem confianca: perder um pacote nao trava)
+	rede_estado_timer -= delta
+	if rede_estado_timer <= 0 and jogando:
+		rede_estado_timer = 0.05
+		var arma_id = armas_jogador[arma_atual]["id"] if arma_atual >= 0 else ""
+		var rar = armas_jogador[arma_atual]["raridade"] if arma_atual >= 0 else 0
+		if rede_modo == "cliente":
+			rpc_unreliable_id(1, "_rede_estado", jogador.translation, jogador.rotation.y,
+				arma_id, rar, agachado)
+		else:
+			rpc_unreliable("_rede_estado_remoto", 1, jogador.translation, jogador.rotation.y,
+				vida, escudo, not rede_morto, arma_id, rar, agachado)
+	# host manda o mundo (bots + zona) 10x/s
+	if rede_modo == "host" and jogando:
+		rede_mundo_timer -= delta
+		if rede_mundo_timer <= 0:
+			rede_mundo_timer = 0.1
+			var estado_bots = []
+			for b in bots:
+				estado_bots.append([b["corpo"].translation, b["corpo"].rotation.y,
+					b["vida"], b["vivo"], b["arma_id"], b["raridade"]])
+			rpc_unreliable("_rede_estado_mundo", estado_bots,
+				[zona_raio, zona_alvo, zona_fase, zona_tempo, zona_encolhendo])
+		# bots tambem atiram nos humanos remotos perto (nao so no host)
+		rede_bot_tiro_timer -= delta
+		if rede_bot_tiro_timer <= 0:
+			rede_bot_tiro_timer = 0.4
+			rede_bots_atiram_remotos()
+
+func rede_bots_atiram_remotos():
+	var params = params_dificuldade()
+	for i in range(bots.size()):
+		var b = bots[i]
+		if not b["vivo"] or b["estado"] == "curar":
+			continue
+		for id in rede_remotos:
+			var r = rede_remotos[id]
+			if not r["vivo"]:
+				continue
+			var dist = b["corpo"].translation.distance_to(r["corpo"].translation)
+			if dist < 36.0 and b["reacao"] <= 0 and bot_enxerga(b, r["corpo"].translation + Vector3(0, 0.4, 0)):
+				b["corpo"].rotation.y = atan2(r["corpo"].translation.x - b["corpo"].translation.x,
+					r["corpo"].translation.z - b["corpo"].translation.z)
+				var boca = b["corpo"].translation + Vector3(0, 0.35, 0)
+				var destino = r["corpo"].translation + Vector3(rand_range(-1.5, 1.5), 0.4, rand_range(-1.5, 1.5))
+				tracante(boca, destino, RARIDADES[b["raridade"]]["cor"])
+				rpc_unreliable("_rede_tracante", boca, destino, RARIDADES[b["raridade"]]["cor"])
+				tocar_distancia("tiro", b["corpo"].translation, 0.82)
+				if randf() < params["acerto"]:
+					danificar_remoto(id, rand_range(params["dano"][0], params["dano"][1]),
+						0, b["nome"], b["corpo"].translation)
+				break
+
+master func _rede_estado(pos, rot_y, arma_id, raridade, agach):
+	# cliente -> host: host confere velocidade (anti-teleporte basico, 96)
+	var id = get_tree().get_rpc_sender_id()
+	if not rede_remotos.has(id):
+		rede_criar_remoto(id)
+	var r = rede_remotos[id]
+	if not r["vivo"]:
+		return
+	var agora = tempo_partida
+	var dt = max(0.016, agora - r["ultimo_estado"])
+	var dist = pos.distance_to(r["alvo_pos"])
+	if rede_partida and r["ultimo_estado"] > 0.0 and dist > 3.0 + dt * 42.0:
+		# andou rapido demais pra ser verdade: volta pro lugar valido
+		rpc_id(id, "_rede_corrigir_posicao", r["alvo_pos"])
+		return
+	r["ultimo_estado"] = agora
+	r["alvo_pos"] = pos
+	r["alvo_rot"] = rot_y
+	r["arma_id"] = str(arma_id)
+	r["raridade"] = clamp(int(raridade), 0, 4)
+	r["corpo"].scale.y = 0.74 if agach else 1.0
+	rede_atualizar_arma_remoto(r)
+	rede_teste_flags["estado_remoto"] = true
+	# repassa pros outros clientes (cliente so fala com o host)
+	for outro in rede_sala:
+		if outro != 1 and outro != id:
+			rpc_unreliable_id(outro, "_rede_estado_remoto", id, pos, rot_y,
+				r["vida"], r["escudo"], r["vivo"], arma_id, raridade, agach)
+
+remote func _rede_estado_remoto(id, pos, rot_y, vida_r, escudo_r, vivo_r, arma_id, raridade, agach):
+	if id == rede_meu_id:
+		return
+	if not rede_remotos.has(id):
+		rede_criar_remoto(id)
+	var r = rede_remotos[id]
+	r["alvo_pos"] = pos
+	r["alvo_rot"] = rot_y
+	r["vida"] = vida_r
+	r["escudo"] = escudo_r
+	r["arma_id"] = str(arma_id)
+	r["raridade"] = clamp(int(raridade), 0, 4)
+	r["corpo"].scale.y = 0.74 if agach else 1.0
+	rede_atualizar_arma_remoto(r)
+	if vivo_r and not r["vivo"]:
+		r["vivo"] = true
+		r["corpo"].visible = true
+	rede_teste_flags["estado_remoto"] = true
+
+func rede_atualizar_arma_remoto(r):
+	var arma = r["corpo"].get_node_or_null("ArmaRemoto")
+	if arma:
+		arma.visible = r["arma_id"] != ""
+		arma.material_override = mat(RARIDADES[r["raridade"]]["cor"])
+		arma.scale = Vector3(1, 1, 1.5 if r["arma_id"] == "olho" else 1.0)
+
+remote func _rede_corrigir_posicao(pos):
+	jogador.translation = pos
+	mostrar_msg("O host corrigiu sua posicao (rede engasgou?).")
+
+remote func _rede_estado_mundo(estado_bots, estado_zona):
+	if rede_modo != "cliente":
+		return
+	for i in range(min(estado_bots.size(), bots.size())):
+		var e = estado_bots[i]
+		var b = bots[i]
+		var vida_antes = b["vida"]
+		b["alvo_rede"] = e[0]
+		b["rot_rede"] = e[1]
+		b["vida"] = e[2]
+		b["arma_id"] = e[4]
+		b["raridade"] = e[5]
+		if e[3] and not b["vivo"]:
+			b["vivo"] = true
+			b["corpo"].visible = true
+			b["corpo"].set_collision_layer(1)
+			b["corpo"].set_collision_mask(1)
+		elif not e[3] and b["vivo"]:
+			b["vivo"] = false
+			b["corpo"].set_collision_layer(0)
+			b["corpo"].set_collision_mask(0)
+			mortos_anim.append({"corpo": b["corpo"], "tempo": 0.0, "cor": b["cor"]})
+			impacto(b["corpo"].translation + Vector3(0, 0.4, 0), Vector3.UP, "corpo")
+		elif e[3] and e[2] < vida_antes - 0.5:
+			b["corpo"].get_node("Tronco").material_override = mat_brilho(Color(1, 1, 1))
+			b["flash"] = 0.1
+	zona_raio = estado_zona[0]
+	zona_alvo = estado_zona[1]
+	zona_fase = estado_zona[2]
+	zona_tempo = estado_zona[3]
+	zona_encolhendo = estado_zona[4]
+	rede_teste_flags["mundo"] = true
+
+remote func _rede_tracante(de, ate, cor):
+	tracante(de, ate, cor)
+	tocar_distancia("tiro", de, 0.9)
+	legenda_som("[tiro]", de)
+
+# ----- dano autoritativo (95): so o host tira vida de alguem -----
+func danificar_remoto(id, dano, atacante_id, atacante_nome, origem = null):
+	if rede_modo != "host" or not rede_remotos.has(id):
+		return
+	var r = rede_remotos[id]
+	if not r["vivo"] or dano <= 0:
+		return
+	if r["escudo"] > 0:
+		var absorve = min(r["escudo"], dano)
+		r["escudo"] -= absorve
+		dano -= absorve
+	r["vida"] -= dano
+	r["corpo"].get_node("Tronco").material_override = mat_brilho(Color(1, 1, 1))
+	r["flash"] = 0.1
+	rpc_id(id, "_rede_minha_vida", r["vida"], r["escudo"], origem if origem != null else Vector3.ZERO, origem != null)
+	if r["vida"] <= 0:
+		r["vivo"] = false
+		r["corpo"].set_collision_layer(0)
+		r["corpo"].set_collision_mask(0)
+		mortos_anim.append({"corpo": r["corpo"], "tempo": 0.0, "cor": COR_LIMA})
+		impacto(r["corpo"].translation + Vector3(0, 0.4, 0), Vector3.UP, "corpo")
+		criar_item("caixa", Vector3(r["corpo"].translation.x, 0.55, r["corpo"].translation.z))
+		rpc("_rede_criar_item", "caixa", Vector3(r["corpo"].translation.x, 0.55, r["corpo"].translation.z), {})
+		var posicao = vivos_total() + 1
+		rpc_id(id, "_rede_voce_morreu", posicao, atacante_nome)
+		rpc("_rede_remoto_morreu", id, atacante_nome)
+		adicionar_feed("%s eliminou %s" % [atacante_nome, r["nome"]], COR_CORAL)
+		rpc("_rede_feed", "%s eliminou %s" % [atacante_nome, r["nome"]], COR_CORAL)
+		tocar("zim", -6)
+		if atacante_id == 1:
+			abates += 1
+			registrar_evento_missao("abates", 1)
+			rotulo_coleta.text = "VOCE ELIMINOU " + r["nome"] + "!"
+			coleta_timer = 2.2
+		elif atacante_id > 1 and rede_remotos.has(atacante_id):
+			rede_remotos[atacante_id]["abates"] += 1
+			rpc_id(atacante_id, "_rede_abate", r["nome"])
+		checar_top5()
+		rede_verificar_fim()
+
+remote func _rede_minha_vida(nova_vida, novo_escudo, origem, tem_origem):
+	var caiu = nova_vida < vida - 0.01
+	vida = max(0.0, nova_vida)
+	escudo = max(0.0, novo_escudo)
+	if caiu and not rede_morto:
+		tocar("dano", -7)
+		trauma = min(1.0, trauma + 0.45)
+		if tem_origem:
+			var para_o = origem - jogador.translation
+			var rel = atan2(-para_o.x, -para_o.z) - cam_yaw
+			var centro_t = get_viewport().get_visible_rect().size * 0.5
+			var raio_t = min(centro_t.x, centro_t.y) * 0.62
+			indicador_dano.rect_position = centro_t + Vector2(sin(rel), -cos(rel)) * raio_t - Vector2(32, 5)
+			indicador_dano.rect_rotation = rad2deg(rel)
+			dano_dir_timer = 0.7
+
+remote func _rede_voce_morreu(posicao, atacante_nome):
+	rede_morrer_local(posicao)
+	mostrar_msg("%s te eliminou. Assistindo ate o fim..." % atacante_nome)
+
+remote func _rede_remoto_morreu(id, atacante_nome):
+	if rede_remotos.has(id):
+		var r = rede_remotos[id]
+		r["vivo"] = false
+		r["corpo"].set_collision_layer(0)
+		r["corpo"].set_collision_mask(0)
+		mortos_anim.append({"corpo": r["corpo"], "tempo": 0.0, "cor": COR_LIMA})
+		impacto(r["corpo"].translation + Vector3(0, 0.4, 0), Vector3.UP, "corpo")
+
+remote func _rede_abate(nome_vitima):
+	abates += 1
+	registrar_evento_missao("abates", 1)
+	hitmarker_timer = 0.35
+	hitmarker.add_color_override("font_color", Color(1, 0.25, 0.2))
+	tocar("eliminacao", -4)
+	tocar("zim", -3)
+	rotulo_coleta.text = "VOCE ELIMINOU " + nome_vitima + "!"
+	coleta_timer = 2.2
+
+func rede_morrer_local(posicao):
+	if rede_morto:
+		return
+	rede_morto = true
+	rede_posicao_final = posicao
+	vida = 0.0
+	guarda_chuva.visible = false
+	caindo = false
+	jogador.set_collision_layer(0)
+	jogador.set_collision_mask(0)
+	mortos_anim.append({"corpo": jogador, "tempo": 0.0, "cor": COR_LIMA})
+	impacto(jogador.translation + Vector3(0, 0.4, 0), Vector3.UP, "corpo")
+	tocar("derrota", -6)
+	anunciar("Voce caiu! Posicao %d" % posicao)
+	mostrar_msg("Voce ficou em #%d. Assistindo o resto da partida..." % posicao)
+	if rede_modo == "host":
+		rede_verificar_fim()
+
+func rede_verificar_fim():
+	if rede_modo != "host" or not rede_partida or not jogando:
+		return
+	var humanos_vivos = []
+	if not rede_morto:
+		humanos_vivos.append(1)
+	for id in rede_remotos:
+		if rede_remotos[id]["vivo"]:
+			humanos_vivos.append(id)
+	var bots_vivos = 0
+	for b in bots:
+		if b["vivo"]:
+			bots_vivos += 1
+	if humanos_vivos.size() == 1 and bots_vivos == 0:
+		var vencedor = humanos_vivos[0]
+		var nome_v = rede_nome if vencedor == 1 else rede_remotos[vencedor]["nome"]
+		rpc("_rede_fim", vencedor, nome_v)
+		_rede_fim(vencedor, nome_v)
+	elif humanos_vivos.empty():
+		rpc("_rede_fim", 0, "os bots")
+		_rede_fim(0, "os bots")
+
+remote func _rede_fim(vencedor_id, nome_vencedor):
+	if not jogando:
+		return
+	var venci = vencedor_id == rede_meu_id
+	if not venci and rede_posicao_final == 0:
+		rede_posicao_final = max(2, vivos_total())
+	if venci:
+		rede_posicao_final = 1
+	adicionar_feed("Vencedor: " + nome_vencedor, COR_LIMA)
+	fim_de_partida(venci)
+
+# ----- pedidos do cliente que o host valida (tiro/loot/bau/cura/granada) -----
+master func _rede_pedido_tiro(origem, direcao, arma_id, raridade):
+	var id = get_tree().get_rpc_sender_id()
+	if not rede_partida or not rede_remotos.has(id) or not rede_remotos[id]["vivo"]:
+		return
+	if not ARMAS.has(str(arma_id)):
+		return
+	var r = rede_remotos[id]
+	var def = ARMAS[str(arma_id)]
+	# ritmo maximo da arma (anti metralhadora infinita) e origem perto do corpo
+	if tempo_partida - r["ultimo_tiro"] < def["intervalo"] * 0.8:
+		return
+	r["ultimo_tiro"] = tempo_partida
+	if origem.distance_to(r["corpo"].translation) > 10.5:
+		return # origem e a camera (7,2m atras); longe disso nao confia (96)
+	var dir = direcao.normalized()
+	if dir.length() < 0.5:
+		return
+	if rede_teste_modo != "":
+		print("ZIM_REDE_TESTE: host recebeu pedido tiro origem_dist=",
+			origem.distance_to(r["corpo"].translation), " dir=", dir,
+			" host_pos=", jogador.translation, " remoto_pos=", r["corpo"].translation)
+	ultimo_tiro_pos = r["corpo"].translation
+	ultimo_tiro_tempo = tempo_partida
+	var rar = clamp(int(raridade), 0, 4)
+	var balins = int(def.get("balins", 1))
+	var dano_total = 0.0
+	var cabeca_algum = false
+	var eliminou = ""
+	for balim in range(balins):
+		var esp = def["esp"] * 2.0
+		var d = (dir + Vector3(rand_range(-esp, esp), rand_range(-esp, esp), rand_range(-esp, esp))).normalized()
+		var destino = origem + d * def["alcance"]
+		var acerto = get_world().direct_space_state.intersect_ray(origem, destino, [r["corpo"]])
+		var ponto = acerto.get("position", destino)
+		if balim == 0:
+			tracante(origem, ponto, RARIDADES[rar]["cor"])
+			for outro in rede_sala:
+				if outro != 1 and outro != id:
+					rpc_unreliable_id(outro, "_rede_tracante", origem, ponto, RARIDADES[rar]["cor"])
+		if rede_teste_modo != "" and balim == 0:
+			print("ZIM_REDE_TESTE: raycast host acertou=",
+				acerto["collider"].name if acerto.has("collider") else "nada",
+				" ponto=", ponto)
+		if not acerto.has("collider"):
+			continue
+		var alvo = acerto["collider"]
+		var dist = origem.distance_to(ponto)
+		var queda = clamp(1.15 - dist / max(40.0, def["alcance"]), 0.35, 1.0)
+		if alvo.has_meta("bot"):
+			var i = int(alvo.get_meta("bot"))
+			var cabeca = ponto.y - bots[i]["corpo"].translation.y > 0.72
+			var dano = def["dano"] * RARIDADES[rar]["dano"] * queda * (1.8 if cabeca else 1.0)
+			dano_total += dano
+			cabeca_algum = cabeca_algum or cabeca
+			var estava_vivo = bots[i]["vivo"]
+			danificar_bot(i, dano, false, d)
+			if estava_vivo and not bots[i]["vivo"]:
+				eliminou = bots[i]["nome"]
+				r["abates"] += 1
+				rpc_id(id, "_rede_abate", eliminou)
+		elif alvo.has_meta("remoto"):
+			var rid = int(alvo.get_meta("remoto"))
+			if rid != id and rede_remotos.has(rid):
+				var cabeca2 = ponto.y - rede_remotos[rid]["corpo"].translation.y > 0.72
+				var dano2 = def["dano"] * RARIDADES[rar]["dano"] * queda * (1.8 if cabeca2 else 1.0)
+				dano_total += dano2
+				cabeca_algum = cabeca_algum or cabeca2
+				var estava = rede_remotos[rid]["vivo"]
+				danificar_remoto(rid, dano2, id, r["nome"], r["corpo"].translation)
+				if estava and not rede_remotos[rid]["vivo"]:
+					eliminou = rede_remotos[rid]["nome"]
+		elif alvo.has_meta("jogador"):
+			if not rede_morto:
+				var cabeca3 = ponto.y - jogador.translation.y > 0.72
+				var dano3 = def["dano"] * RARIDADES[rar]["dano"] * queda * (1.8 if cabeca3 else 1.0)
+				dano_total += dano3
+				cabeca_algum = cabeca_algum or cabeca3
+				danificar_jogador(dano3, r["corpo"].translation)
+				if rede_morto:
+					eliminou = rede_nome
+					r["abates"] += 1
+					rpc_id(id, "_rede_abate", eliminou)
+		elif alvo.has_meta("buggy"):
+			danificar_buggy(buggies[int(alvo.get_meta("buggy"))], def["dano"] * 0.8)
+	if dano_total > 0:
+		rede_teste_flags["tiro_cliente"] = dano_total
+		rpc_id(id, "_rede_confirmacao_tiro", dano_total, cabeca_algum, eliminou)
+
+remote func _rede_confirmacao_tiro(dano, cabeca, eliminou):
+	hitmarker_timer = 0.35 if eliminou != "" else 0.22
+	hitmarker.add_color_override("font_color",
+		Color(1, 0.25, 0.2) if eliminou != "" else (Color(1, 0.82, 0.25) if cabeca else Color(1, 1, 1)))
+	tocar("tic_cabeca" if cabeca else "tic", -5)
+	mostrar_dano(3000, dano, jogador.translation + Vector3(-sin(cam_yaw), 0.6, -cos(cam_yaw)) * 14.0, cabeca)
+	rede_teste_flags["tiro_confirmado"] = dano
+
+master func _rede_pedido_loot(indice):
+	var id = get_tree().get_rpc_sender_id()
+	if not rede_partida or indice < 0 or indice >= itens.size() or not rede_remotos.has(id):
+		return
+	var item = itens[indice]
+	if item["pego"] or not rede_remotos[id]["vivo"]:
+		return
+	if rede_remotos[id]["corpo"].translation.distance_to(item["no"].translation) > 4.5:
+		return # longe demais: host nao entrega (95/96)
+	item["pego"] = true
+	item["no"].visible = false
+	rpc_id(id, "_rede_ganhou_item", item["tipo"], item["dados"])
+	rpc("_rede_item_pego", indice)
+	rede_teste_flags["loot_concedido"] = true
+
+remote func _rede_ganhou_item(tipo, dados):
+	aplicar_item(tipo, dados)
+	rede_teste_flags["loot_recebido"] = true
+
+remote func _rede_item_pego(indice):
+	if indice >= 0 and indice < itens.size():
+		itens[indice]["pego"] = true
+		itens[indice]["no"].visible = false
+
+remote func _rede_criar_item(tipo, pos, dados):
+	criar_item(tipo, pos, dados)
+
+master func _rede_pedido_bau(indice):
+	var id = get_tree().get_rpc_sender_id()
+	if not rede_partida or indice < 0 or indice >= baus.size() or not rede_remotos.has(id):
+		return
+	var bau = baus[indice]
+	if bau["aberto"] or not rede_remotos[id]["vivo"]:
+		return
+	if rede_remotos[id]["corpo"].translation.distance_to(bau["no"].translation) > 5.0:
+		return
+	bau["aberto"] = true
+	tocar_distancia("bau", bau["no"].translation)
+	var base = bau["no"].translation
+	criar_item("arma", base + Vector3(1.6, 0.55, 0.8), arma_aleatoria(3))
+	criar_item("acessorio", base + Vector3(-1.6, 0.55, 0.8),
+		{"acessorio": ACESSORIOS.keys()[randi() % ACESSORIOS.size()]})
+	criar_item("kit", base + Vector3(0, 0.55, 1.9))
+	rpc("_rede_bau_aberto", indice)
+	for k in range(itens.size() - 3, itens.size()):
+		rpc("_rede_criar_item", itens[k]["tipo"], itens[k]["no"].translation, itens[k]["dados"])
+
+remote func _rede_bau_aberto(indice):
+	if indice >= 0 and indice < baus.size() and not baus[indice]["aberto"]:
+		baus[indice]["aberto"] = true
+		tocar_distancia("bau", baus[indice]["no"].translation)
+
+master func _rede_pedido_cura(tipo):
+	var id = get_tree().get_rpc_sender_id()
+	if not rede_remotos.has(id) or not rede_remotos[id]["vivo"]:
+		return
+	var r = rede_remotos[id]
+	# host aplica com teto; cliente nao inventa vida (95)
+	if tipo == "bandagem":
+		r["vida"] = min(100.0, r["vida"] + 25.0)
+	elif tipo == "kit":
+		r["vida"] = 100.0
+	elif tipo == "suco":
+		r["escudo"] = min(50.0, r["escudo"] + 25.0)
+	elif tipo == "escudo_cheio":
+		r["escudo"] = 50.0
+	else:
+		return
+	rpc_id(id, "_rede_minha_vida", r["vida"], r["escudo"], Vector3.ZERO, false)
+
+master func _rede_pedido_granada(tipo, origem, velocidade):
+	var id = get_tree().get_rpc_sender_id()
+	if not rede_partida or not rede_remotos.has(id) or not rede_remotos[id]["vivo"]:
+		return
+	if not GRANADAS.has(str(tipo)):
+		return
+	if origem.distance_to(rede_remotos[id]["corpo"].translation) > 5.0:
+		return
+	var no = esfera(self, origem, 0.3,
+		{"explosiva": Color(0.3, 0.55, 0.25), "fumaca": COR_ROXO,
+		"pimenta": Color(0.95, 0.25, 0.15), "gosma": Color(0.4, 0.95, 0.35)}[str(tipo)])
+	granadas_voando.append({"no": no, "tipo": str(tipo), "vel": velocidade, "tempo": 1.6,
+		"dono": "remoto", "dono_id": id, "dono_nome": rede_remotos[id]["nome"]})
+	for outro in rede_sala:
+		if outro != 1 and outro != id:
+			rpc_id(outro, "_rede_granada_visual", tipo, origem, velocidade)
+
+remote func _rede_granada_visual(tipo, origem, velocidade):
+	var no = esfera(self, origem, 0.3,
+		{"explosiva": Color(0.3, 0.55, 0.25), "fumaca": COR_ROXO,
+		"pimenta": Color(0.95, 0.25, 0.15), "gosma": Color(0.4, 0.95, 0.35)}.get(str(tipo), Color(0.3, 0.55, 0.25)))
+	granadas_voando.append({"no": no, "tipo": str(tipo), "vel": velocidade, "tempo": 1.6, "dono": "visual"})
+
+remote func _rede_drop(pos):
+	disparar_drop(pos)
+
+remote func _rede_sino():
+	tocar_sino(true)
+
+# ----- teste de rede com 2 instancias: --zim-rede-teste-host/cliente -----
+# Host hospeda, cliente entra em 127.0.0.1, host comeca, cliente pousa,
+# pega a bandagem de boas-vindas e atira no host; os dois conferem e saem.
+func atualizar_rede_teste(delta):
+	rede_teste_tempo += delta
+	if rede_teste_tempo > 45.0:
+		print("ZIM_REDE_TESTE_FALHOU papel=", rede_teste_modo, " flags=", rede_teste_flags,
+			" sala=", rede_sala.size(), " partida=", rede_partida, " vida=", vida)
+		get_tree().quit()
+		return
+	if rede_teste_modo == "host":
+		if not rede_partida and rede_sala.size() >= 2:
+			print("ZIM_REDE_TESTE: host viu cliente, comecando")
+			dificuldade = 0 # teste de rede, nao de sobrevivencia
+			rede_host_comecar()
+		if rede_partida and not rede_teste_flags.get("aproximou", false):
+			for id in rede_remotos:
+				if rede_remotos[id]["alvo_pos"].y < 3.0:
+					# teste: host pousa perto do cliente pro tiro ser possivel
+					jogador.translation = rede_remotos[id]["alvo_pos"] + Vector3(0, 0, 12)
+					caindo = false
+					guarda_chuva.visible = false
+					rede_teste_flags["aproximou"] = true
+		if rede_partida and rede_teste_flags.get("estado_remoto", false) \
+				and rede_teste_flags.get("loot_concedido", false) \
+				and rede_teste_flags.get("tiro_cliente", 0.0) > 0.0 and vida < 99.0:
+			print("ZIM_REDE_TESTE_HOST_OK sala=", rede_sala.size(),
+				" remotos=", rede_remotos.size(), " vida_host=", vida,
+				" bots=", bots.size(), " zona=", zona_raio)
+			get_tree().quit()
+	else:
+		if rede_partida and not caindo and not rede_teste_flags.get("agiu", false):
+			rede_teste_flags["agiu"] = true
+			# bandagem de boas-vindas fica a 2m da queda: pede pelo caminho real
+			var melhor = -1
+			var melhor_dist = 99.0
+			for i in range(itens.size()):
+				if itens[i]["tipo"] == "bandagem" and not itens[i]["pego"]:
+					var d = jogador.translation.distance_to(itens[i]["no"].translation)
+					if d < melhor_dist:
+						melhor_dist = d
+						melhor = i
+			print("ZIM_REDE_TESTE: cliente pousou em ", jogador.translation,
+				" bandagem a ", melhor_dist, "m")
+			if melhor >= 0:
+				rpc_id(1, "_rede_pedido_loot", melhor)
+		if rede_partida and rede_teste_flags.get("agiu", false) \
+				and rede_teste_flags.get("tiro_confirmado", 0.0) <= 0.0 \
+				and rede_teste_tempo > rede_teste_flags.get("proximo_tiro", 0.0) \
+				and rede_teste_flags.get("loot_recebido", false):
+			rede_teste_flags["proximo_tiro"] = rede_teste_tempo + 2.0
+			# mira no host (boneco remoto) e atira pelo caminho real do jogo
+			for id in rede_remotos:
+				var alvo = rede_remotos[id]["corpo"].translation + Vector3(0, 0.4, 0)
+				var para = alvo - jogador.translation
+				var para_cam = alvo - camera.translation # mira sai da camera (ombro)
+				cam_yaw = atan2(-para_cam.x, -para_cam.z)
+				cam_pitch = 0.18 # mira no peito do host (camera de ombro)
+				atualizar_camera(1.0)
+				tiro_cooldown = 0.0
+				espalhamento = 0.0
+				atirar()
+				rede_teste_flags["atirou"] = true
+				print("ZIM_REDE_TESTE: cliente atirou no host a ", para.length(), "m")
+		if rede_teste_flags.get("tiro_confirmado", 0.0) > 0.0 \
+				and rede_teste_flags.get("mundo", false) \
+				and rede_teste_flags.get("loot_recebido", false):
+			print("ZIM_REDE_TESTE_CLIENTE_OK sala=", rede_sala.size(),
+				" dano_confirmado=", rede_teste_flags["tiro_confirmado"],
+				" zona_recebida=", zona_raio, " bots=", bots.size(),
+				" remotos=", rede_remotos.size())
+			get_tree().quit()
