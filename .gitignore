@@ -1,0 +1,10 @@
+# Godot 3
+.import/
+export.cfg
+export_presets.cfg
+*.import
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
