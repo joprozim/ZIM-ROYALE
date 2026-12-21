@@ -171,3 +171,33 @@ da inicialização; a última linha diz onde parou. O zip traz também
 `ZIM-RUNNER-SEGURO.exe` (mesmo jogo, gráfico Baixo forçado, sem neve
 e sem música no início) só como diagnóstico: se o normal fechar,
 abra o SEGURO e envie o `zim-log.txt`.
+
+## Novidades desta leva (codigo)
+
+- **Historia**: o lobby ja e a cena — o personagem picha um Z no vagao
+  com lata de spray na mao. Ao clicar JOGAR, a Capivara Guarda,
+  zeladora dos trilhos, aparece apitando; ele se assusta e sai
+  correndo (pulavel). Telinha HISTORIA no lobby e em Configuracoes.
+- **Lobby limpo**: personagem equipado grande e central, capivara ao
+  lado. Graficos/musica/Natal sairam da tela principal e foram para
+  CONFIGURACOES. Botoes/paineis com textura, sombra e animacao de
+  hover/clique; transicoes suaves entre telas.
+- **Texturas por codigo** (128px, em cache): trem com grafite e
+  ferrugem leve, predios com janelas/tijolinho/grafite, brita, grama,
+  madeira, metal, vidro, placas, moedas com estrela, caixa misteriosa.
+- **Bug da rampa corrigido**: pular subindo a rampa nunca mata (graca
+  da rampa), mesmo com engasgo de frame no PC fraco. Teste em matriz
+  de 13 cenarios (velocidades/posicoes/trilhas/engasgos): 0 mortes.
+- **Palavra da estacao**: minimo 5 letras, troca a cada 5 dias
+  (palavras de Natal so em dezembro). O HUD mostra so as letras ja
+  coletadas; completar mostra selo verde e some ate a proxima.
+- **Novidades de runner** (originais): bolha elastica (escudo + pulo
+  alto), placa de impulso, estrela secreta no teto do trem (+1 de
+  multiplicador) e dronezinho fiscal para rolar por baixo.
+- **8 skates** com shape curvado, grafismo embaixo, trucks e rodas:
+  Madeira, Foguete, Gelo, Dourado, Grafite Neon, Capivara, do Noel e
+  Arco-Iris.
+- **Otimizacao**: cache de malhas/materiais/texturas, pool de itens
+  (moedas/barreiras/impulso/drone reaproveitam nos), menos nos por
+  segmento de cenario (188 -> 153) e camera sem desenhar alem da
+  neblina. Nenhum conteudo removido.

@@ -31,15 +31,21 @@ def vazio(nome, loc, pai=None):
     return o
 
 # ---------- primitivas lisas ----------
-def esfera(nome, loc, escala, material, seg=28, aneis=20, pai=None):
+def esfera(nome, loc, escala, material, seg=24, aneis=16, pai=None, rot=(0,0,0)):
+    if seg == 24 and aneis == 16:  # LOD por tamanho: detalhe pequeno, malha leve
+        m = max(escala)
+        if m < 0.04: seg, aneis = 12, 9
+        elif m < 0.075: seg, aneis = 18, 13
+        elif m < 0.13: seg, aneis = 20, 14
     bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=aneis, location=loc)
-    o = bpy.context.active_object; o.name = nome; o.scale = escala
+    o = bpy.context.active_object; o.name = nome; o.scale = escala; o.rotation_euler = rot
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     o.data.materials.append(material)
     for p in o.data.polygons: p.use_smooth = True
     if pai: parentar(o, pai)
     return o
 def caixa(nome, loc, escala, material, rot=(0,0,0), sub=2, pai=None):
+    if sub == 2 and max(escala) < 0.13: sub = 1  # peca pequena: subsurf leve
     bpy.ops.mesh.primitive_cube_add(location=loc)
     o = bpy.context.active_object; o.name = nome; o.scale = escala; o.rotation_euler = rot
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
@@ -51,7 +57,7 @@ def caixa(nome, loc, escala, material, rot=(0,0,0), sub=2, pai=None):
     for p in o.data.polygons: p.use_smooth = True
     if pai: parentar(o, pai)
     return o
-def tubo(nome, a, b, r1, r2, material, seg=28, pai=None):
+def tubo(nome, a, b, r1, r2, material, seg=18, pai=None):
     a = Vector(a); b = Vector(b); d = b-a
     bpy.ops.mesh.primitive_cone_add(vertices=seg, radius1=r1, radius2=r2, depth=d.length, location=(a+b)/2)
     o = bpy.context.active_object; o.name = nome
@@ -64,10 +70,10 @@ def tubo(nome, a, b, r1, r2, material, seg=28, pai=None):
 def curva(nome, pontos, raios, material, pai=None):
     # tubo afunilado por segmentos suaves (mecha de cabelo, rabo, tromba...)
     for i in range(len(pontos)-1):
-        tubo(nome, pontos[i], pontos[i+1], raios[i], raios[i+1], material, seg=20, pai=pai)
-        esfera(nome+"_j", pontos[i+1], (raios[i+1],)*3, material, seg=20, aneis=14, pai=pai)
+        tubo(nome, pontos[i], pontos[i+1], raios[i], raios[i+1], material, seg=14, pai=pai)
+        esfera(nome+"_j", pontos[i+1], (raios[i+1],)*3, material, pai=pai)
 def torus(nome, loc, maior, menor, material, rot=(0,0,0), escala=(1,1,1), pai=None):
-    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=10,
+    bpy.ops.mesh.primitive_torus_add(major_segments=26, minor_segments=8,
         major_radius=maior, minor_radius=menor, location=loc)
     o = bpy.context.active_object; o.name = nome; o.rotation_euler = rot; o.scale = escala
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
@@ -75,7 +81,7 @@ def torus(nome, loc, maior, menor, material, rot=(0,0,0), escala=(1,1,1), pai=No
     for p in o.data.polygons: p.use_smooth = True
     if pai: parentar(o, pai)
     return o
-def lathe(nome, perfil, material, seg=40, escala_y=0.78, pai=None, centro=(0,0)):
+def lathe(nome, perfil, material, seg=34, escala_y=0.78, pai=None, centro=(0,0)):
     verts = []; faces = []
     for r, z in perfil:
         for i in range(seg):
@@ -91,7 +97,7 @@ def lathe(nome, perfil, material, seg=40, escala_y=0.78, pai=None, centro=(0,0))
     if pai: parentar(o, pai)
     return o
 def disco(nome, loc, raio, esp, material, rot=(math.radians(90),0,0), pai=None):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=raio, depth=esp, location=loc, rotation=rot)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=30, radius=raio, depth=esp, location=loc, rotation=rot)
     o = bpy.context.active_object; o.name = nome; o.data.materials.append(material)
     for p in o.data.polygons: p.use_smooth = True
     if pai: parentar(o, pai)
@@ -117,9 +123,210 @@ def parte_da_base(c):
         return ('coxa_' if z > 0.36 else 'canela_') + lado
     return 'tronco'
 
+# ---------- rostos diferenciados (v2) ----------
+# Cada personagem tem formato de cabeca e tracos proprios: nao e o mesmo
+# rosto com roupa diferente. larg/alt/prof deformam a cabeca da base CC0;
+# queixo/mandibula/testa afinam ou alargam por altura.
+ROSTOS = {
+ 'zeca':    dict(larg=1.02, alt=1.00, queixo=0.95, olho=(0.118,0.058,0.072), sobr=(0.082,0.026,-6),
+                 nariz=(0.032,0.036), boca='aberta', boca_l=0.096, blush=1.0, orelha=0.052),
+ 'bia':     dict(larg=0.92, alt=1.04, queixo=0.80, testa=0.98, olho=(0.112,0.064,0.052), olho_incl=10,
+                 cilios=1.3, sobr=(0.080,0.013,-18), sobr_cor=(0.12,0.07,0.05), nariz=(0.044,0.026), narinas=True,
+                 boca='labios', boca_l=0.078, labio=(0.80,0.30,0.42), blush=0.7, orelha=0.046),
+ 'nina':    dict(larg=0.90, alt=1.05, queixo=0.76, olho=(0.116,0.060,0.034), olho_incl=14,
+                 cilios=1.0, sobr=(0.082,0.012,5), nariz=(0.024,0.028),
+                 boca='sorriso', boca_l=0.055, blush=0.0, orelha=0.042),
+ 'rafa':    dict(larg=1.06, alt=0.96, queixo=1.06, mandibula=1.10, olho=(0.120,0.050,0.046),
+                 palpebra=0.55, sobr=(0.084,0.028,-13), nariz=(0.037,0.044),
+                 boca='sorriso_lado', boca_l=0.082, dente='falha', sardas=0.7, blush=0.45, orelha=0.058),
+ 'capitao': dict(larg=1.10, alt=0.98, queixo=1.08, mandibula=1.14, olho=(0.126,0.044,0.040),
+                 sobr=(0.088,0.034,-8), sobr_cor=(0.55,0.48,0.42), nariz=(0.043,0.052), nariz_vermelho=True,
+                 boca='escondida', blush=0.35, orelha=0.068, rugas=True, barba='cheia'),
+ 'luna':    dict(larg=1.05, alt=0.97, queixo=0.88, olho=(0.114,0.064,0.080), cilios=1.2,
+                 sobr=(0.078,0.014,-16), nariz=(0.038,0.024), narinas=True,
+                 boca='labios', boca_l=0.072, labio=(0.72,0.32,0.36), blush=1.15, orelha=0.048),
+ 'zumbi':   dict(larg=0.92, alt=1.08, queixo=0.84, olho=(0.116,0.052,0.058), olho_assim=True,
+                 sobr=(0.080,0.020,16), nariz=(0.040,0.028), boca='torta', boca_l=0.080,
+                 olheira=True, blush=0.0, orelha=0.062),
+ 'rei':     dict(larg=1.08, alt=1.00, queixo=1.02, mandibula=1.12, olho=(0.122,0.046,0.042),
+                 sobr=(0.088,0.032,-22), nariz=(0.038,0.052), boca='seria', boca_l=0.070,
+                 blush=0.0, orelha=0.056, barba='pontuda'),
+ 'dj':      dict(larg=0.96, alt=1.03, queixo=0.90, olho=(0.114,0.052,0.050),
+                 sobr=(0.082,0.020,-10), sobr_cor=(0.08,0.06,0.05), nariz=(0.042,0.034), narinas=True,
+                 boca='sorriso', boca_l=0.084, dente='ouro', blush=0.0, orelha=0.050, barba='cavanhaque'),
+ 'lili':    dict(larg=0.94, alt=1.02, queixo=0.80, olho=(0.112,0.061,0.071), cilios=1.25,
+                 sobr=(0.078,0.014,-17), nariz=(0.026,0.030), boca='labios', boca_l=0.070,
+                 labio=(0.88,0.38,0.44), sardas=0.45, blush=1.0, orelha=0.046),
+ 'vampiro': dict(larg=0.88, alt=1.09, queixo=0.70, testa=0.96, olho=(0.110,0.056,0.040), olho_incl=16,
+                 sobr=(0.084,0.014,-26), nariz=(0.028,0.050), boca='sorriso', boca_l=0.078,
+                 olheira=True, blush=0.0, orelha=0.075, orelha_pontuda=True),
+ 'bombeira':dict(larg=1.00, alt=0.99, queixo=0.86, olho=(0.114,0.059,0.068), cilios=1.15,
+                 sobr=(0.078,0.015,-15), nariz=(0.027,0.031), boca='labios', boca_l=0.072,
+                 labio=(0.86,0.42,0.40), sardas=1.2, blush=1.15, orelha=0.048),
+}
+CFG = {}
+def rosto_cfg(cfg):
+    r = dict(larg=1.0, alt=1.0, prof=1.0, queixo=1.0, mandibula=1.0, testa=1.0,
+             olho=(0.115,0.056,0.070), olho_incl=0, cilios=0, palpebra=0, olho_assim=False,
+             sobr=(0.076,0.020,-9), sobr_cor=None, nariz=(0.030,0.034), narinas=False,
+             nariz_vermelho=False, boca='aberta', boca_l=0.094, labio=None, dente=None,
+             blush=1.0, sardas=0, olheira=False, rugas=False, orelha=0.052,
+             orelha_pontuda=False, barba=None)
+    r.update(ROSTOS.get(cfg['arquivo'], {})); return r
+
+def deformar_cabeca(obj, r):
+    # deforma a cabeca da base: largura/altura gerais + queixo/mandibula/testa
+    pontos = [(1.20, r['queixo']*0.92), (1.40, r['queixo']), (1.48, r['mandibula']),
+              (1.58, 1.0), (1.72, 1.0), (1.86, r['testa']), (2.05, r['testa'])]
+    def fator(z):
+        for i in range(len(pontos)-1):
+            z0, f0 = pontos[i]; z1, f1 = pontos[i+1]
+            if z0 <= z <= z1: return f0 + (f1-f0)*(z-z0)/(z1-z0)
+        return pontos[-1][1]
+    for v in obj.data.vertices:
+        x, y, z = v.co
+        if z > 1.20:
+            v.co.x = x * r['larg'] * fator(z)
+            v.co.y = y * r['prof']
+            v.co.z = 1.52 + (z-1.52) * r['alt']
+    obj.data.update()
+
+def desenhar_rosto(M, cabeca, cfg):
+    r = rosto_cfg(cfg); prof = r['prof']
+    sep, ol, oa = r['olho']; olho_z = 1.52 + (1.585-1.52)*r['alt']
+    sobr_l, sobr_e, sobr_a = r['sobr']
+    sobr_m = mat("sobrancelha", r['sobr_cor'], 0.4) if r['sobr_cor'] else M['cabelo']
+    for s in (-1, 1):
+        # orelha (tamanho/formato por personagem)
+        ex = s * 0.30 * r['larg']
+        if r['orelha_pontuda']:
+            tubo("orelha", (ex*0.92, 0.0, 1.54), (s*0.42*r['larg'], 0.02, 1.66),
+                 r['orelha']*0.85, 0.008, M['pele'], seg=16, pai=cabeca)
+        else:
+            esfera("orelha", (ex, 0.0, 1.55), (0.034, 0.048, r['orelha']), M['pele'], pai=cabeca)
+            esfera("orelha_dentro_r", (ex+s*0.022, -0.012, 1.55),
+                   (0.016, 0.026, r['orelha']*0.55), M['blush'], seg=14, aneis=10, pai=cabeca)
+        # olho: formato, inclinacao, iris; zumbi tem olhos assimetricos
+        el, ea, ez = ol, oa, olho_z
+        iris_m = M['iris']
+        if r['olho_assim']:
+            if s > 0: el, ea, ez = 0.062, 0.066, olho_z-0.045   # olho caido grande
+            else: el, ea, ez, iris_m = 0.038, 0.040, olho_z+0.012, mat("iris_zumbi",(0.85,0.75,0.20),0.15)
+        incl = math.radians(s * r['olho_incl'])
+        esfera("olho_branco", (s*sep, -0.252*prof, ez), (el, 0.034, ea), M['branco'],
+               pai=cabeca, rot=(0, 0, incl))
+        esfera("iris", (s*sep, -0.280*prof, ez+0.003), (el*0.73, 0.019, ea*0.77), iris_m,
+               pai=cabeca, rot=(0, 0, incl))
+        esfera("pupila", (s*sep, -0.294*prof, ez+0.007), (el*0.38, 0.010, ea*0.42), M['preto'],
+               pai=cabeca, rot=(0, 0, incl))
+        esfera("brilho", (s*sep-0.016, -0.302*prof, ez+ea*0.5), (0.011, 0.006, 0.011),
+               M['branco'], seg=12, aneis=8, pai=cabeca)
+        if r['palpebra']:  # palpebra caida / olho sonolento
+            esfera("palpebra", (s*sep, -0.262*prof, ez+ea*r['palpebra']),
+                   (el*1.08, 0.030, ea*0.62), M['pele'], pai=cabeca, rot=(0, 0, incl))
+            tubo("linha_palpebra", (s*sep-el, -0.288*prof, ez+ea*0.28),
+                 (s*sep+el, -0.288*prof, ez+ea*0.28), 0.007, 0.007, M['preto'], seg=8, pai=cabeca)
+        if r['cilios']:
+            for i in range(3):
+                cx = s*sep + s*el*(0.25+0.32*i)
+                tubo("cilios", (cx, -0.282*prof, ez+ea*0.82),
+                     (cx+s*0.020*r['cilios'], -0.292*prof, ez+ea*0.82+0.030*r['cilios']),
+                     0.006, 0.003, M['preto'], seg=6, pai=cabeca)
+        if r['olheira']:
+            esfera("olheira", (s*sep, -0.248*prof, ez-ea-0.018), (el*0.95, 0.020, 0.026),
+                   mat("olheira", (0.42, 0.30, 0.48), 0.6), pai=cabeca)
+        ang = sobr_a if not r['olho_assim'] else (sobr_a if s < 0 else -20)
+        caixa("sobrancelha", (s*(sep+0.005), -0.258*prof, olho_z+oa+0.048),
+              (sobr_l, 0.018, sobr_e), sobr_m, rot=(0, 0, s*math.radians(ang)), sub=1, pai=cabeca)
+        if r['blush']:
+            esfera("bochecha", (s*0.19*r['larg'], -0.208*prof, 1.468),
+                   (0.056*r['blush'], 0.026, 0.041*r['blush']), M['blush'], pai=cabeca)
+    if r['rugas']:
+        for i in range(2):
+            tubo("ruga_testa", (-0.11, -0.262*prof, 1.735+i*0.035),
+                 (0.11, -0.262*prof, 1.735+i*0.035), 0.006, 0.006,
+                 mat("pele_sombra", (0.72, 0.50, 0.38), 0.55), seg=8, pai=cabeca)
+    if r['sardas']:
+        sarda = mat("sardas", (0.55, 0.32, 0.18), 0.6)
+        pts = [(-0.16,1.50),(-0.12,1.53),(-0.08,1.50),(-0.04,1.535),(0.0,1.52),
+               (0.04,1.535),(0.08,1.50),(0.12,1.53),(0.16,1.50),(-0.14,1.47),(0.14,1.47)]
+        for x, z in pts[:int(len(pts)*min(1.0, r['sardas']))]:
+            esfera("sarda", (x*r['larg'], -0.272*prof, z), (0.009, 0.005, 0.009),
+                   sarda, seg=8, aneis=6, pai=cabeca)
+    # nariz: botao, largo achatado, grande, pontudo...
+    nl, na = r['nariz']
+    esfera("nariz", (0, -0.285*prof, 1.520), (nl, 0.026, na), M['pele'], pai=cabeca)
+    if r['nariz_vermelho']:
+        esfera("nariz_ponta", (0, -0.302*prof, 1.505), (nl*0.62, 0.016, na*0.5),
+               mat("nariz_vermelho", (0.88, 0.42, 0.34), 0.5), pai=cabeca)
+    if r['narinas']:
+        for s in (-1, 1):
+            esfera("narina_r", (s*nl*0.55, -0.300*prof, 1.500), (0.010, 0.007, 0.008),
+                   mat("narina", (0.30, 0.16, 0.12), 0.6), seg=10, aneis=8, pai=cabeca)
+    # boca por tipo
+    bl, bz, y = r['boca_l'], 1.420, -0.272*prof
+    tipo = r['boca']
+    if tipo == 'aberta':
+        esfera("boca_fundo", (0, -0.256*prof, bz), (bl, 0.030, 0.052), M['boca'], pai=cabeca)
+        caixa("dentes", (0, -0.284*prof, bz+0.026), (bl*0.70, 0.011, 0.017), M['branco'], sub=1, pai=cabeca)
+        esfera("lingua", (0, -0.280*prof, bz-0.024), (bl*0.53, 0.017, 0.022), M['lingua'], pai=cabeca)
+    elif tipo in ('sorriso', 'sorriso_lado', 'torta'):
+        sobe = 0.030 if tipo != 'torta' else 0.0
+        pts = []
+        for i in range(7):
+            t = -1 + i/3.0
+            zz = bz - 0.018 + sobe*t*t + (0.035*t if tipo in ('sorriso_lado', 'torta') else 0)
+            pts.append((t*bl, y - 0.012*(1-t*t), zz))
+        for i in range(6):
+            tubo("boca_sorriso", pts[i], pts[i+1], 0.013, 0.013, M['boca'], seg=10, pai=cabeca)
+        if r['dente'] == 'falha':
+            caixa("dente_falha", (0.028, y-0.008, bz-0.030), (0.020, 0.010, 0.020), M['branco'], sub=1, pai=cabeca)
+            caixa("dente_falha2", (-0.030, y-0.008, bz-0.038), (0.018, 0.010, 0.016), M['branco'], sub=1, pai=cabeca)
+        if r['dente'] == 'ouro':
+            caixa("dente_ouro", (0.030, y-0.010, bz-0.026), (0.020, 0.010, 0.022), M['ouro'], sub=1, pai=cabeca)
+        if tipo == 'torta':
+            for i, dx in enumerate((-0.045, -0.015, 0.018, 0.048)):
+                caixa("dente_torto", (dx, y-0.006, bz-0.030+dx*0.4), (0.013, 0.009, 0.020),
+                      M['branco'], rot=(0, 0, math.radians(-14+9*i)), sub=1, pai=cabeca)
+    elif tipo == 'labios':
+        labio_m = mat("labios", r['labio'] or (0.85, 0.40, 0.42), 0.35)
+        esfera("labio_cima", (0, y, bz+0.016), (bl, 0.024, 0.020), labio_m, pai=cabeca)
+        esfera("labio_baixo", (0, y-0.004, bz-0.020), (bl*0.82, 0.026, 0.024), labio_m, pai=cabeca)
+        tubo("boca_linha", (-bl*0.85, y-0.020, bz), (bl*0.85, y-0.020, bz),
+             0.006, 0.006, M['boca'], seg=8, pai=cabeca)
+        esfera("brilho_labio", (-bl*0.35, y-0.026, bz-0.024), (0.016, 0.006, 0.008),
+               M['branco'], seg=10, aneis=8, pai=cabeca)
+    elif tipo == 'seria':
+        tubo("boca_seria", (-bl, y, bz+0.006), (bl, y, bz+0.006), 0.010, 0.010, M['boca'], seg=10, pai=cabeca)
+        for s in (-1, 1):
+            tubo("boca_canto", (s*bl, y, bz+0.006), (s*(bl+0.018), y+0.006, bz-0.014),
+                 0.009, 0.007, M['boca'], seg=8, pai=cabeca)
+    # barba / bigode de adulto
+    if r['barba'] == 'cheia':
+        esfera("barba_cheia", (0, -0.13*prof, 1.36), (0.255*r['larg'], 0.17, 0.21), M['cabelo'], pai=cabeca)
+        for s in (-1, 1):
+            esfera("bigode", (s*0.075, -0.300*prof, 1.452), (0.082, 0.030, 0.034), M['cabelo'],
+                   pai=cabeca, rot=(0, 0, s*math.radians(-14)))
+            curva("barba_lateral", [(s*0.27*r['larg'], -0.05, 1.62), (s*0.26*r['larg'], -0.14, 1.44),
+                                    (s*0.18*r['larg'], -0.20, 1.30)], [0.055, 0.065, 0.045], M['cabelo'], pai=cabeca)
+        esfera("barba_grisalha", (0.07, -0.20*prof, 1.24), (0.11, 0.05, 0.08),
+               mat("grisalho", (0.62, 0.58, 0.54), 0.5), pai=cabeca)
+    elif r['barba'] == 'pontuda':
+        for s in (-1, 1):
+            curva("barba_lateral", [(s*0.26*r['larg'], -0.04, 1.60), (s*0.24*r['larg'], -0.16, 1.42),
+                                    (s*0.10, -0.22, 1.30)], [0.045, 0.055, 0.040], M['cabelo'], pai=cabeca)
+            esfera("bigode", (s*0.062, -0.292*prof, 1.458), (0.068, 0.026, 0.028), M['cabelo'],
+                   pai=cabeca, rot=(0, 0, s*math.radians(-10)))
+        tubo("barba_ponta", (0, -0.20*prof, 1.42), (0, -0.19*prof, 1.18), 0.115, 0.020, M['cabelo'], pai=cabeca)
+    elif r['barba'] == 'cavanhaque':
+        esfera("cavanhaque", (0, -0.235*prof, 1.345), (0.075, 0.045, 0.075), M['preto'], pai=cabeca)
+        for s in (-1, 1):
+            esfera("bigodinho", (s*0.055, -0.288*prof, 1.452), (0.058, 0.022, 0.022), M['preto'],
+                   pai=cabeca, rot=(0, 0, s*math.radians(-8)))
+
 def construir(cfg):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    MATS.clear()
+    MATS.clear(); CFG.clear(); CFG.update(cfg)
     C = cfg['cores']
     pele   = mat("pele", C['pele'], 0.42)
     camisa = mat("camisa", C['camisa'], 0.5)
@@ -188,6 +395,7 @@ def construir(cfg):
         me.materials.append(mat_parte[nome])
         for p in me.polygons: p.use_smooth = True
         parentar(o, pai_parte[nome])
+    deformar_cabeca(bpy.data.objects["cabeca_mesh"], rosto_cfg(cfg))
 
     # roupa: tronco, mangas, calcas, tenis
     lathe("camisa_tronco", [(0.01,0.58),(0.285,0.58),(0.31,0.66),(0.315,0.84),(0.30,1.02),(0.275,1.15),(0.21,1.23),(0.11,1.28),(0.01,1.29)], camisa, pai=tronco)
@@ -224,19 +432,9 @@ def construir(cfg):
         curva("alca", [(s*0.16,-0.12,1.23),(s*0.20,-0.225,1.05),(s*0.205,-0.24,0.88)], [0.030,0.030,0.030], moch, pai=tronco)
         caixa("fivela", (s*0.21,-0.255,0.92), (0.044,0.015,0.034), preto, sub=1, pai=tronco)
 
-    # rosto expressivo
-    if cfg.get('olhos') != 'visor':
-        for s in (-1,1):
-            esfera("olho_branco", (s*0.115,-0.252,1.585), (0.056,0.034,0.070), branco, pai=cabeca)
-            esfera("iris", (s*0.115,-0.280,1.588), (0.041,0.019,0.054), iris, pai=cabeca)
-            esfera("pupila", (s*0.115,-0.294,1.592), (0.021,0.010,0.029), preto, pai=cabeca)
-            esfera("brilho", (s*0.099,-0.302,1.622), (0.011,0.006,0.011), branco, seg=16, aneis=12, pai=cabeca)
-            caixa("sobrancelha", (s*0.12,-0.258,1.702), (0.076,0.018,0.020), cabelo, rot=(0,0,s*math.radians(-9)), pai=cabeca)
-            esfera("bochecha", (s*0.19,-0.208,1.468), (0.056,0.026,0.041), blush, pai=cabeca)
-        esfera("nariz", (0,-0.285,1.520), (0.030,0.026,0.034), pele, pai=cabeca)
-        esfera("boca_fundo", (0,-0.256,1.420), (0.094,0.030,0.052), boca_m, pai=cabeca)
-        caixa("dentes", (0,-0.284,1.446), (0.066,0.011,0.017), branco, sub=1, pai=cabeca)
-        esfera("lingua", (0,-0.280,1.396), (0.050,0.017,0.022), lingua, pai=cabeca)
+    # rosto expressivo diferenciado por personagem
+    if cfg.get('olhos') not in ('visor', 'especial'):
+        desenhar_rosto(M, cabeca, cfg)
 
     # cabelo + chapeu + extras por personagem
     cfg['vestir'](M, pivos, cfg)
@@ -249,10 +447,18 @@ def construir(cfg):
 
     for o in bpy.data.objects:
         if o.name.startswith(('gorro','cachecol')): o.hide_render = True
-    # decimate leve nas partes da base (visual preservado, arquivo leve)
+    # decimate por parte da base: tronco/braco/perna ficam sob a roupa (leve);
+    # cabeca preservada p/ o rosto, exceto onde uma casca cobre tudo
+    cabeca_coberta = cfg['arquivo'] in ('robo', 'alien', 'coelho', 'capivara_jogavel')
+    teto = {'cabeca_mesh': 700 if cabeca_coberta else 3000, 'tronco_mesh': 800,
+            'braco_esq_mesh': 600, 'braco_dir_mesh': 600,
+            'antebraco_esq_mesh': 1000, 'antebraco_dir_mesh': 1000,
+            'coxa_esq_mesh': 600, 'coxa_dir_mesh': 600,
+            'canela_esq_mesh': 800, 'canela_dir_mesh': 800}
     for o in list(bpy.data.objects):
-        if o.type=='MESH' and o.name.endswith('_mesh') and len(o.data.polygons) > 3800:
-            mod = o.modifiers.new("leve", 'DECIMATE'); mod.ratio = 3800.0/len(o.data.polygons)
+        limite = teto.get(o.name, 3800)
+        if o.type=='MESH' and o.name.endswith('_mesh') and len(o.data.polygons) > limite:
+            mod = o.modifiers.new("leve", 'DECIMATE'); mod.ratio = limite/len(o.data.polygons)
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.modifier_apply(modifier=mod.name)
     tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type=='MESH')
@@ -291,7 +497,10 @@ def exportar(cfg):
 # ---------- cabelo e chapeus ----------
 def cabelo_massa(M, cabeca, topo=1.68, escala=(0.345,0.32,0.33)):
     import bmesh
-    o = esfera("cabelo_massa", (0,0.06,topo), escala, M['cabelo'], seg=40, aneis=28, pai=cabeca)
+    r = rosto_cfg(CFG)  # acompanha largura/altura da cabeca deformada
+    topo = 1.52 + (topo-1.52)*r['alt']
+    escala = (escala[0]*r['larg'], escala[1]*r['prof'], escala[2]*r['alt'])
+    o = esfera("cabelo_massa", (0,0.06,topo), escala, M['cabelo'], seg=32, aneis=22, pai=cabeca)
     bm = bmesh.new(); bm.from_mesh(o.data)
     rem = [f for f in bm.faces
            if (o.matrix_world @ f.calc_center_median()).y < -0.15
@@ -312,17 +521,18 @@ def mechas_onduladas(M, cabeca):
               [0.055,0.048,0.024], M['cabelo_l'], pai=cabeca)
 def bone_virado(M, cabeca):
     import bmesh
-    o = esfera("bone_mesh", (0,0.045,1.85), (0.335,0.325,0.245), M['bone'], seg=40, aneis=28, pai=cabeca)
+    r = rosto_cfg(CFG); dz = (r['alt']-1.0)*0.33
+    o = esfera("bone_mesh", (0,0.045,1.85+dz), (0.335*r['larg'],0.325,0.245*r['alt']), M['bone'], seg=32, aneis=22, pai=cabeca)
     bm = bmesh.new(); bm.from_mesh(o.data)
-    rem = [f for f in bm.faces if (o.matrix_world @ f.calc_center_median()).z < 1.80]
+    rem = [f for f in bm.faces if (o.matrix_world @ f.calc_center_median()).z < 1.80+dz]
     bmesh.ops.delete(bm, geom=rem, context='FACES_ONLY'); bm.to_mesh(o.data); bm.free()
     sol = o.modifiers.new("espessura",'SOLIDIFY'); sol.thickness = 0.016
     bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier=sol.name)
-    caixa("bone_aba", (0,0.41,1.80), (0.20,0.17,0.018), M['bone'], rot=(math.radians(14),0,0), pai=cabeca)
-    caixa("bone_tira", (0,-0.285,1.845), (0.13,0.020,0.032), M['bone_d'], sub=1, pai=cabeca)
+    caixa("bone_aba", (0,0.41,1.80+dz), (0.20,0.17,0.018), M['bone'], rot=(math.radians(14),0,0), pai=cabeca)
+    caixa("bone_tira", (0,-0.285,1.845+dz), (0.13,0.020,0.032), M['bone_d'], sub=1, pai=cabeca)
     for i in range(5):
-        esfera("bone_furo", (-0.08+i*0.04,-0.308,1.845), (0.009,0.006,0.009), M['preto'], seg=12, aneis=8, pai=cabeca)
-    esfera("bone_botao", (0,0.045,2.09), (0.035,0.035,0.022), M['bone_d'], pai=cabeca)
+        esfera("bone_furo", (-0.08+i*0.04,-0.308,1.845+dz), (0.009,0.006,0.009), M['preto'], seg=12, aneis=8, pai=cabeca)
+    esfera("bone_botao", (0,0.045,2.09+dz), (0.035,0.035,0.022), M['bone_d'], pai=cabeca)
 def detalhes_moletom(M, tronco, logo=True):
     caixa("ziper", (0,-0.262,0.95), (0.016,0.012,0.27), M['camisa_d'], sub=1, pai=tronco)
     caixa("ziper_puxador", (0,-0.280,1.16), (0.020,0.010,0.045), M['metal'], sub=1, pai=tronco)
@@ -342,18 +552,31 @@ def v_zeca(M,p,cfg):
     torus("pulseira",P['mao_esq'].lerp(P['cotovelo_esq'],0.32),0.064,0.016,mat("pulseira",(0.05,0.62,0.28),0.5),rot=(math.radians(55),0,math.radians(-20)),pai=p['cotovelo_esq'])
     torus("pulseira2",P['mao_esq'].lerp(P['cotovelo_esq'],0.40),0.064,0.013,mat("pulseira_amarela",(0.98,0.80,0.10),0.5),rot=(math.radians(55),0,math.radians(-20)),pai=p['cotovelo_esq'])
 def v_bia(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.70)
-    for s in (-1,1):  # maria-chiquinha grafiteira
-        curva("chiquinha",[(s*0.26,0.02,1.86),(s*0.42,0.06,1.72),(s*0.44,0.08,1.50)],[0.085,0.075,0.045],M['cabelo'],pai=p['cabeca'])
-        esfera("xuxinha",(s*0.27,0.02,1.87),(0.045,)*3,M['acento'],pai=p['cabeca'])
-    mechas_onduladas(M,p['cabeca'])
+    cabelo_massa(M,p['cabeca'],topo=1.70,escala=(0.32,0.30,0.31))
+    for s in (-1,1):  # puffs cacheados grandes (volume feminino, nao mecha lisa)
+        for dx,dy,dz,rr in [(0,0,0,0.150),(0.07,0.03,0.09,0.115),(-0.05,-0.04,0.10,0.105),
+                            (0.09,-0.02,-0.07,0.110),(-0.02,0.07,-0.08,0.100),(0.03,-0.07,0.04,0.095)]:
+            esfera("puff_cacheado",(s*(0.37+dx),0.03+dy,1.82+dz),(rr,rr*0.92,rr),
+                   M['cabelo_l'] if dx>0.05 else M['cabelo'],seg=18,aneis=12,pai=p['cabeca'])
+        esfera("xuxinha",(s*0.27,0.02,1.86),(0.048,)*3,M['acento'],pai=p['cabeca'])
+        torus("brinco_argola",(s*0.285,0.0,1.44),0.042,0.009,M['ouro'],
+              rot=(0,math.radians(90),0),pai=p['cabeca'])
+    for i,x in enumerate([-0.18,-0.09,0.0,0.09,0.18]):  # franja cacheadinha
+        esfera("franja_cacheada",(x,-0.25,1.815),(0.05,0.04,0.05),
+               M['cabelo_l'] if i%2 else M['cabelo'],seg=16,aneis=12,pai=p['cabeca'])
     bone_virado(M,p['cabeca'])
     detalhes_moletom(M,p['tronco'],logo=False)
     caixa("spray",(0.30,0.30,0.86),(0.05,0.05,0.11),M['acento'],pai=p['tronco'])
     disco("spray_tampa",(0.30,0.30,0.99),0.045,0.05,M['metal'],rot=(0,0,0),pai=p['tronco'])
 def v_robo(M,p,cfg):
-    caixa("bone_mesh",(0,0,1.66),(0.30,0.27,0.30),M['bone'],pai=p['cabeca'])  # cabeca lata
-    caixa("visor",(0,-0.27,1.62),(0.21,0.03,0.085),M['preto'],pai=p['cabeca'])
+    caixa("bone_mesh",(0,0,1.66),(0.315,0.28,0.31),M['bone'],pai=p['cabeca'])  # cabeca lata quadrada
+    caixa("mandibula_metal",(0,-0.10,1.34),(0.24,0.20,0.075),M['metal'],pai=p['cabeca'])
+    disco("pescoco_metal",(0,0,1.30),0.13,0.12,M['metal'],rot=(0,0,0),pai=p['cabeca'])
+    for s in (-1,1):  # respiros laterais + parafuso na testa
+        for i in range(3):
+            caixa("respiro",(s*0.325,0.06,1.78-i*0.07),(0.012,0.09,0.018),M['metal'],sub=1,pai=p['cabeca'])
+        disco("parafuso_testa",(s*0.20,-0.285,1.86),0.028,0.02,M['metal'],pai=p['cabeca'])
+    caixa("visor",(0,-0.27,1.62),(0.22,0.03,0.09),M['preto'],pai=p['cabeca'])
     for s in (-1,1):
         esfera("olho_led",(s*0.10,-0.305,1.63),(0.038,0.016,0.038),mat("led",(0.25,0.95,1.0),0.15),pai=p['cabeca'])
         disco("orelha_parafuso",(s*0.315,0,1.60),0.07,0.05,M['metal'],rot=(0,math.radians(90),0),pai=p['cabeca'])
@@ -364,9 +587,12 @@ def v_robo(M,p,cfg):
     disco("peito_luz",(0,-0.30,1.02),0.085,0.03,mat("led",(0.25,0.95,1.0),0.15),pai=p['tronco'])
     torus("peito_anel",(0,-0.30,1.02),0.105,0.018,M['metal'],pai=p['tronco'])
 def v_nina(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.72)
+    cabelo_massa(M,p['cabeca'],topo=1.72,escala=(0.315,0.30,0.32))
+    caixa("franja_reta",(0,-0.255,1.815),(0.24,0.055,0.085),M['cabelo'],pai=p['cabeca'])  # franja reta lisa
+    for s in (-1,1):  # mechas laterais longas e retas ate o ombro (hime)
+        caixa("mecha_longa_lisa",(s*0.285,-0.10,1.58),(0.055,0.075,0.30),M['cabelo'],pai=p['cabeca'])
     curva("rabo_ninja",[(0,0.28,1.88),(0.10,0.44,1.66),(0.06,0.46,1.40)],[0.07,0.06,0.03],M['cabelo'],pai=p['cabeca'])
-    caixa("bone_mesh",(0,-0.19,1.42),(0.26,0.12,0.10),M['bone'],pai=p['cabeca'])  # mascara
+    esfera("bone_mesh",(0,-0.16,1.44),(0.275,0.17,0.145),M['bone'],pai=p['cabeca'])  # mascara cobre nariz/boca
     caixa("faixa",(0,-0.24,1.80),(0.30,0.10,0.055),M['acento'],pai=p['cabeca'])
     for s in (-1,1):
         curva("faixa_ponta",[(s*0.28,0.10,1.80),(s*0.42,0.30,1.66),(s*0.40,0.36,1.48)],[0.035,0.03,0.018],M['acento'],pai=p['cabeca'])
@@ -377,6 +603,8 @@ def v_rafa(M,p,cfg):
     for i,x in enumerate([-0.18,-0.06,0.06,0.18]):  # topete skatista
         curva("topete",[(x,-0.14,1.88),(x*1.2,-0.24,1.98),(x*1.35,-0.20,2.06)],[0.05,0.042,0.018],M['cabelo_l'] if i%2 else M['cabelo'],pai=p['cabeca'])
     bone_virado(M,p['cabeca']); detalhes_moletom(M,p['tronco'],logo=False)
+    caixa("curativo",(0.185,-0.245,1.50),(0.055,0.012,0.020),mat("curativo",(0.96,0.82,0.62),0.6),
+          rot=(0,0,math.radians(-24)),sub=1,pai=p['cabeca'])  # tombo de skate
     caixa("skate",(0.10,0.40,0.92),(0.11,0.035,0.42),M['acento'],rot=(0,math.radians(12),0),pai=p['tronco'])
     for dz in (-0.28,0.28):
         disco("roda_skate",(0.10,0.445,0.92+dz),0.045,0.04,M['branco'],rot=(0,math.radians(90),0),pai=p['tronco'])
@@ -385,7 +613,10 @@ def v_capitao(M,p,cfg):
     disco("bone_mesh",(0,0,1.90),0.30,0.10,M['bone'],rot=(0,0,0),pai=p['cabeca'])
     caixa("bone_aba_frente",(0,-0.32,1.86),(0.20,0.13,0.018),M['bone_d'],pai=p['cabeca'])
     disco("ancora",(0,-0.27,1.92),0.055,0.02,M['ouro'],pai=p['cabeca'])
-    curva("barba",[( -0.16,-0.20,1.44),(0,-0.27,1.34),(0.16,-0.20,1.44)],[0.07,0.085,0.07],M['cabelo'],pai=p['cabeca'])
+    # barba cheia de adulto vem de desenhar_rosto; aqui so costeletas grisalhas
+    for s in (-1,1):
+        caixa("costeleta",(s*0.32,0.02,1.66),(0.04,0.08,0.12),
+              mat("grisalho",(0.62,0.58,0.54),0.5),pai=p['cabeca'])
     for s in (-1,1):
         caixa("ombreira",(s*0.30,0,1.20),(0.11,0.13,0.045),M['ouro'],pai=p['tronco'])
     for i in range(3):
@@ -396,7 +627,14 @@ def v_luna(M,p,cfg):
     vidro.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value=0.28
     esfera("bone_mesh",(0,0,1.66),(0.40,0.39,0.40),vidro,pai=p['cabeca'])
     torus("capacete_anel",(0,0,1.34),0.30,0.05,M['branco'],escala=(1,0.92,1),pai=p['cabeca'])
-    cabelo_massa(M,p['cabeca'],topo=1.70,escala=(0.32,0.30,0.30))
+    cabelo_massa(M,p['cabeca'],topo=1.70,escala=(0.31,0.29,0.29))
+    for i in range(14):  # afro cacheado volumoso dentro do capacete
+        a = 2*math.pi*i/14; rr = 0.075 if i%2 else 0.062
+        esfera("cacheado_afro",(0.27*math.cos(a),0.05+0.24*math.sin(a),1.86+0.05*math.sin(2*a)),
+               (rr,rr,rr),M['cabelo_l'] if i%3==0 else M['cabelo'],seg=14,aneis=10,pai=p['cabeca'])
+    esfera("cacheado_topo",(0,0.02,1.98),(0.11,0.10,0.09),M['cabelo'],seg=16,aneis=12,pai=p['cabeca'])
+    for s in (-1,1):
+        esfera("brinco_estrela",(s*0.30,0.0,1.46),(0.030,0.014,0.030),M['ouro'],seg=10,aneis=8,pai=p['cabeca'])
     caixa("mochila_oxigenio",(0,0.34,0.98),(0.26,0.14,0.34),M['branco'],pai=p['tronco'])
     for s in (-1,1):
         disco("tanque",(s*0.13,0.47,1.0),0.085,0.42,M['metal'],rot=(0,0,0),pai=p['tronco'])
@@ -412,9 +650,16 @@ def v_zumbi(M,p,cfg):
     for i in range(4):  # costura na bochecha
         tubo("costura",(0.16,-0.27,1.52-i*0.045),(0.22,-0.27,1.50-i*0.045),0.008,0.008,M['preto'],seg=8,pai=p['cabeca'])
     caixa("remendo",( -0.14,-0.28,0.92),(0.09,0.02,0.09),M['acento'],rot=(0,0,math.radians(12)),pai=p['tronco'])
-    esfera("olho_caido",(0.115,-0.27,1.56),(0.045,0.02,0.045),M['branco'],pai=p['cabeca'])
+    for i in range(4):  # cicatriz costurada na testa
+        tubo("costura_testa",(-0.16+i*0.045,-0.272,1.80),(-0.145+i*0.045,-0.272,1.745),
+             0.007,0.007,M['preto'],seg=8,pai=p['cabeca'])
+    esfera("mancha_pele",(-0.20,-0.20,1.44),(0.055,0.024,0.065),
+           mat("mancha_zumbi",(0.38,0.55,0.34),0.6),pai=p['cabeca'])
 def v_rei(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.64)
+    cabelo_massa(M,p['cabeca'],topo=1.64,escala=(0.35,0.32,0.30))
+    for i,x in enumerate([-0.16,-0.08,0.0,0.08,0.16]):  # penteado para tras de adulto
+        curva("penteado_tras",[(x,-0.24,1.84),(x*1.15,-0.05,1.97),(x*1.2,0.22,1.86)],
+              [0.042,0.046,0.034],M['cabelo_l'] if i%2 else M['cabelo'],pai=p['cabeca'])
     disco("bone_mesh",(0,0,1.94),0.27,0.13,M['ouro'],rot=(0,0,0),pai=p['cabeca'])
     for i in range(8):
         a=2*math.pi*i/8
@@ -424,11 +669,28 @@ def v_rei(M,p,cfg):
     torus("gola_fofa",(0,0,1.26),0.24,0.075,M['branco'],escala=(1,0.85,1),pai=p['tronco'])
     disco("medalhao",(0,-0.29,1.06),0.07,0.025,M['ouro'],pai=p['tronco'])
 def v_coelho(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.64,escala=(0.33,0.30,0.29))
+    # cabeca de coelho de verdade (casca branca alongada cobre a base humana)
+    esfera("cabeca_coelho",(0,0.01,1.63),(0.325,0.30,0.355),M['pele'],seg=32,aneis=22,pai=p['cabeca'])
+    for s in (-1,1):  # bochechas peludas
+        esfera("bochecha_peluda",(s*0.24,-0.16,1.44),(0.11,0.09,0.11),M['pele'],pai=p['cabeca'])
+    esfera("focinho_coelho",(0,-0.27,1.44),(0.13,0.09,0.10),M['pele'],pai=p['cabeca'])
+    esfera("nariz_coelho",(0,-0.355,1.505),(0.042,0.022,0.028),mat("rosa",(0.96,0.50,0.60),0.4),pai=p['cabeca'])
+    tubo("boca_coelho",(0,-0.35,1.485),(0,-0.35,1.435),0.007,0.007,M['preto'],seg=8,pai=p['cabeca'])
     for s in (-1,1):
-        caixa("bone_mesh" if s<0 else "orelha_coelho",(s*0.14,0.02,2.18),(0.075,0.035,0.34),M['pele'],rot=(0,s*math.radians(8),0),pai=p['cabeca'])
-        caixa("orelha_dentro",(s*0.14,-0.025,2.18),(0.042,0.016,0.26),mat("rosa",(0.96,0.62,0.70),0.5),rot=(0,s*math.radians(8),0),pai=p['cabeca'])
-    caixa("dentes_coelho",(0,-0.30,1.36),(0.035,0.012,0.05),M['branco'],sub=1,pai=p['cabeca'])
+        esfera("olho_coelho",(s*0.135,-0.265,1.65),(0.052,0.028,0.075),M['iris'],pai=p['cabeca'])
+        esfera("pupila_coelho",(s*0.135,-0.29,1.65),(0.026,0.014,0.042),M['preto'],pai=p['cabeca'])
+        esfera("brilho_coelho",(s*0.12,-0.30,1.70),(0.012,0.006,0.012),M['branco'],seg=10,aneis=8,pai=p['cabeca'])
+        esfera("blush_coelho",(s*0.21,-0.24,1.50),(0.045,0.02,0.035),mat("rosa",(0.96,0.62,0.70),0.5),pai=p['cabeca'])
+        for i in range(3):  # bigodes
+            tubo("bigode_coelho",(s*0.10,-0.33,1.47-i*0.03),(s*0.32,-0.37,1.50-i*0.045),
+                 0.004,0.002,mat("bigode_cinza",(0.45,0.45,0.48),0.6),seg=6,pai=p['cabeca'])
+    caixa("orelha_coelho",(-0.14,0.02,2.22),(0.078,0.036,0.36),M['pele'],rot=(0,math.radians(-7),0),pai=p['cabeca'])
+    caixa("orelha_dentro",(-0.14,-0.028,2.22),(0.044,0.016,0.28),mat("rosa",(0.96,0.62,0.70),0.5),rot=(0,math.radians(-7),0),pai=p['cabeca'])
+    # outra orelha dobrada (charme + diferenca)
+    caixa("bone_mesh",(0.15,0.02,2.10),(0.078,0.036,0.24),M['pele'],rot=(0,math.radians(38),0),pai=p['cabeca'])
+    caixa("orelha_dobrada_dentro",(0.20,-0.028,2.02),(0.044,0.016,0.17),mat("rosa",(0.96,0.62,0.70),0.5),rot=(0,math.radians(38),0),pai=p['cabeca'])
+    caixa("dentes_coelho",(0,-0.335,1.375),(0.042,0.014,0.062),M['branco'],sub=1,pai=p['cabeca'])
+    tubo("dentes_risco",(0,-0.352,1.405),(0,-0.352,1.345),0.005,0.005,M['preto'],seg=6,pai=p['cabeca'])
     caixa("gravata",(0,-0.28,1.02),(0.045,0.02,0.20),M['acento'],pai=p['tronco'])
     esfera("rabo_pompom",(0,0.30,0.66),(0.09,)*3,M['branco'],pai=p['tronco'])
     caixa("maleta",(0.52,-0.03,0.42),(0.16,0.06,0.12),mat("couro",(0.35,0.20,0.10),0.5),pai=p['cotovelo_esq'])
@@ -442,18 +704,29 @@ def v_dj(M,p,cfg):
         disco("fone",(s*0.34,0,1.60),0.11,0.07,M['bone'],rot=(0,math.radians(90),0),pai=p['cabeca'])
         disco("fone_luz",(s*0.385,0,1.60),0.07,0.02,M['acento'],rot=(0,math.radians(90),0),pai=p['cabeca'])
     caixa("oculos_dj",(0,-0.28,1.60),(0.24,0.025,0.065),M['preto'],pai=p['cabeca'])
+    torus("brinco_dj",(-0.295,0.0,1.45),0.038,0.009,M['ouro'],rot=(0,math.radians(90),0),pai=p['cabeca'])
     disco("disco_vinil",(0,-0.29,0.94),0.11,0.02,M['preto'],pai=p['tronco'])
     disco("disco_centro",(0,-0.305,0.94),0.04,0.022,M['acento'],pai=p['tronco'])
 def v_lili(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.70)
-    curva("rabo_lutadora",[(0,0.26,1.86),(0.14,0.42,1.62),(0.10,0.44,1.36)],[0.085,0.07,0.04],M['cabelo'],pai=p['cabeca'])
+    cabelo_massa(M,p['cabeca'],topo=1.68,escala=(0.315,0.295,0.30))
+    curva("franja_lateral",[(-0.24,-0.20,1.88),(-0.05,-0.285,1.84),(0.20,-0.26,1.80)],
+          [0.055,0.060,0.040],M['cabelo'],pai=p['cabeca'])  # franja de lado feminina
+    for s in (-1,1):
+        curva("mecha_feminina",[(s*0.27,-0.12,1.82),(s*0.33,-0.10,1.60),(s*0.31,-0.05,1.42)],
+              [0.055,0.048,0.028],M['cabelo'],pai=p['cabeca'])
+    curva("rabo_lutadora",[(0,0.26,1.88),(0.16,0.44,1.64),(0.12,0.46,1.34)],[0.09,0.075,0.04],M['cabelo'],pai=p['cabeca'])
+    esfera("xuxinha_lili",(0,0.27,1.89),(0.05,)*3,M['acento'],pai=p['cabeca'])
+    caixa("curativo_lili",(-0.185,-0.235,1.52),(0.05,0.012,0.018),mat("curativo",(0.96,0.82,0.62),0.6),
+          rot=(0,0,math.radians(20)),sub=1,pai=p['cabeca'])
     caixa("bone_mesh",(0,-0.22,1.80),(0.29,0.09,0.06),M['bone'],pai=p['cabeca'])
     for lado in ('esq','dir'):
         esfera("luva_"+lado,P['mao_'+lado]+Vector((0,0,-0.06)),(0.105,0.105,0.115),M['acento'],pai=p['cotovelo_'+lado])
     torus("cinturao",(0,0,0.68),0.30,0.045,M['ouro'],escala=(1,0.78,1),pai=p['tronco'])
     disco("cinturao_placa",(0,-0.27,0.68),0.075,0.03,M['ouro'],pai=p['tronco'])
 def v_vampiro(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.72,escala=(0.34,0.31,0.32))
+    cabelo_massa(M,p['cabeca'],topo=1.74,escala=(0.315,0.30,0.33))
+    for s in (-1,1):  # cabelo liso escorrido dos lados do rosto estreito
+        caixa("cabelo_liso_lado",(s*0.265,-0.06,1.62),(0.05,0.08,0.27),M['cabelo'],pai=p['cabeca'])
     caixa("bone_mesh",(0,-0.24,1.84),(0.10,0.06,0.10),M['cabelo'],rot=(0,0,math.radians(45)),pai=p['cabeca'])  # bico viuva
     for s in (-1,1):
         tubo("presa",(s*0.05,-0.30,1.44),(s*0.05,-0.305,1.36),0.016,0.004,M['branco'],seg=10,pai=p['cabeca'])
@@ -461,17 +734,32 @@ def v_vampiro(M,p,cfg):
     caixa("capa_vampiro",(0,0.35,0.90),(0.36,0.045,0.46),M['bone_d'],pai=p['tronco'])
     disco("medalhao_vampiro",(0,-0.29,1.08),0.06,0.025,mat("rubi",(0.85,0.08,0.18),0.2),pai=p['tronco'])
 def v_alien(M,p,cfg):
-    esfera("cabeca_alien",(0,0,1.66),(0.36,0.33,0.36),M['pele'],pai=p['cabeca'])
+    esfera("cabeca_alien",(0,0,1.68),(0.355,0.325,0.39),M['pele'],seg=32,aneis=22,pai=p['cabeca'])
+    esfera("queixo_alien",(0,-0.06,1.36),(0.16,0.15,0.14),M['pele'],pai=p['cabeca'])  # queixo fino
+    for x,z in [(-0.20,1.88),(0.17,1.94),(0.24,1.76)]:  # manchas da pele
+        esfera("mancha_alien",(x,-0.20,z),(0.045,0.03,0.045),
+               mat("mancha_alien",(0.30,0.72,0.38),0.5),seg=14,aneis=10,pai=p['cabeca'])
+    tubo("boca_alien",(-0.055,-0.235,1.42),(0.055,-0.235,1.42),0.009,0.009,M['preto'],seg=8,pai=p['cabeca'])
     for s in (-1,1):
-        esfera("olho_alien",(s*0.14,-0.27,1.62),(0.085,0.035,0.115),M['preto'],pai=p['cabeca'])
+        esfera("narina_alien",(s*0.028,-0.26,1.50),(0.010,0.008,0.014),M['preto'],seg=10,aneis=8,pai=p['cabeca'])
+        esfera("olho_alien",(s*0.145,-0.265,1.64),(0.088,0.035,0.122),M['preto'],
+               pai=p['cabeca'],rot=(0,0,s*math.radians(18)))
         esfera("brilho_alien",(s*0.11,-0.305,1.68),(0.02,0.01,0.02),M['branco'],pai=p['cabeca'])
         curva("antena_alien",[(s*0.16,0,1.96),(s*0.26,0,2.16)],[0.018,0.014],M['pele'],pai=p['cabeca'])
         esfera("antena_ponta",(s*0.27,0,2.19),(0.045,)*3,M['acento'],pai=p['cabeca'])
     caixa("bone_mesh",(0,0,1.30),(0.20,0.16,0.05),M['bone'],pai=p['tronco'])  # gola traje
     disco("emblema_alien",(0,-0.30,1.02),0.075,0.025,M['acento'],pai=p['tronco'])
 def v_bombeira(M,p,cfg):
-    cabelo_massa(M,p['cabeca'],topo=1.66)
-    curva("rabo_bombeira",[(0.1,0.26,1.80),(0.24,0.40,1.58),(0.20,0.42,1.34)],[0.075,0.06,0.035],M['cabelo'],pai=p['cabeca'])
+    cabelo_massa(M,p['cabeca'],topo=1.66,escala=(0.335,0.31,0.31))
+    for i,x in enumerate([-0.16,-0.08,0.0,0.08,0.16]):  # franjinha ruiva sob o capacete
+        esfera("franja_ruiva",(x,-0.26,1.76),(0.052,0.04,0.05),
+               M['cabelo_l'] if i%2 else M['cabelo'],seg=14,aneis=10,pai=p['cabeca'])
+    for i in range(6):  # tranca lateral segmentada sobre o ombro
+        t = i/5.0
+        esfera("tranca",(0.30+0.05*math.sin(t*5.0),-0.16-0.05*t,1.62-0.42*t),
+               (0.062-0.02*t,0.055-0.015*t,0.062-0.02*t),
+               M['cabelo_l'] if i%2 else M['cabelo'],seg=16,aneis=12,pai=p['cabeca'])
+    esfera("xuxinha_tranca",(0.30,-0.22,1.16),(0.035,)*3,M['acento'],pai=p['cabeca'])
     esfera("bone_mesh",(0,0,1.84),(0.36,0.35,0.24),M['bone'],pai=p['cabeca'])
     disco("bone_aba_redonda",(0,0,1.78),0.42,0.035,M['bone'],rot=(0,0,0),pai=p['cabeca'])
     disco("distintivo",(0,-0.33,1.86),0.07,0.025,M['ouro'],pai=p['cabeca'])
@@ -479,38 +767,55 @@ def v_bombeira(M,p,cfg):
         torus("faixa_refletiva",(0,0,z),0.315,0.028,M['acento'],escala=(1,0.78,1),pai=p['tronco'])
     tubo("mangueira",(0.30,0.28,1.05),(0.34,0.30,0.72),0.045,0.045,mat("mangueira",(0.85,0.75,0.55),0.6),pai=p['tronco'])
 def v_capivara(M,p,cfg):
-    # capivara jogavel: focinho, orelhas, chapeu de guarda, colete
-    caixa("focinho",(0,-0.30,1.46),(0.17,0.13,0.13),mat("focinho",(0.72,0.52,0.34),0.55),pai=p['cabeca'])
+    # CAPIVARA de verdade: cabeca quadrada marrom cobre toda a base humana,
+    # focinho quadrado claro, olhos pequenos no alto, orelhas redondas,
+    # dentinhos e bigodes. Nada de rosto humano com chapeu.
+    pelo = mat("pelo_capivara",(0.55,0.36,0.20),0.65)
+    pelo_claro = mat("focinho",(0.78,0.58,0.38),0.6)
+    caixa("cabeca_capivara",(0,0.01,1.62),(0.335,0.30,0.325),pelo,pai=p['cabeca'])
+    caixa("focinho",(0,-0.315,1.47),(0.205,0.145,0.165),pelo_claro,pai=p['cabeca'])
+    caixa("queixo_capivara",(0,-0.26,1.315),(0.16,0.11,0.06),pelo_claro,pai=p['cabeca'])
     for s in (-1,1):
-        esfera("narina",(s*0.065,-0.425,1.50),(0.028,0.016,0.028),M['preto'],pai=p['cabeca'])
-        esfera("orelha_capivara",(s*0.24,0.02,1.90),(0.075,0.05,0.075),M['pele'],pai=p['cabeca'])
-        esfera("orelha_dentro_c",(s*0.24,-0.03,1.90),(0.045,0.025,0.045),mat("rosa",(0.96,0.62,0.70),0.5),pai=p['cabeca'])
-        for i in range(3):
-            tubo("bigode",(s*0.14,-0.40,1.46-i*0.035),(s*0.34,-0.44,1.44-i*0.04),0.005,0.003,M['preto'],seg=6,pai=p['cabeca'])
-    caixa("dentinhos",(0,-0.42,1.34),(0.045,0.014,0.055),M['branco'],sub=1,pai=p['cabeca'])
-    esfera("bone_mesh",(0,0.02,1.86),(0.34,0.33,0.20),M['bone'],pai=p['cabeca'])
-    caixa("bone_aba_guarda",(0,-0.36,1.80),(0.20,0.14,0.018),M['bone_d'],pai=p['cabeca'])
-    disco("distintivo_guarda",(0,-0.31,1.90),0.055,0.02,M['ouro'],pai=p['cabeca'])
+        esfera("narina",(s*0.075,-0.455,1.535),(0.032,0.018,0.030),M['preto'],pai=p['cabeca'])
+        # olho pequeno e redondo, alto e lateral (como capivara)
+        esfera("olho_capivara",(s*0.175,-0.30,1.70),(0.046,0.030,0.046),M['preto'],pai=p['cabeca'])
+        esfera("brilho_capivara",(s*0.16,-0.325,1.725),(0.013,0.007,0.013),M['branco'],seg=10,aneis=8,pai=p['cabeca'])
+        esfera("palpebra_capivara",(s*0.175,-0.285,1.755),(0.054,0.032,0.028),pelo,pai=p['cabeca'])
+        # orelha redonda pequena no topo, com interior rosa
+        esfera("orelha_capivara",(s*0.255,0.03,1.945),(0.085,0.055,0.085),pelo,pai=p['cabeca'])
+        esfera("orelha_dentro_c",(s*0.255,-0.025,1.945),(0.05,0.028,0.05),mat("rosa",(0.85,0.55,0.50),0.55),pai=p['cabeca'])
+        for i in range(3):  # bigodes
+            tubo("bigode",(s*0.17,-0.43,1.47-i*0.04),(s*0.40,-0.47,1.49-i*0.05),0.005,0.003,M['preto'],seg=6,pai=p['cabeca'])
+        esfera("bochecha_capivara",(s*0.26,-0.17,1.50),(0.075,0.06,0.09),pelo,pai=p['cabeca'])
+    tubo("boca_capivara",(-0.07,-0.45,1.40),(0.07,-0.45,1.40),0.008,0.008,M['preto'],seg=8,pai=p['cabeca'])
+    caixa("dentinhos",(0,-0.435,1.335),(0.052,0.016,0.065),M['branco'],sub=1,pai=p['cabeca'])
+    tubo("dentinhos_risco",(0,-0.455,1.37),(0,-0.455,1.30),0.005,0.005,M['preto'],seg=6,pai=p['cabeca'])
+    for i,x in enumerate([-0.10,0.0,0.10]):  # tufo de pelo no topo
+        curva("tufo_pelo",[(x,-0.05,1.94),(x*1.3,-0.02,2.05)],[0.035,0.014],pelo,pai=p['cabeca'])
+    # chapeu de guarda menor, entre as orelhas
+    esfera("bone_mesh",(0,0.03,1.95),(0.26,0.25,0.15),M['bone'],pai=p['cabeca'])
+    caixa("bone_aba_guarda",(0,-0.30,1.90),(0.17,0.13,0.018),M['bone_d'],pai=p['cabeca'])
+    disco("distintivo_guarda",(0,-0.235,1.98),0.05,0.02,M['ouro'],pai=p['cabeca'])
     torus("colete_faixa",(0,0,0.94),0.32,0.04,M['acento'],escala=(1,0.78,1),pai=p['tronco'])
     curva("rabo_capivara",[(0,0.28,0.66),(0.08,0.44,0.52)],[0.05,0.03],M['pele'],pai=p['tronco'])
 
 PERSONAGENS = [
  dict(arquivo="zeca", vestir=v_zeca, cores=dict(pele=(0.78,0.45,0.26),camisa=(0.15,0.76,0.09),calca=(0.06,0.18,0.40),bone=(0.92,0.09,0.08),mochila=(0.96,0.47,0.04),cabelo=(0.20,0.09,0.04),tenis=(0.92,0.10,0.09),acento=(0.98,0.80,0.10))),
- dict(arquivo="bia", vestir=v_bia, cores=dict(pele=(0.55,0.33,0.20),camisa=(0.98,0.55,0.10),calca=(0.55,0.20,0.75),bone=(0.10,0.85,0.75),mochila=(0.95,0.35,0.65),cabelo=(0.85,0.20,0.55),tenis=(0.20,0.90,0.50),acento=(0.10,0.85,0.75))),
+ dict(arquivo="bia", vestir=v_bia, cores=dict(pele=(0.40,0.23,0.14),camisa=(0.98,0.55,0.10),calca=(0.55,0.20,0.75),bone=(0.10,0.85,0.75),mochila=(0.95,0.35,0.65),cabelo=(0.85,0.20,0.55),tenis=(0.20,0.90,0.50),acento=(0.10,0.85,0.75),iris=(0.78,0.48,0.12))),
  dict(arquivo="robo", vestir=v_robo, olhos='visor', cores=dict(pele=(0.80,0.83,0.87),camisa=(0.65,0.70,0.75),calca=(0.40,0.45,0.50),bone=(0.85,0.20,0.20),mochila=(0.30,0.85,0.40),cabelo=(0.25,0.30,0.35),tenis=(0.85,0.20,0.20),acento=(0.30,0.90,1.00))),
- dict(arquivo="nina", vestir=v_nina, cores=dict(pele=(0.88,0.62,0.44),camisa=(0.16,0.16,0.24),calca=(0.12,0.12,0.20),bone=(0.16,0.16,0.24),mochila=(0.85,0.12,0.15),cabelo=(0.08,0.06,0.10),tenis=(0.16,0.16,0.24),acento=(0.85,0.12,0.15))),
- dict(arquivo="rafa", vestir=v_rafa, cores=dict(pele=(0.72,0.46,0.30),camisa=(0.98,0.80,0.12),calca=(0.20,0.45,0.85),bone=(0.12,0.12,0.16),mochila=(0.20,0.80,0.85),cabelo=(0.30,0.16,0.07),tenis=(0.12,0.12,0.16),acento=(0.95,0.35,0.65))),
- dict(arquivo="capitao", vestir=v_capitao, cores=dict(pele=(0.88,0.65,0.48),camisa=(0.15,0.45,0.95),calca=(0.90,0.90,0.92),bone=(0.08,0.15,0.40),mochila=(0.90,0.25,0.30),cabelo=(0.45,0.25,0.10),tenis=(0.98,0.55,0.15),acento=(0.98,0.80,0.16))),
- dict(arquivo="luna", vestir=v_luna, cores=dict(pele=(0.62,0.38,0.24),camisa=(0.92,0.93,0.96),calca=(0.85,0.87,0.92),bone=(0.92,0.93,0.96),mochila=(0.95,0.47,0.04),cabelo=(0.12,0.07,0.05),tenis=(0.85,0.20,0.20),acento=(0.15,0.45,0.95))),
+ dict(arquivo="nina", vestir=v_nina, cores=dict(pele=(0.94,0.73,0.56),camisa=(0.16,0.16,0.24),calca=(0.12,0.12,0.20),bone=(0.16,0.16,0.24),mochila=(0.85,0.12,0.15),cabelo=(0.08,0.06,0.10),tenis=(0.16,0.16,0.24),acento=(0.85,0.12,0.15),iris=(0.16,0.10,0.08))),
+ dict(arquivo="rafa", vestir=v_rafa, cores=dict(pele=(0.84,0.57,0.38),camisa=(0.98,0.80,0.12),calca=(0.20,0.45,0.85),bone=(0.12,0.12,0.16),mochila=(0.20,0.80,0.85),cabelo=(0.48,0.28,0.12),tenis=(0.12,0.12,0.16),acento=(0.95,0.35,0.65),iris=(0.30,0.55,0.25))),
+ dict(arquivo="capitao", vestir=v_capitao, cores=dict(pele=(0.93,0.68,0.52),camisa=(0.15,0.45,0.95),calca=(0.90,0.90,0.92),bone=(0.08,0.15,0.40),mochila=(0.90,0.25,0.30),cabelo=(0.45,0.25,0.10),tenis=(0.98,0.55,0.15),acento=(0.98,0.80,0.16),iris=(0.20,0.45,0.85))),
+ dict(arquivo="luna", vestir=v_luna, cores=dict(pele=(0.50,0.30,0.18),camisa=(0.92,0.93,0.96),calca=(0.85,0.87,0.92),bone=(0.92,0.93,0.96),mochila=(0.95,0.47,0.04),cabelo=(0.12,0.07,0.05),tenis=(0.85,0.20,0.20),acento=(0.15,0.45,0.95))),
  dict(arquivo="zumbi", vestir=v_zumbi, cores=dict(pele=(0.55,0.72,0.45),camisa=(0.45,0.30,0.65),calca=(0.25,0.30,0.28),bone=(0.30,0.30,0.34),mochila=(0.55,0.40,0.20),cabelo=(0.15,0.35,0.20),tenis=(0.35,0.35,0.38),acento=(0.85,0.75,0.30),iris=(0.85,0.75,0.20))),
  dict(arquivo="rei", vestir=v_rei, cores=dict(pele=(0.78,0.50,0.32),camisa=(0.55,0.18,0.75),calca=(0.85,0.12,0.15),bone=(0.85,0.12,0.15),mochila=(0.98,0.80,0.16),cabelo=(0.16,0.09,0.05),tenis=(0.35,0.20,0.10),acento=(0.98,0.80,0.16))),
- dict(arquivo="coelho", vestir=v_coelho, cores=dict(pele=(0.92,0.90,0.88),camisa=(0.14,0.14,0.20),calca=(0.14,0.14,0.20),bone=(0.92,0.90,0.88),mochila=(0.35,0.20,0.10),cabelo=(0.85,0.83,0.80),tenis=(0.10,0.10,0.12),acento=(0.85,0.12,0.15),iris=(0.85,0.25,0.35))),
- dict(arquivo="dj", vestir=v_dj, cores=dict(pele=(0.45,0.28,0.18),camisa=(0.12,0.12,0.30),calca=(0.16,0.16,0.24),bone=(0.12,0.12,0.16),mochila=(0.85,0.20,0.75),cabelo=(0.20,0.95,0.90),tenis=(0.20,0.95,0.90),acento=(0.95,0.35,0.85))),
- dict(arquivo="lili", vestir=v_lili, cores=dict(pele=(0.66,0.40,0.26),camisa=(0.85,0.12,0.20),calca=(0.95,0.95,0.96),bone=(0.85,0.12,0.20),mochila=(0.15,0.45,0.95),cabelo=(0.10,0.06,0.05),tenis=(0.85,0.12,0.20),acento=(0.85,0.12,0.20))),
- dict(arquivo="vampiro", vestir=v_vampiro, cores=dict(pele=(0.92,0.80,0.72),camisa=(0.20,0.12,0.30),calca=(0.12,0.10,0.16),bone=(0.45,0.08,0.14),mochila=(0.45,0.08,0.14),cabelo=(0.08,0.06,0.10),tenis=(0.10,0.08,0.12),acento=(0.85,0.08,0.18),iris=(0.85,0.10,0.15))),
+ dict(arquivo="coelho", vestir=v_coelho, olhos='especial', cores=dict(pele=(0.92,0.90,0.88),camisa=(0.14,0.14,0.20),calca=(0.14,0.14,0.20),bone=(0.92,0.90,0.88),mochila=(0.35,0.20,0.10),cabelo=(0.85,0.83,0.80),tenis=(0.10,0.10,0.12),acento=(0.85,0.12,0.15),iris=(0.85,0.25,0.35))),
+ dict(arquivo="dj", vestir=v_dj, cores=dict(pele=(0.36,0.21,0.13),camisa=(0.12,0.12,0.30),calca=(0.16,0.16,0.24),bone=(0.12,0.12,0.16),mochila=(0.85,0.20,0.75),cabelo=(0.20,0.95,0.90),tenis=(0.20,0.95,0.90),acento=(0.95,0.35,0.85))),
+ dict(arquivo="lili", vestir=v_lili, cores=dict(pele=(0.66,0.40,0.26),camisa=(0.85,0.12,0.20),calca=(0.95,0.95,0.96),bone=(0.85,0.12,0.20),mochila=(0.15,0.45,0.95),cabelo=(0.10,0.06,0.05),tenis=(0.85,0.12,0.20),acento=(0.85,0.12,0.20),iris=(0.15,0.60,0.35))),
+ dict(arquivo="vampiro", vestir=v_vampiro, cores=dict(pele=(0.95,0.86,0.80),camisa=(0.20,0.12,0.30),calca=(0.12,0.10,0.16),bone=(0.45,0.08,0.14),mochila=(0.45,0.08,0.14),cabelo=(0.08,0.06,0.10),tenis=(0.10,0.08,0.12),acento=(0.85,0.08,0.18),iris=(0.85,0.10,0.15))),
  dict(arquivo="alien", vestir=v_alien, olhos='visor', cores=dict(pele=(0.45,0.85,0.45),camisa=(0.55,0.58,0.65),calca=(0.40,0.43,0.50),bone=(0.55,0.58,0.65),mochila=(0.30,0.90,1.00),cabelo=(0.45,0.85,0.45),tenis=(0.85,0.88,0.92),acento=(0.30,0.90,1.00))),
- dict(arquivo="bombeira", vestir=v_bombeira, cores=dict(pele=(0.80,0.52,0.34),camisa=(0.85,0.45,0.10),calca=(0.25,0.25,0.30),bone=(0.92,0.15,0.10),mochila=(0.85,0.75,0.55),cabelo=(0.35,0.18,0.08),tenis=(0.15,0.15,0.18),acento=(0.98,0.85,0.20))),
- dict(arquivo="capivara_jogavel", vestir=v_capivara, cores=dict(pele=(0.62,0.42,0.26),camisa=(0.98,0.80,0.10),calca=(0.15,0.35,0.65),bone=(0.12,0.35,0.90),mochila=(0.20,0.70,0.35),cabelo=(0.62,0.42,0.26),tenis=(0.35,0.22,0.12),acento=(0.98,0.85,0.20))),
+ dict(arquivo="bombeira", vestir=v_bombeira, cores=dict(pele=(0.94,0.70,0.54),camisa=(0.85,0.45,0.10),calca=(0.25,0.25,0.30),bone=(0.92,0.15,0.10),mochila=(0.85,0.75,0.55),cabelo=(0.72,0.30,0.10),tenis=(0.15,0.15,0.18),acento=(0.98,0.85,0.20),iris=(0.15,0.55,0.65))),
+ dict(arquivo="capivara_jogavel", vestir=v_capivara, olhos='especial', cores=dict(pele=(0.62,0.42,0.26),camisa=(0.98,0.80,0.10),calca=(0.15,0.35,0.65),bone=(0.12,0.35,0.90),mochila=(0.20,0.70,0.35),cabelo=(0.62,0.42,0.26),tenis=(0.35,0.22,0.12),acento=(0.98,0.85,0.20))),
 ]
 
 if __name__ == "__main__":

@@ -32,12 +32,16 @@ var passe_comprado = false
 var passe_xp = 0
 var passe_resgatado = [] # niveis ja resgatados (1..20)
 var PRANCHAS = [
-	{"nome": "Prancha de Madeira", "preco": 0, "cor": Color(0.75, 0.5, 0.25), "acento": Color(0.95, 0.3, 0.25)},
-	{"nome": "Prancha Foguete", "preco": 400, "cor": Color(0.9, 0.25, 0.2), "acento": Color(1, 0.85, 0.2)},
-	{"nome": "Prancha Gelo", "preco": 700, "cor": Color(0.55, 0.85, 1), "acento": Color(1, 1, 1)},
-	{"nome": "Prancha Dourada", "preco": 1500, "cor": Color(0.99, 0.8, 0.2), "acento": Color(0.85, 0.12, 0.15)},
+	{"nome": "Skate de Madeira", "preco": 0, "cor": Color(0.78, 0.52, 0.26), "acento": Color(0.95, 0.3, 0.25), "desenho": "raio"},
+	{"nome": "Skate Foguete", "preco": 400, "cor": Color(0.9, 0.25, 0.2), "acento": Color(1, 0.85, 0.2), "desenho": "chama"},
+	{"nome": "Skate Gelo", "preco": 700, "cor": Color(0.55, 0.85, 1), "acento": Color(1, 1, 1), "desenho": "gelo"},
+	{"nome": "Skate Dourado", "preco": 1500, "cor": Color(0.99, 0.8, 0.2), "acento": Color(0.85, 0.12, 0.15), "desenho": "estrela"},
+	{"nome": "Skate Grafite Neon", "preco": 900, "cor": Color(0.14, 0.14, 0.24), "acento": Color(0.2, 0.95, 0.9), "desenho": "grafite"},
+	{"nome": "Skate Capivara", "preco": 1200, "cor": Color(0.55, 0.38, 0.22), "acento": Color(0.35, 0.75, 0.4), "desenho": "capivara"},
+	{"nome": "Skate do Noel", "preco": 1000, "cor": Color(0.85, 0.12, 0.18), "acento": Color(0.12, 0.55, 0.3), "desenho": "natal"},
+	{"nome": "Skate Arco-Iris", "preco": 1800, "cor": Color(0.6, 0.3, 0.95), "acento": Color(1, 0.85, 0.2), "desenho": "arcoiris"},
 ]
-var pranchas_compradas = [true, false, false, false]
+var pranchas_compradas = [true, false, false, false, false, false, false, false]
 var prancha_atual = -1 # -1 = nenhuma equipada
 var prancha_no = null
 var escudo_ativo = false
@@ -62,7 +66,38 @@ var ranking_local = [] # [{pontos, moedas, distancia, personagem}]
 var ultimo_resultado = {}
 var revives_corrida = 0
 var voo_tempo = 0.0
-var letras_coletadas = [] # palavra do dia: Z I M
+var bolha_tempo = 0.0 # bolha elastica: escudo + pulo mais alto
+var impulso_tempo = 0.0 # placa de impulso: velocidade extra breve
+var estrelas_corrida = 0 # estrelas secretas do teto: +1 multiplicador cada
+var bolha_no = null
+# Palavra da estacao: minimo 5 letras, troca a cada 5 dias. Natal so
+# em dezembro. letras_palavra guarda os INDICES ja coletados.
+var letras_palavra = []
+var palavra_atual_str = ""
+var palavra_periodo = -1
+var palavra_completa_periodo = -1
+var palavra_selo_tempo = 0.0
+var hud_palavra = null
+var lbl_lobby_palavra = null
+var lbl_power = null
+var tween_ui = null
+var config_ui = null
+var historia_ui = null
+var intro_ui = null
+var lbl_intro = null
+var intro_tempo = 0.0
+var intro_trem = null
+var vagao_lobby = null
+var grafite_z = null
+var spray_nevoa = null
+var intro_z = []
+var intro_apitou = false
+var spray_no = null
+# Graca da rampa: quem esta subindo (ou pulou subindo) NUNCA morre no
+# trem da rampa, mesmo com engasgo de frame no PC fraco.
+var rampa_graca = 0.0
+var rampa_trilha = -1
+var altura_rampa = 0.0
 var caixa_dia_resgatada = ""
 var conjunto_bonus_dia = "" # dia em que o bonus do conjunto ja foi dado
 var lbl_lobby_estrelas
@@ -173,7 +208,93 @@ func multiplicador_base():
 	return 1 + min(9, conjuntos_completos)
 
 func multiplicador_atual():
-	return multiplicador_base() * (2 if mult_tempo > 0 else 1)
+	return multiplicador_base() * (2 if mult_tempo > 0 else 1) + estrelas_corrida
+
+# ---------- Palavra da estacao (5+ letras, troca a cada 5 dias) ----------
+var PALAVRAS_GERAIS = ["CAPIVARA", "TRILHO", "FOGUETE", "MOEDAS", "CORRIDA", "ESTRELA", "SKATE", "GRAFITE", "JANELA", "PREDIO", "VIAGEM", "AVENTURA", "TESOURO", "MUSICA", "FUTEBOL", "CIDADE", "COMETA", "PLANETA", "PIRATA", "CASTELO", "FLORESTA", "MONTANHA", "INVERNO", "OUTONO", "FAROL", "PONTE", "ZELADORA", "APITO"]
+var PALAVRAS_NATAL = ["NATAL", "GORRINHO", "PRESENTE", "PINHEIRO", "BONECO", "LUZINHAS", "VELINHA", "FESTA", "BRILHO", "GUIRLANDA", "TRENZINHO", "CELEBRAR"]
+
+func _dias_desde_epoca(ano, mes, dia):
+	# Dias desde 1970-01-01 (algoritmo civil, sem depender de fuso).
+	var a = ano - (1 if mes <= 2 else 0)
+	var era = int(floor(float(a) / 400.0))
+	var yoe = a - era * 400
+	var mp = (mes + 9) % 12
+	var doy = int((153 * mp + 2) / 5) + dia - 1
+	var doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+	return era * 146097 + doe - 719468
+
+func periodo_palavra(data):
+	return int(floor(float(_dias_desde_epoca(data["year"], data["month"], data["day"])) / 5.0))
+
+func palavra_para_data(data):
+	var lista = PALAVRAS_NATAL if int(data["month"]) == 12 else PALAVRAS_GERAIS
+	return lista[periodo_palavra(data) % lista.size()]
+
+func atualizar_palavra():
+	var hoje = OS.get_date()
+	var periodo = periodo_palavra(hoje)
+	if periodo != palavra_periodo:
+		palavra_periodo = periodo
+		palavra_atual_str = palavra_para_data(hoje)
+		letras_palavra = []
+		palavra_selo_tempo = 0.0
+	atualizar_hud_palavra()
+	return palavra_atual_str
+
+func registrar_letra(indice):
+	# Retorna true se completou a palavra agora.
+	if palavra_completa_periodo == palavra_periodo:
+		return false
+	if not indice in letras_palavra:
+		letras_palavra.append(indice)
+	if letras_palavra.size() >= palavra_atual_str.length():
+		palavra_completa_periodo = palavra_periodo
+		palavra_selo_tempo = 4.0
+		atualizar_hud_palavra()
+		return true
+	atualizar_hud_palavra()
+	return false
+
+func letras_faltando():
+	var faltam = []
+	if palavra_completa_periodo == palavra_periodo:
+		return faltam
+	for i in range(palavra_atual_str.length()):
+		if not i in letras_palavra:
+			faltam.append(i)
+	return faltam
+
+func atualizar_hud_palavra():
+	if hud_palavra == null:
+		return
+	for filho in hud_palavra.get_children():
+		filho.queue_free()
+	if palavra_completa_periodo == palavra_periodo:
+		# Selo verde de completa; depois some ate a proxima palavra.
+		hud_palavra.visible = palavra_selo_tempo > 0.0
+		if hud_palavra.visible:
+			selo(hud_palavra, "PALAVRA COMPLETA!", Vector2(490, 92), Vector2(300, 48), Color(0.12, 0.65, 0.3), 28)
+		return
+	hud_palavra.visible = true
+	# SO as letras ja coletadas aparecem, cada uma no seu lugar; as que
+	# faltam ficam invisiveis (nem a letra, nem caixinha de dica).
+	var total = palavra_atual_str.length()
+	var inicio_x = 640.0 - total * 24.0
+	for i in range(total):
+		if i in letras_palavra:
+			var chip = painel_redondo(hud_palavra, Vector2(inicio_x + i * 48.0, 92), Vector2(42, 48), Color(0.12, 0.6, 0.95, 0.95), 12)
+			var l = rotulo(chip, palavra_atual_str[i], 34, Vector2(0, 2), Color(1, 1, 1), Label.ALIGN_CENTER)
+			l.rect_size = Vector2(42, 48)
+	if lbl_lobby_palavra:
+		if letras_palavra.empty():
+			lbl_lobby_palavra.text = "Colete as letras da palavra na pista! Troca a cada 5 dias."
+		else:
+			var pegas = ""
+			for i in range(total):
+				if i in letras_palavra:
+					pegas += palavra_atual_str[i]
+			lbl_lobby_palavra.text = "Letras da palavra: " + pegas + "  (" + str(letras_palavra.size()) + "/" + str(total) + ")"
 
 func formatar_numero(n):
 	var texto = str(int(n))
@@ -219,6 +340,14 @@ var teste_passo = 0
 var teste_tempo = 0.0
 var teste_min_y_teto = 99.0 # menor altura depois de chegar ao teto (teste da rampa)
 var teste_chegou_teto = false
+var teste_cenarios = []
+var teste_cen_idx = 0
+var teste_cen_fase = ""
+var teste_cen_rampa = null
+var teste_cen_trem = null
+var teste_cen_mortes = 0
+var teste_cen_resultados = []
+var teste_cen_hitch = false
 var foto_modo = false
 var natal = true # tema de Natal (dezembro); ligavel/desligavel no menu
 var decor_natal = []
@@ -249,11 +378,416 @@ func mat(cor):
 		mats[chave] = m
 	return mats[chave]
 
+# ---------- Texturas geradas por codigo (pequenas e reaproveitadas) ----------
+# Todas 128x128 (ou menos), geradas uma vez e guardadas em cache: o
+# jogo inteiro ganha desenho sem pesar no PC fraco nem baixar nada.
+var texturas = {}
+var mats_tex = {}
+
+func _img(largura, altura, cor):
+	var img = Image.new()
+	img.create(largura, altura, false, Image.FORMAT_RGBA8)
+	img.fill(cor)
+	return img
+
+var _solidos = {}
+
+func _ret(img, x, y, w, h, cor):
+	# Godot 3.3 nao tem Image.fill_rect: copia de uma imagem solida
+	# em cache (nativo e rapido), recortando nas bordas.
+	var chave = cor.to_html()
+	if not _solidos.has(chave):
+		var solido = Image.new()
+		solido.create(320, 320, false, Image.FORMAT_RGBA8)
+		solido.fill(cor)
+		_solidos[chave] = solido
+	var x0 = max(0, x)
+	var y0 = max(0, y)
+	var x1 = min(img.get_width(), x + w)
+	var y1 = min(img.get_height(), y + h)
+	if x1 > x0 and y1 > y0:
+		img.blit_rect(_solidos[chave], Rect2(0, 0, x1 - x0, y1 - y0), Vector2(x0, y0))
+
+func _linha(img, x0, y0, x1, y1, cor, esp = 3):
+	var passos = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+	for i in range(passos + 1):
+		var t = float(i) / float(passos)
+		var x = int(lerp(float(x0), float(x1), t))
+		var y = int(lerp(float(y0), float(y1), t))
+		_ret(img, x - esp / 2, y - esp / 2, esp, esp, cor)
+
+func _circulo(img, cx, cy, raio, cor):
+	for y in range(cy - raio, cy + raio + 1):
+		for x in range(cx - raio, cx + raio + 1):
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+				if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= raio * raio:
+					img.set_pixel(x, y, cor)
+
+func _salpicos(img, quantidade, cores, tam_max, semente):
+	var r = RandomNumberGenerator.new()
+	r.seed = semente
+	for i in range(quantidade):
+		var tam = r.randi_range(2, tam_max)
+		_ret(img, r.randi_range(0, img.get_width() - tam), r.randi_range(0, img.get_height() - tam), tam, tam, cores[r.randi() % cores.size()])
+
+func _fechar_textura(img):
+	var tex = ImageTexture.new()
+	tex.create_from_image(img, 7) # mipmaps + repetir + filtrar
+	return tex
+
+func textura(nome):
+	if texturas.has(nome):
+		return texturas[nome]
+	var img
+	match nome:
+		"brita":
+			img = _img(128, 128, Color(0.45, 0.42, 0.4))
+			_salpicos(img, 700, [Color(0.36, 0.34, 0.32), Color(0.55, 0.52, 0.48), Color(0.62, 0.58, 0.52), Color(0.3, 0.29, 0.28)], 6, 11)
+		"grama":
+			img = _img(128, 128, Color(0.3, 0.7, 0.34))
+			_salpicos(img, 500, [Color(0.24, 0.6, 0.28), Color(0.38, 0.8, 0.4), Color(0.45, 0.85, 0.42)], 5, 22)
+			var r = RandomNumberGenerator.new()
+			r.seed = 23
+			for i in range(160):
+				var x = r.randi_range(0, 126)
+				var y = r.randi_range(4, 127)
+				_linha(img, x, y, x + r.randi_range(-2, 2), y - r.randi_range(3, 7), Color(0.2, 0.55, 0.24), 2)
+		"madeira":
+			img = _img(128, 128, Color(0.5, 0.34, 0.19))
+			for faixa in range(4):
+				_ret(img, 0, faixa * 32, 128, 3, Color(0.34, 0.22, 0.12))
+				_ret(img, 0, faixa * 32 + 4, 128, 2, Color(0.62, 0.44, 0.26))
+			var r2 = RandomNumberGenerator.new()
+			r2.seed = 33
+			for i in range(46):
+				var y = r2.randi_range(2, 125)
+				_linha(img, r2.randi_range(0, 60), y, r2.randi_range(70, 127), y + r2.randi_range(-2, 2), Color(0.42, 0.28, 0.15), 2)
+			_salpicos(img, 60, [Color(0.38, 0.25, 0.13), Color(0.6, 0.42, 0.24)], 4, 34)
+		"metal":
+			img = _img(64, 64, Color(0.72, 0.75, 0.8))
+			for i in range(9):
+				_ret(img, 0, i * 8, 64, 2, Color(0.58, 0.62, 0.68))
+				_ret(img, 0, i * 8 + 3, 64, 1, Color(0.88, 0.9, 0.94))
+			_salpicos(img, 50, [Color(0.5, 0.42, 0.34), Color(0.62, 0.5, 0.38)], 3, 44)
+		"vidro":
+			img = _img(128, 128, Color(0.55, 0.78, 0.95))
+			for i in range(7):
+				_linha(img, -20 + i * 22, 128, 30 + i * 22, 0, Color(0.82, 0.93, 1.0), 7)
+			_ret(img, 0, 0, 128, 8, Color(0.2, 0.3, 0.42))
+			_ret(img, 0, 120, 128, 8, Color(0.2, 0.3, 0.42))
+			_ret(img, 60, 0, 8, 128, Color(0.2, 0.3, 0.42))
+		"perigo":
+			img = _img(128, 64, Color(0.98, 0.55, 0.08))
+			for i in range(6):
+				_linha(img, -30 + i * 32, 70, 10 + i * 32, -6, Color(1, 1, 1), 15)
+			_ret(img, 0, 0, 128, 5, Color(0.25, 0.22, 0.2))
+			_ret(img, 0, 59, 128, 5, Color(0.25, 0.22, 0.2))
+		"placa":
+			img = _img(128, 128, Color(0.16, 0.5, 0.92))
+			_ret(img, 6, 6, 116, 116, Color(1, 1, 1))
+			_ret(img, 14, 14, 100, 100, Color(0.16, 0.5, 0.92))
+			# Setas para baixo: abaixe-se!
+			for k in range(2):
+				var y = 30 + k * 42
+				_linha(img, 34, y, 64, y + 30, Color(1, 1, 1), 13)
+				_linha(img, 94, y, 64, y + 30, Color(1, 1, 1), 13)
+		"moeda":
+			img = _img(128, 128, Color(0.99, 0.78, 0.14))
+			img.lock()
+			_circulo(img, 64, 64, 58, Color(0.92, 0.62, 0.08))
+			_circulo(img, 64, 64, 50, Color(1, 0.85, 0.25))
+			img.unlock()
+			# Estrelinha no meio da moeda.
+			for i in range(5):
+				var ang = -PI / 2.0 + float(i) * TAU / 5.0
+				var ang2 = ang + TAU / 5.0
+				_linha(img, 64 + int(cos(ang) * 30), 64 + int(sin(ang) * 30), 64 + int(cos(ang2) * 30), 64 + int(sin(ang2) * 30), Color(0.9, 0.58, 0.06), 6)
+			_linha(img, 26, 96, 62, 26, Color(1, 0.96, 0.7), 8)
+		"caixa_misteriosa":
+			img = _img(128, 128, Color(0.55, 0.28, 0.9))
+			_salpicos(img, 90, [Color(0.48, 0.22, 0.8), Color(0.65, 0.38, 0.98)], 6, 55)
+			_ret(img, 54, 0, 20, 128, Color(0.98, 0.75, 0.15))
+			_ret(img, 0, 54, 128, 20, Color(0.98, 0.75, 0.15))
+			img.lock()
+			_circulo(img, 64, 64, 17, Color(1, 0.88, 0.3))
+			img.unlock()
+		"presente":
+			img = _img(128, 128, Color(0.85, 0.15, 0.2))
+			_salpicos(img, 70, [Color(0.75, 0.1, 0.16), Color(0.95, 0.25, 0.3)], 6, 66)
+			_ret(img, 56, 0, 16, 128, Color(1, 0.85, 0.25))
+			_ret(img, 0, 56, 128, 16, Color(1, 0.85, 0.25))
+		"impulso":
+			img = _img(128, 128, Color(0.1, 0.75, 0.85))
+			_ret(img, 0, 0, 128, 10, Color(0.08, 0.3, 0.45))
+			_ret(img, 0, 118, 128, 10, Color(0.08, 0.3, 0.45))
+			for k in range(3):
+				var y = 18 + k * 38
+				_linha(img, 24, y + 26, 64, y, Color(1, 1, 1), 14)
+				_linha(img, 104, y + 26, 64, y, Color(1, 1, 1), 14)
+		"telha":
+			img = _img(128, 128, Color(0.62, 0.3, 0.22))
+			for lin in range(6):
+				for col in range(6):
+					var desloc = 10 if lin % 2 == 0 else 0
+					_ret(img, col * 22 + desloc - 10, lin * 22, 19, 19, Color(0.7, 0.36, 0.26) if (lin + col) % 2 == 0 else Color(0.56, 0.27, 0.2))
+		_:
+			img = _img(64, 64, Color(1, 1, 1))
+	texturas[nome] = _fechar_textura(img)
+	return texturas[nome]
+
+func textura_trem(cor):
+	var chave = "trem_" + cor.to_html()
+	if texturas.has(chave):
+		return texturas[chave]
+	var img = _img(256, 128, cor)
+	# Paineis da lataria, rebites e faixa.
+	for x in range(0, 257, 64):
+		_ret(img, x, 0, 3, 128, cor.darkened(0.28))
+	_ret(img, 0, 18, 256, 4, cor.lightened(0.22))
+	_ret(img, 0, 96, 256, 14, Color(1, 1, 1))
+	_ret(img, 0, 110, 256, 18, cor.darkened(0.35))
+	var r = RandomNumberGenerator.new()
+	r.seed = 77
+	for i in range(28):
+		_ret(img, r.randi_range(4, 248), r.randi_range(4, 14) if i % 2 == 0 else r.randi_range(112, 122), 4, 4, cor.darkened(0.45))
+	# Grafite colorido original (rabisco com contorno e brilho).
+	var cores_g = [Color(0.15, 0.9, 0.9), Color(1, 0.85, 0.2), Color(0.95, 0.35, 0.8), Color(0.45, 0.95, 0.4)]
+	var base_x = r.randi_range(18, 60)
+	for k in range(3):
+		var cx = base_x + k * 58
+		var cor_g = cores_g[(k + r.randi() % 4) % 4]
+		img.lock()
+		_circulo(img, cx + 22, 62, 27, Color(0.12, 0.1, 0.2))
+		_circulo(img, cx + 22, 62, 22, cor_g)
+		_circulo(img, cx + 14, 52, 7, Color(1, 1, 1, 0.85))
+		img.unlock()
+		_linha(img, cx - 2, 88, cx + 46, 40, cor_g.lightened(0.25), 6)
+	# Ferrugem leve embaixo.
+	_salpicos(img, 130, [Color(0.5, 0.3, 0.16), Color(0.62, 0.4, 0.2), Color(0.4, 0.24, 0.13)], 5, 78)
+	for i in range(16):
+		var x = r.randi_range(0, 250)
+		_linha(img, x, r.randi_range(86, 100), x + r.randi_range(-3, 3), 127, Color(0.48, 0.3, 0.16, 0.8), 3)
+	texturas[chave] = _fechar_textura(img)
+	return texturas[chave]
+
+func textura_predio(cor):
+	var chave = "predio_" + cor.to_html()
+	if texturas.has(chave):
+		return texturas[chave]
+	var img = _img(192, 256, cor)
+	# Tijolinho discreto.
+	for y in range(0, 256, 16):
+		_ret(img, 0, y, 192, 2, cor.darkened(0.14))
+		for x in range(0, 192, 32):
+			_ret(img, x + (16 if (y / 16) % 2 == 0 else 0), y, 2, 16, cor.darkened(0.1))
+	# Janelas: umas acesas, outras com ceu, cortininha em algumas.
+	var r = RandomNumberGenerator.new()
+	r.seed = hash(chave)
+	for lin in range(5):
+		for col in range(3):
+			var x = 18 + col * 58
+			var y = 16 + lin * 44
+			_ret(img, x - 4, y - 4, 44, 38, Color(1, 1, 1))
+			var sorteio = r.randf()
+			var cor_j = Color(1, 0.88, 0.5) if sorteio < 0.35 else (Color(0.62, 0.82, 0.98) if sorteio < 0.8 else Color(0.3, 0.42, 0.58))
+			_ret(img, x, y, 36, 30, cor_j)
+			_linha(img, x + 4, y + 26, x + 20, y + 4, Color(1, 1, 1, 0.75), 5)
+			_ret(img, x + 16, y, 4, 30, Color(1, 1, 1))
+			if r.randf() < 0.4:
+				_ret(img, x, y, 12, 30, Color(0.95, 0.45, 0.55))
+	# Grafitezinho no terreo.
+	_linha(img, 12, 246, 60, 228, Color(0.15, 0.9, 0.9), 7)
+	_linha(img, 60, 228, 104, 246, Color(1, 0.85, 0.2), 7)
+	_linha(img, 104, 246, 150, 230, Color(0.95, 0.35, 0.8), 7)
+	_salpicos(img, 70, [cor.darkened(0.18), cor.lightened(0.12)], 5, 88)
+	texturas[chave] = _fechar_textura(img)
+	return texturas[chave]
+
+func textura_skate(dados):
+	var chave = "skate_" + dados["desenho"]
+	if texturas.has(chave):
+		return texturas[chave]
+	var cor = dados["cor"]
+	var acento = dados["acento"]
+	var img = _img(128, 256, cor)
+	# Faixas e brilho de verniz.
+	_ret(img, 0, 0, 14, 256, cor.darkened(0.3))
+	_ret(img, 114, 0, 14, 256, cor.darkened(0.3))
+	_linha(img, 26, 256, 58, 0, Color(1, 1, 1, 0.35), 16)
+	match dados["desenho"]:
+		"raio":
+			_linha(img, 76, 18, 44, 118, acento, 22)
+			_linha(img, 44, 118, 82, 118, acento, 22)
+			_linha(img, 82, 118, 40, 238, acento, 22)
+		"chama":
+			img.lock()
+			for i in range(5):
+				_circulo(img, 64, 205 - i * 38, 34 - i * 5, Color(1, 0.55 - i * 0.07, 0.12))
+			_circulo(img, 64, 120, 16, Color(1, 0.9, 0.4))
+			img.unlock()
+		"gelo":
+			for i in range(7):
+				var y = 24 + i * 34
+				_linha(img, 20, y, 108, y + 18, Color(1, 1, 1, 0.9), 5)
+				_linha(img, 108, y, 20, y + 18, Color(0.75, 0.92, 1, 0.9), 5)
+		"estrela":
+			for i in range(5):
+				var ang = -PI / 2.0 + float(i) * TAU / 5.0
+				var ang2 = ang + TAU / 5.0
+				_linha(img, 64 + int(cos(ang) * 44), 128 + int(sin(ang) * 44), 64 + int(cos(ang2) * 44), 128 + int(sin(ang2) * 44), acento, 13)
+			img.lock()
+			_circulo(img, 64, 128, 13, acento)
+			img.unlock()
+		"grafite":
+			var cores_g = [Color(0.2, 0.95, 0.9), Color(0.95, 0.2, 0.85), Color(1, 0.85, 0.2)]
+			for k in range(3):
+				img.lock()
+				_circulo(img, 64, 52 + k * 76, 34, Color(0.05, 0.05, 0.1))
+				_circulo(img, 64, 52 + k * 76, 28, cores_g[k])
+				_circulo(img, 52, 40 + k * 76, 8, Color(1, 1, 1, 0.9))
+				img.unlock()
+		"capivara":
+			img.lock()
+			_circulo(img, 64, 128, 42, Color(0.68, 0.5, 0.32))
+			_circulo(img, 40, 92, 13, Color(0.55, 0.38, 0.22))
+			_circulo(img, 88, 92, 13, Color(0.55, 0.38, 0.22))
+			_circulo(img, 50, 122, 6, Color(0.12, 0.09, 0.06))
+			_circulo(img, 78, 122, 6, Color(0.12, 0.09, 0.06))
+			_circulo(img, 64, 148, 12, Color(0.45, 0.3, 0.18))
+			img.unlock()
+			_linha(img, 20, 222, 108, 222, acento, 10)
+		"natal":
+			for i in range(3):
+				_linha(img, 64, 34 + i * 62, 26, 92 + i * 62, acento, 30)
+				_linha(img, 64, 34 + i * 62, 102, 92 + i * 62, acento, 30)
+			img.lock()
+			for i in range(9):
+				_circulo(img, 34 + (i % 3) * 30, 60 + i * 20, 8, [Color(1, 0.85, 0.25), Color(0.35, 0.7, 1), Color(0.95, 0.45, 0.9)][i % 3])
+			img.unlock()
+		"arcoiris":
+			var cores_a = [Color(0.95, 0.25, 0.25), Color(0.98, 0.6, 0.12), Color(1, 0.9, 0.25), Color(0.3, 0.85, 0.4), Color(0.25, 0.6, 0.98), Color(0.62, 0.3, 0.95)]
+			for i in range(6):
+				_ret(img, 0, i * 43, 128, 43, cores_a[i])
+			img.lock()
+			_circulo(img, 38, 52, 22, Color(1, 1, 1))
+			_circulo(img, 92, 208, 24, Color(1, 1, 1))
+			img.unlock()
+		_:
+			_ret(img, 24, 24, 80, 208, acento)
+	texturas[chave] = _fechar_textura(img)
+	return texturas[chave]
+
+func textura_ui(nome, raio):
+	# Botao/painel com profundidade: gradiente, brilho em cima, sombra
+	# embaixo, borda e listrinhas discretas. Tingida pela cor do botao.
+	if texturas.has(nome):
+		return texturas[nome]
+	var tam = 128
+	var img = _img(tam, tam, Color(0, 0, 0, 0))
+	img.lock()
+	for y in range(tam):
+		for x in range(tam):
+			var dx = max(raio - x, x - (tam - 1 - raio))
+			var dy = max(raio - y, y - (tam - 1 - raio))
+			var fora = 0.0
+			if dx > 0 and dy > 0:
+				fora = sqrt(float(dx * dx + dy * dy)) - raio
+			elif dx > 0:
+				fora = dx
+			elif dy > 0:
+				fora = dy
+			if fora > 0.5:
+				continue
+			var t = float(y) / float(tam - 1)
+			var brilho = lerp(1.18, 0.78, t)
+			if y < 14:
+				brilho += 0.22 * (1.0 - float(y) / 14.0)
+			if (x + y) % 26 < 3:
+				brilho += 0.045
+			if fora > -6.0:
+				brilho *= 0.52
+			elif fora > -9.0:
+				brilho *= 0.82
+			var alfa = clamp(0.5 - fora, 0.0, 1.0)
+			img.set_pixel(x, y, Color(brilho, brilho, brilho, alfa))
+	img.unlock()
+	var tex = ImageTexture.new()
+	tex.create_from_image(img, 4) # so filtrar: UI nao repete
+	texturas[nome] = tex
+	return tex
+
+func mat_tex(chave, tex, cor = Color(1, 1, 1), uv = Vector3.ONE):
+	var id = chave + "|" + cor.to_html() + "|" + str(uv)
+	if not mats_tex.has(id):
+		var m = SpatialMaterial.new()
+		m.albedo_texture = tex
+		m.albedo_color = cor
+		m.uv1_scale = uv
+		m.roughness = 0.85
+		mats_tex[id] = m
+	return mats_tex[id]
+
+func caixa_tex(pai, pos, tam, chave, tex, cor = Color(1, 1, 1), uv = Vector3.ONE):
+	var mi = MeshInstance.new()
+	mi.mesh = _malha_caixa(tam)
+	mi.material_override = mat_tex(chave, tex, cor, uv)
+	mi.translation = pos
+	pai.add_child(mi)
+	return mi
+
+func cilindro_tex(pai, pos, raio, altura, chave, tex, cor = Color(1, 1, 1), rot = Vector3.ZERO):
+	var mi = MeshInstance.new()
+	mi.mesh = _malha_cilindro(raio, raio, altura)
+	mi.material_override = mat_tex(chave, tex, cor)
+	mi.translation = pos
+	mi.rotation_degrees = rot
+	pai.add_child(mi)
+	return mi
+
+func esfera_tex(pai, pos, raio, chave, tex, cor = Color(1, 1, 1), escala = Vector3.ONE):
+	var mi = MeshInstance.new()
+	mi.mesh = _malha_esfera(raio)
+	mi.material_override = mat_tex(chave, tex, cor, Vector3(2, 1, 1))
+	mi.translation = pos
+	mi.scale = escala
+	pai.add_child(mi)
+	return mi
+
+var cache_malhas = {}
+
+func _malha_caixa(tam):
+	var chave = "caixa" + str(tam)
+	if not cache_malhas.has(chave):
+		var cm = CubeMesh.new()
+		cm.size = tam
+		cache_malhas[chave] = cm
+	return cache_malhas[chave]
+
+func _malha_esfera(raio):
+	var chave = "esfera" + str(raio)
+	if not cache_malhas.has(chave):
+		var sm = SphereMesh.new()
+		sm.radius = raio
+		sm.height = raio * 2.0
+		sm.radial_segments = 12
+		sm.rings = 8
+		cache_malhas[chave] = sm
+	return cache_malhas[chave]
+
+func _malha_cilindro(raio_topo, raio_base, altura):
+	var chave = "cil" + str(raio_topo) + "_" + str(raio_base) + "_" + str(altura)
+	if not cache_malhas.has(chave):
+		var cm = CylinderMesh.new()
+		cm.top_radius = raio_topo
+		cm.bottom_radius = raio_base
+		cm.height = altura
+		cm.radial_segments = 12
+		cache_malhas[chave] = cm
+	return cache_malhas[chave]
+
 func caixa(pai, pos, tam, cor, nome = ""):
 	var mi = MeshInstance.new()
-	var cm = CubeMesh.new()
-	cm.size = tam
-	mi.mesh = cm
+	mi.mesh = _malha_caixa(tam)
 	mi.material_override = mat(cor)
 	mi.translation = pos
 	if nome != "":
@@ -263,12 +797,7 @@ func caixa(pai, pos, tam, cor, nome = ""):
 
 func esfera(pai, pos, raio, cor, escala = Vector3.ONE):
 	var mi = MeshInstance.new()
-	var sm = SphereMesh.new()
-	sm.radius = raio
-	sm.height = raio * 2.0
-	sm.radial_segments = 12
-	sm.rings = 8
-	mi.mesh = sm
+	mi.mesh = _malha_esfera(raio)
 	mi.material_override = mat(cor)
 	mi.translation = pos
 	mi.scale = escala
@@ -277,12 +806,7 @@ func esfera(pai, pos, raio, cor, escala = Vector3.ONE):
 
 func cilindro(pai, pos, raio, altura, cor, rot = Vector3.ZERO):
 	var mi = MeshInstance.new()
-	var cm = CylinderMesh.new()
-	cm.top_radius = raio
-	cm.bottom_radius = raio
-	cm.height = altura
-	cm.radial_segments = 12
-	mi.mesh = cm
+	mi.mesh = _malha_cilindro(raio, raio, altura)
 	mi.material_override = mat(cor)
 	mi.translation = pos
 	mi.rotation_degrees = rot
@@ -306,12 +830,7 @@ func capsula(pai, pos, raio, altura, cor, rot = Vector3.ZERO, escala = Vector3.O
 
 func cilindro2(pai, pos, raio_topo, raio_base, altura, cor, rot = Vector3.ZERO):
 	var mi = MeshInstance.new()
-	var cm = CylinderMesh.new()
-	cm.top_radius = raio_topo
-	cm.bottom_radius = raio_base
-	cm.height = altura
-	cm.radial_segments = 14
-	mi.mesh = cm
+	mi.mesh = _malha_cilindro(raio_topo, raio_base, altura)
 	mi.material_override = mat(cor)
 	mi.translation = pos
 	mi.rotation_degrees = rot
@@ -327,7 +846,7 @@ func _ready():
 	if modo_seguro:
 		_log("modo seguro ligado")
 	teste = "--zim-teste" in args
-	foto_modo = "--zim-foto" in args or "--zim-foto-lobby" in args or "--zim-foto-personagens" in args or "--zim-foto-passe" in args or "--zim-foto-resultados" in args or "--zim-foto-missoes" in args or "--zim-foto-loja" in args
+	foto_modo = "--zim-foto" in args or "--zim-foto-lobby" in args or "--zim-foto-personagens" in args or "--zim-foto-passe" in args or "--zim-foto-resultados" in args or "--zim-foto-missoes" in args or "--zim-foto-loja" in args or "--zim-foto-config" in args or "--zim-foto-historia" in args
 	if "--zim-foto-lobby" in args:
 		foto_tipo = "lobby"
 	elif "--zim-foto-personagens" in args:
@@ -340,6 +859,10 @@ func _ready():
 		foto_tipo = "missoes"
 	elif "--zim-foto-loja" in args:
 		foto_tipo = "loja"
+	elif "--zim-foto-config" in args:
+		foto_tipo = "config"
+	elif "--zim-foto-historia" in args:
+		foto_tipo = "historia"
 	montar_personagens()
 	natal = OS.get_date()["month"] == 12
 	carregar_save()
@@ -363,8 +886,13 @@ func _ready():
 	jogador.rotation_degrees.y = 0
 	capivara = criar_capivara()
 	add_child(capivara)
-	capivara.translation = Vector3(-1.6, 0, 1.7)
-	capivara.rotation_degrees.y = 0
+	capivara.translation = Vector3(-2.55, 0, 1.35)
+	capivara.rotation_degrees.y = 22
+	capivara.scale = Vector3.ONE * 1.18
+	criar_cenario_lobby()
+	jogador.translation = Vector3(-0.65, 0, 0.25)
+	jogador.scale = Vector3.ONE * 1.5
+	atualizar_palavra()
 	_log("capivara carregada; abrindo lobby")
 	atualizar_menu()
 	aplicar_natal()
@@ -374,6 +902,10 @@ func _ready():
 		iniciar_corrida()
 	elif foto_modo and foto_tipo == "personagens":
 		abrir_personagens()
+	elif foto_modo and foto_tipo == "config":
+		_on_config()
+	elif foto_modo and foto_tipo == "historia":
+		_on_historia()
 	elif foto_modo and foto_tipo in ["passe", "missoes", "loja", "resultados"]:
 		moedas_total = 2767
 		passe_comprado = true
@@ -402,7 +934,7 @@ func criar_mundo():
 	camera.translation = Vector3(0, 4.5, 7.4)
 	camera.rotation_degrees = Vector3(-18, 0, 0)
 	camera.fov = 62
-	camera.far = 220
+	camera.far = 165 # neblina termina em 150: alem disso nao desenha
 	add_child(camera)
 	camera.current = true
 	# Uma luz so: o sol.
@@ -468,18 +1000,21 @@ func criar_segmentos():
 
 func criar_segmento(indice):
 	var s = Spatial.new()
-	# Chao de brita e laterais de grama.
-	caixa(s, Vector3(0, -0.26, 0), Vector3(11, 0.5, SEG_LEN), Color(0.45, 0.42, 0.4))
-	caixa(s, Vector3(-9.5, -0.32, 0), Vector3(8, 0.4, SEG_LEN), Color(0.3, 0.72, 0.35))
-	caixa(s, Vector3(9.5, -0.32, 0), Vector3(8, 0.4, SEG_LEN), Color(0.27, 0.68, 0.32))
+	# Chao de brita e laterais de grama, com textura desenhada.
+	caixa_tex(s, Vector3(0, -0.26, 0), Vector3(11, 0.5, SEG_LEN), "brita", textura("brita"), Color(1, 1, 1), Vector3(4, 8, 1))
+	caixa_tex(s, Vector3(-9.5, -0.32, 0), Vector3(8, 0.4, SEG_LEN), "grama", textura("grama"), Color(1, 1, 1), Vector3(3, 8, 1))
+	caixa_tex(s, Vector3(9.5, -0.32, 0), Vector3(8, 0.4, SEG_LEN), "grama", textura("grama"), Color(0.92, 1, 0.92), Vector3(3, 8, 1))
+	# Calcadinha de asfalto entre a brita e a grama.
+	caixa_tex(s, Vector3(-5.9, -0.14, 0), Vector3(1.1, 0.22, SEG_LEN), "brita", textura("brita"), Color(0.62, 0.64, 0.7), Vector3(1, 10, 1))
+	caixa_tex(s, Vector3(5.9, -0.14, 0), Vector3(1.1, 0.22, SEG_LEN), "brita", textura("brita"), Color(0.62, 0.64, 0.7), Vector3(1, 10, 1))
 	for lane in range(3):
 		var x = LANE_X[lane]
-		# Dormentes.
+		# Dormentes de madeira.
 		for d in range(10):
-			caixa(s, Vector3(x, 0.03, -9.0 + d * 2.0), Vector3(1.7, 0.09, 0.42), Color(0.42, 0.28, 0.16))
-		# Trilhos de metal.
-		caixa(s, Vector3(x - 0.55, 0.13, 0), Vector3(0.13, 0.14, SEG_LEN), Color(0.75, 0.78, 0.82))
-		caixa(s, Vector3(x + 0.55, 0.13, 0), Vector3(0.13, 0.14, SEG_LEN), Color(0.75, 0.78, 0.82))
+			caixa_tex(s, Vector3(x, 0.03, -9.0 + d * 2.0), Vector3(1.7, 0.09, 0.42), "madeira", textura("madeira"), Color(0.85, 0.78, 0.72))
+		# Trilhos de metal com brilho e ferrugem leve.
+		caixa_tex(s, Vector3(x - 0.55, 0.13, 0), Vector3(0.13, 0.14, SEG_LEN), "metal", textura("metal"), Color(1.1, 1.1, 1.15), Vector3(1, 12, 1))
+		caixa_tex(s, Vector3(x + 0.55, 0.13, 0), Vector3(0.13, 0.14, SEG_LEN), "metal", textura("metal"), Color(1.1, 1.1, 1.15), Vector3(1, 12, 1))
 	# Postes com fio.
 	for lado in [-1, 1]:
 		var px = lado * 5.6
@@ -494,21 +1029,21 @@ func criar_segmento(indice):
 			var cor = cores[(indice + k + (2 if lado > 0 else 0)) % cores.size()]
 			var bx = lado * (11.5 + k * 0.4)
 			var bz = -5.0 + k * 10.0
-			caixa(s, Vector3(bx, altura / 2.0, bz), Vector3(5.5, altura, 7), cor)
-			caixa(s, Vector3(bx, altura + 0.25, bz), Vector3(6.0, 0.5, 7.5), cor.darkened(0.35))
-			# Janelas acesas simples.
-			for wy in range(int(altura / 1.8)):
-				for wx in range(2):
-					caixa(s, Vector3(bx - lado * 2.78, 1.4 + wy * 1.8, bz - 1.8 + wx * 3.4), Vector3(0.06, 0.9, 1.1), Color(0.85, 0.93, 1.0))
+			# Fachada com textura: tijolinho, janelas e grafite no terreo.
+			caixa_tex(s, Vector3(bx, altura / 2.0, bz), Vector3(5.5, altura, 7), "predio_" + cor.to_html(), textura_predio(cor))
+			caixa_tex(s, Vector3(bx, altura + 0.25, bz), Vector3(6.0, 0.5, 7.5), "telha", textura("telha"), Color(1, 1, 1), Vector3(3, 3, 1))
+			# Portinha com marquise virada para os trilhos.
+			caixa(s, Vector3(bx - lado * 2.8, 0.85, bz), Vector3(0.12, 1.7, 1.05), cor.darkened(0.45))
+			caixa_tex(s, Vector3(bx - lado * 3.05, 1.85, bz), Vector3(0.7, 0.12, 1.7), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	criar_decor_natal(s, indice)
 	# Arvores redondas simples.
 	for k in range(2):
 		var lado = -1 if k == 0 else 1
 		var tx = lado * 7.6
 		var tz = 4.0 - k * 11.0
-		cilindro(s, Vector3(tx, 0.9, tz), 0.16, 1.8, Color(0.45, 0.3, 0.18))
-		esfera(s, Vector3(tx, 2.5, tz), 1.15, Color(0.22, 0.62, 0.3), Vector3(1, 1.1, 1))
-		esfera(s, Vector3(tx + 0.7, 2.0, tz + 0.3), 0.8, Color(0.28, 0.7, 0.34))
+		cilindro_tex(s, Vector3(tx, 0.9, tz), 0.16, 1.8, "madeira", textura("madeira"), Color(0.9, 0.82, 0.75))
+		esfera_tex(s, Vector3(tx, 2.5, tz), 1.15, "grama", textura("grama"), Color(0.75, 1.0, 0.78), Vector3(1, 1.1, 1))
+		esfera_tex(s, Vector3(tx + 0.7, 2.0, tz + 0.3), 0.8, "grama", textura("grama"), Color(0.85, 1.05, 0.85))
 	return s
 
 func _decor(no):
@@ -522,8 +1057,8 @@ func criar_decor_natal(s, indice):
 	var cores_luz = [Color(1,0.25,0.25), Color(1,0.85,0.25), Color(0.3,0.95,0.45), Color(0.35,0.7,1), Color(0.95,0.45,0.9)]
 	for lado in [-1, 1]:
 		# Fio de luzinhas com barriga (catenaria simples).
-		for i in range(9):
-			var t = float(i) / 8.0
+		for i in range(7):
+			var t = float(i) / 6.0
 			var z = -16.0 + t * 20.0
 			var y = 4.85 - sin(t * PI) * 0.55
 			_decor(esfera(s, Vector3(lado * 5.0, y, z), 0.11, cores_luz[(i + indice + (1 if lado > 0 else 0)) % cores_luz.size()]))
@@ -531,9 +1066,9 @@ func criar_decor_natal(s, indice):
 		var guirlanda = Spatial.new()
 		guirlanda.translation = Vector3(lado * 8.65, 3.1, -5.0)
 		s.add_child(guirlanda)
-		for i in range(10):
-			var ang = float(i) / 10.0 * TAU
-			esfera(guirlanda, Vector3(0, sin(ang) * 0.55, cos(ang) * 0.55), 0.17, Color(0.12, 0.5, 0.25))
+		for i in range(8):
+			var ang = float(i) / 8.0 * TAU
+			esfera(guirlanda, Vector3(0, sin(ang) * 0.55, cos(ang) * 0.55), 0.19, Color(0.12, 0.5, 0.25))
 			if i % 2 == 0:
 				esfera(guirlanda, Vector3(-lado * 0.14, sin(ang) * 0.55, cos(ang) * 0.55), 0.08, cores_luz[i % cores_luz.size()])
 		esfera(guirlanda, Vector3(-lado * 0.16, -0.62, 0), 0.14, Color(0.9, 0.15, 0.2), Vector3(1.3, 0.7, 0.7))
@@ -556,7 +1091,7 @@ func criar_decor_natal(s, indice):
 	for i in range(3):
 		cilindro2(pinheiro, Vector3(0, 1.5 + i * 0.95, 0), 0.18, 1.25 - i * 0.32, 1.5, Color(0.1, 0.48, 0.26))
 		cilindro2(pinheiro, Vector3(0, 1.95 + i * 0.95, 0), 0.14, 0.75 - i * 0.2, 0.35, Color(0.95, 0.98, 1))
-	for i in range(12):
+	for i in range(9):
 		var ang = float(i) * 2.4
 		var altura = 1.1 + float(i % 4) * 0.75
 		var raio = 1.05 - (altura - 1.1) * 0.28
@@ -687,6 +1222,16 @@ func criar_personagem(skin):
 			pivo.name = chave + "_reserva"
 			raiz.add_child(pivo)
 		partes[chave] = pivo
+	# Lata de spray na mao direita (aparece no lobby pichando o vagao).
+	spray_no = Spatial.new()
+	spray_no.name = "Spray"
+	partes["cotovelo_dir"].add_child(spray_no)
+	spray_no.translation = Vector3(0, -0.48, 0.06)
+	spray_no.rotation_degrees = Vector3(18, 0, -8)
+	cilindro(spray_no, Vector3.ZERO, 0.06, 0.26, Color(0.85, 0.88, 0.92))
+	cilindro(spray_no, Vector3(0, 0.02, 0), 0.062, 0.13, Color(0.2, 0.9, 0.45))
+	cilindro(spray_no, Vector3(0, 0.16, 0), 0.035, 0.06, Color(0.2, 0.2, 0.26))
+	spray_no.visible = false
 	gorro_no = raiz.find_node("gorro_mesh", true, false)
 	cachecol_no = raiz.find_node("cachecol_mesh", true, false)
 	bone_no = raiz.find_node("bone_mesh", true, false)
@@ -705,6 +1250,36 @@ func aplicar_natal_personagem():
 	if bone_no:
 		bone_no.visible = not natal
 
+func criar_cenario_lobby():
+	# O lobby JA e a cena da historia: vagao parado ao lado, com o Z
+	# de grafite aparecendo enquanto o personagem picha.
+	vagao_lobby = Spatial.new()
+	vagao_lobby.translation = Vector3(3.7, 0, -4.9)
+	vagao_lobby.rotation_degrees.y = 15
+	add_child(vagao_lobby)
+	caixa_tex(vagao_lobby, Vector3(0, 1.72, 0), Vector3(6.9, 2.85, 2.0), "trem_" + Color(0.85, 0.25, 0.2).to_html(), textura_trem(Color(0.85, 0.25, 0.2)), Color(1, 1, 1), Vector3(2, 1, 1))
+	caixa_tex(vagao_lobby, Vector3(0, 3.28, 0), Vector3(6.6, 0.3, 1.85), "metal", textura("metal"), Color(0.6, 0.62, 0.68), Vector3(3, 1, 1))
+	caixa(vagao_lobby, Vector3(0, 0.38, 0), Vector3(6.7, 0.55, 1.9), Color(0.16, 0.16, 0.2))
+	for i in range(4):
+		caixa_tex(vagao_lobby, Vector3(-2.55 + i * 1.7, 2.25, 1.03), Vector3(1.25, 0.72, 0.07), "vidro", textura("vidro"))
+	for rx in [-2.6, 2.6]:
+		for lado in [-0.62, 0.62]:
+			cilindro_tex(vagao_lobby, Vector3(rx, 0.34, lado), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(90, 0, 0))
+	if natal:
+		caixa(vagao_lobby, Vector3(0, 3.5, 0), Vector3(6.7, 0.16, 1.95), Color(0.97, 0.99, 1))
+	# O Z de grafite verde que ele esta pichando.
+	grafite_z = Spatial.new()
+	grafite_z.translation = Vector3(-1.75, 1.55, 1.08)
+	vagao_lobby.add_child(grafite_z)
+	desenhar_letra(grafite_z, "Z", Vector3.ZERO, 1.25, Color(0.2, 0.95, 0.45))
+	desenhar_letra(grafite_z, "Z", Vector3(0.05, -0.05, -0.02), 1.25, Color(0.08, 0.35, 0.18))
+	# Nevoinha do spray perto do Z.
+	spray_nevoa = Spatial.new()
+	spray_nevoa.translation = Vector3(-1.75, 1.55, 1.35)
+	vagao_lobby.add_child(spray_nevoa)
+	for i in range(6):
+		esfera(spray_nevoa, Vector3(sin(float(i) * 2.4) * 0.4, cos(float(i) * 1.7) * 0.4, 0), 0.13, Color(0.55, 1, 0.7))
+
 func criar_capivara():
 	var cena = load("res://modelos/capivara.glb")
 	var raiz = cena.instance()
@@ -713,45 +1288,76 @@ func criar_capivara():
 	return raiz
 
 # ---------- Itens do caminho ----------
-func novo_item(tipo, lane, z, comp = 1.0):
-	var no = Spatial.new()
+var pool_itens = {}
+
+func novo_item(tipo, lane, z, comp = 1.0, chave_pool = ""):
+	if chave_pool == "":
+		chave_pool = tipo
+	var no = null
+	var do_pool = false
+	if pool_itens.has(chave_pool) and pool_itens[chave_pool].size() > 0:
+		no = pool_itens[chave_pool].pop_back()
+		do_pool = true
+	else:
+		no = Spatial.new()
 	no.translation = Vector3(LANE_X[lane], 0, z)
+	no.rotation_degrees = Vector3.ZERO
+	no.visible = true
 	add_child(no)
-	var item = {"no": no, "tipo": tipo, "trilha": lane, "z": z, "comp": comp, "feito": false, "vel_propria": 0.0}
+	var item = {"no": no, "tipo": tipo, "trilha": lane, "z": z, "comp": comp, "feito": false, "vel_propria": 0.0, "pool": do_pool, "chave_pool": chave_pool}
 	itens.append(item)
 	return item
 
+func liberar_item(item):
+	# Devolve o no para o pool (sem criar/destruir toda hora) ou libera.
+	var tipo = item["tipo"]
+	var chave = item.get("chave_pool", tipo)
+	if tipo in ["moeda", "baixa", "alta", "impulso", "drone"]:
+		if not pool_itens.has(chave):
+			pool_itens[chave] = []
+		if pool_itens[chave].size() < 28:
+			var no = item["no"]
+			if no.get_parent():
+				no.get_parent().remove_child(no)
+			no.visible = false
+			pool_itens[chave].append(no)
+			return
+	item["no"].queue_free()
+
 func criar_moeda(lane, z, altura = 0.85):
-	var item = novo_item("moeda", lane, z)
-	var m = cilindro(item["no"], Vector3(0, altura, 0), 0.34, 0.09, Color(0.99, 0.8, 0.15), Vector3(90, 0, 0))
+	var item = novo_item("moeda", lane, z, 1.0, "moeda_" + str(int(altura * 10.0)) + "_" + str(natal))
+	item["altura"] = altura
+	if item["pool"]:
+		return item
+	var m = cilindro_tex(item["no"], Vector3(0, altura, 0), 0.34, 0.09, "moeda", textura("moeda"), Color(1, 1, 1), Vector3(90, 0, 0))
 	m.name = "Disco"
-	cilindro(item["no"], Vector3(0, altura, 0), 0.22, 0.11, Color(1, 0.9, 0.35), Vector3(90, 0, 0))
+	cilindro(item["no"], Vector3(0, altura, 0), 0.36, 0.05, Color(0.85, 0.58, 0.06), Vector3(90, 0, 0))
 	if natal:
 		# Enfeite de arvore dourado: tampinha e argolinha.
 		cilindro(item["no"], Vector3(0, altura + 0.38, 0), 0.09, 0.12, Color(0.85, 0.15, 0.2))
 		esfera(item["no"], Vector3(0, altura + 0.52, 0), 0.07, Color(1, 0.85, 0.25), Vector3(1, 1.2, 0.35))
-	item["altura"] = altura
 	return item
 
 func criar_barreira_baixa(lane, z):
 	var item = novo_item("baixa", lane, z)
+	if item["pool"]:
+		return item
 	# Cavalete listrado para pular.
 	for lado in [-0.75, 0.75]:
 		caixa(item["no"], Vector3(lado, 0.35, 0), Vector3(0.12, 0.7, 0.12), Color(0.25, 0.25, 0.3))
-	for i in range(4):
-		var cor = Color(0.95, 0.45, 0.1) if i % 2 == 0 else Color(1, 1, 1)
-		caixa(item["no"], Vector3(-0.66 + i * 0.44, 0.72, 0), Vector3(0.44, 0.3, 0.1), cor)
-	caixa(item["no"], Vector3(0, 0.38, 0), Vector3(1.7, 0.14, 0.08), Color(0.95, 0.45, 0.1))
+	caixa_tex(item["no"], Vector3(0, 0.72, 0), Vector3(1.76, 0.32, 0.1), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
+	caixa_tex(item["no"], Vector3(0, 0.38, 0), Vector3(1.7, 0.16, 0.08), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	return item
 
 func criar_barreira_alta(lane, z):
 	var item = novo_item("alta", lane, z)
+	if item["pool"]:
+		return item
 	# Placa alta para rolar por baixo.
 	for lado in [-0.85, 0.85]:
 		caixa(item["no"], Vector3(lado, 1.05, 0), Vector3(0.14, 2.1, 0.14), Color(0.3, 0.32, 0.38))
-	caixa(item["no"], Vector3(0, 1.62, 0), Vector3(1.95, 0.95, 0.12), Color(0.2, 0.55, 0.95))
-	caixa(item["no"], Vector3(0, 1.62, 0.08), Vector3(1.6, 0.55, 0.05), Color(1, 1, 1))
-	caixa(item["no"], Vector3(0, 1.62, 0.12), Vector3(1.2, 0.3, 0.05), Color(0.95, 0.3, 0.25))
+	caixa_tex(item["no"], Vector3(0, 1.62, 0), Vector3(1.95, 0.95, 0.12), "placa", textura("placa"))
+	caixa_tex(item["no"], Vector3(0, 1.08, 0), Vector3(1.95, 0.14, 0.1), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	return item
 
 func criar_trem(lane, z, comp, vindo):
@@ -762,12 +1368,13 @@ func criar_trem(lane, z, comp, vindo):
 	var cores = [Color(0.85, 0.25, 0.2), Color(0.15, 0.5, 0.9), Color(0.15, 0.7, 0.45), Color(0.95, 0.6, 0.1)]
 	var cor = cores[rng.randi() % cores.size()]
 	var no = item["no"]
-	# Corpo do vagao (frente em +z local, virada para o jogador).
-	caixa(no, Vector3(0, 1.55, 0), Vector3(2.0, 2.5, comp), cor)
-	caixa(no, Vector3(0, 2.92, 0), Vector3(1.85, 0.28, comp - 0.3), cor.darkened(0.3))
+	# Corpo do vagao (frente em +z local, virada para o jogador), com
+	# textura de lataria: paineis, grafite e ferrugem leve.
+	caixa_tex(no, Vector3(0, 1.55, 0), Vector3(2.0, 2.5, comp), "trem_" + cor.to_html(), textura_trem(cor), Color(1, 1, 1), Vector3(3, 1, 1))
+	caixa_tex(no, Vector3(0, 2.92, 0), Vector3(1.85, 0.28, comp - 0.3), "metal", textura("metal"), cor.darkened(0.15), Vector3(2, 6, 1))
 	caixa(no, Vector3(0, 0.42, 0), Vector3(1.9, 0.5, comp - 0.4), Color(0.16, 0.16, 0.2))
 	# Frente: janela, farois e faixa.
-	caixa(no, Vector3(0, 2.15, comp / 2.0 + 0.03), Vector3(1.55, 0.8, 0.08), Color(0.65, 0.85, 1.0))
+	caixa_tex(no, Vector3(0, 2.15, comp / 2.0 + 0.03), Vector3(1.55, 0.8, 0.08), "vidro", textura("vidro"))
 	caixa(no, Vector3(0, 1.25, comp / 2.0 + 0.03), Vector3(1.9, 0.35, 0.08), Color(1, 1, 1))
 	for lado in [-0.62, 0.62]:
 		esfera(no, Vector3(lado, 0.85, comp / 2.0 + 0.08), 0.17, Color(1, 0.95, 0.55))
@@ -776,7 +1383,7 @@ func criar_trem(lane, z, comp, vindo):
 	for i in range(n_jan):
 		var jz = -comp / 2.0 + 2.0 + i * 3.0
 		for lado in [-1.02, 1.02]:
-			caixa(no, Vector3(lado, 2.0, jz), Vector3(0.06, 0.75, 1.5), Color(0.75, 0.9, 1.0))
+			caixa_tex(no, Vector3(lado, 2.0, jz), Vector3(0.06, 0.75, 1.5), "vidro", textura("vidro"))
 	if natal:
 		caixa(no, Vector3(0, 3.12, 0), Vector3(1.9, 0.14, comp - 0.2), Color(0.97, 0.99, 1))
 		for i in range(10):
@@ -789,7 +1396,8 @@ func criar_trem(lane, z, comp, vindo):
 				esfera(no, Vector3(lado, 2.72, -comp / 2.0 + 1.0 + i * 1.6), 0.09, cores_luz[i % cores_luz.size()])
 	for rz in [-comp / 2.0 + 1.6, comp / 2.0 - 1.6]:
 		for lado in [-0.62, 0.62]:
-			cilindro(no, Vector3(lado, 0.34, rz), 0.34, 0.16, Color(0.1, 0.1, 0.12), Vector3(0, 0, 90))
+			cilindro_tex(no, Vector3(lado, 0.34, rz), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(0, 0, 90))
+			cilindro(no, Vector3(lado * 1.14, 0.34, rz), 0.13, 0.18, Color(0.55, 0.58, 0.65), Vector3(0, 0, 90))
 	return item
 
 func criar_rampa(lane, z):
@@ -797,16 +1405,16 @@ func criar_rampa(lane, z):
 	# Rampa de madeira que sobe ate o teto do vagao (3.05).
 	for i in range(7):
 		var h = 0.45 + i * 0.43
-		caixa(item["no"], Vector3(0, h / 2.0, 3.0 - i * 1.0), Vector3(1.8, h, 1.05), Color(0.65, 0.45, 0.25))
+		caixa_tex(item["no"], Vector3(0, h / 2.0, 3.0 - i * 1.0), Vector3(1.8, h, 1.05), "madeira", textura("madeira"))
+		caixa_tex(item["no"], Vector3(0, h + 0.03, 3.0 - i * 1.0), Vector3(1.84, 0.07, 1.08), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	for lado in [-0.95, 0.95]:
-		caixa(item["no"], Vector3(lado, 1.0, 0), Vector3(0.1, 0.12, 7.4), Color(0.95, 0.75, 0.15)).rotation_degrees.x = -23
+		caixa_tex(item["no"], Vector3(lado, 1.0, 0), Vector3(0.1, 0.12, 7.4), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(6, 1, 1)).rotation_degrees.x = -23
 	return item
 
 func criar_obstaculo_natal(lane, z, tipo):
 	var item = novo_item("baixa", lane, z)
 	if tipo == "presentes":
-		caixa(item["no"], Vector3(0, 0.32, 0), Vector3(1.15, 0.64, 0.8), Color(0.85, 0.15, 0.2))
-		caixa(item["no"], Vector3(0, 0.34, 0), Vector3(1.19, 0.66, 0.18), Color(1, 0.85, 0.25))
+		caixa_tex(item["no"], Vector3(0, 0.32, 0), Vector3(1.15, 0.64, 0.8), "presente", textura("presente"))
 		caixa(item["no"], Vector3(-0.25, 0.82, 0), Vector3(0.7, 0.42, 0.62), Color(0.15, 0.55, 0.85))
 		caixa(item["no"], Vector3(-0.25, 0.84, 0), Vector3(0.74, 0.44, 0.14), Color(1, 1, 1))
 	elif tipo == "boneco_neve":
@@ -835,10 +1443,23 @@ func criar_powerup(lane, z, tipo):
 		cilindro(item["no"], Vector3(0, 1.0, 0), 0.52, 0.13, Color(0.99, 0.8, 0.15), Vector3(90, 0, 0))
 		cilindro(item["no"], Vector3(0, 1.0, 0), 0.34, 0.15, Color(1, 0.9, 0.35), Vector3(90, 0, 0))
 	elif tipo == "caixa":
-		caixa(item["no"], Vector3(0, 0.95, 0), Vector3(0.85, 0.7, 0.85), Color(0.62, 0.3, 0.95))
+		caixa_tex(item["no"], Vector3(0, 0.95, 0), Vector3(0.85, 0.7, 0.85), "caixa_misteriosa", textura("caixa_misteriosa"))
 		caixa(item["no"], Vector3(0, 1.34, 0), Vector3(0.92, 0.14, 0.92), Color(0.98, 0.75, 0.15))
-		caixa(item["no"], Vector3(0, 0.95, 0.44), Vector3(0.2, 0.55, 0.04), Color(1, 0.9, 0.35))
 		esfera(item["no"], Vector3(0, 1.5, 0), 0.17, Color(1, 0.85, 0.25))
+	elif tipo == "bolha":
+		# Bolha elastica: escudo que tambem deixa o pulo mais alto.
+		var bolha = esfera(item["no"], Vector3(0, 1.05, 0), 0.46, Color(0.45, 0.9, 1.0), Vector3(1, 1.08, 1))
+		bolha.material_override = mat_bolha()
+		esfera(item["no"], Vector3(-0.16, 1.28, 0.34), 0.13, Color(1, 1, 1))
+		esfera(item["no"], Vector3(0, 1.05, 0), 0.2, Color(0.2, 0.75, 0.95))
+	elif tipo == "estrela":
+		# Estrela secreta (geralmente no teto do trem): +1 multiplicador.
+		item["altura"] = 4.0
+		for i in range(5):
+			var ang = float(i) * TAU / 5.0
+			var ponta = caixa(item["no"], Vector3(sin(ang) * 0.3, 4.0 + cos(ang) * 0.3, 0), Vector3(0.2, 0.52, 0.14), Color(1, 0.82, 0.18))
+			ponta.rotation_degrees.z = -rad2deg(ang)
+		esfera(item["no"], Vector3(0, 4.0, 0.05), 0.24, Color(1, 0.9, 0.35), Vector3(1, 1, 0.6))
 	elif tipo == "chave":
 		esfera(item["no"], Vector3(-0.22, 1.15, 0), 0.26, Color(0.99, 0.8, 0.15), Vector3(1, 1, 0.35))
 		caixa(item["no"], Vector3(0.18, 1.15, 0), Vector3(0.62, 0.13, 0.1), Color(0.99, 0.8, 0.15))
@@ -850,25 +1471,12 @@ func criar_powerup(lane, z, tipo):
 		for lado in [-0.34, 0.34]:
 			caixa(item["no"], Vector3(lado, 0.72, 0), Vector3(0.12, 0.5, 0.3), Color(0.9, 0.22, 0.2))
 		cilindro2(item["no"], Vector3(0, 0.5, 0), 0.2, 0.04, 0.45, Color(0.98, 0.6, 0.12))
-	elif tipo.begins_with("letra_"):
-		caixa(item["no"], Vector3(0, 1.05, 0), Vector3(0.78, 0.78, 0.14), Color(0.12, 0.65, 0.95))
-		caixa(item["no"], Vector3(0, 1.05, 0.09), Vector3(0.62, 0.62, 0.04), Color(1, 1, 1))
-		# Letra desenhada com barrinhas (Z, I ou M).
-		var letra = tipo.right(6)
-		var cor_l = Color(0.85, 0.15, 0.2)
-		if letra == "Z":
-			caixa(item["no"], Vector3(0, 1.28, 0.13), Vector3(0.44, 0.11, 0.03), cor_l)
-			caixa(item["no"], Vector3(0, 0.82, 0.13), Vector3(0.44, 0.11, 0.03), cor_l)
-			caixa(item["no"], Vector3(0, 1.05, 0.13), Vector3(0.12, 0.55, 0.03), cor_l).rotation_degrees.z = 38
-		elif letra == "I":
-			caixa(item["no"], Vector3(0, 1.05, 0.13), Vector3(0.14, 0.56, 0.03), cor_l)
-			caixa(item["no"], Vector3(0, 1.3, 0.13), Vector3(0.4, 0.11, 0.03), cor_l)
-			caixa(item["no"], Vector3(0, 0.8, 0.13), Vector3(0.4, 0.11, 0.03), cor_l)
-		else:
-			for lado in [-0.2, 0.2]:
-				caixa(item["no"], Vector3(lado, 1.05, 0.13), Vector3(0.12, 0.56, 0.03), cor_l)
-			caixa(item["no"], Vector3(-0.1, 1.16, 0.13), Vector3(0.11, 0.36, 0.03), cor_l).rotation_degrees.z = -32
-			caixa(item["no"], Vector3(0.1, 1.16, 0.13), Vector3(0.11, 0.36, 0.03), cor_l).rotation_degrees.z = 32
+	elif tipo == "letra":
+		# Plaquinha da palavra com a letra bem grande e clara.
+		caixa_tex(item["no"], Vector3(0, 1.05, 0), Vector3(0.82, 0.82, 0.13), "placa", textura("placa"), Color(0.35, 1.15, 0.75))
+		caixa(item["no"], Vector3(0, 1.05, 0.08), Vector3(0.66, 0.66, 0.04), Color(1, 1, 1))
+		desenhar_letra(item["no"], item.get("letra", "?"), Vector3(0, 1.05, 0.13), 0.52, Color(0.85, 0.15, 0.2))
+		esfera(item["no"], Vector3(0, 1.56, 0), 0.1, Color(1, 0.85, 0.25))
 	elif tipo == "ima":
 		esfera(item["no"], Vector3(0, 1.0, 0), 0.42, Color(0.9, 0.2, 0.25), Vector3(1, 1, 0.55))
 		caixa(item["no"], Vector3(-0.24, 0.62, 0), Vector3(0.24, 0.4, 0.3), Color(0.92, 0.92, 0.95))
@@ -877,6 +1485,102 @@ func criar_powerup(lane, z, tipo):
 		caixa(item["no"], Vector3(0, 0.95, 0), Vector3(0.3, 0.22, 0.62), Color(0.2, 0.9, 0.45))
 		caixa(item["no"], Vector3(0, 0.8, 0), Vector3(0.34, 0.1, 0.7), Color(1, 1, 1))
 		esfera(item["no"], Vector3(0, 1.35, 0), 0.16, Color(0.98, 0.85, 0.2))
+	return item
+
+func mat_bolha():
+	if not mats.has("bolha_transparente"):
+		var m = SpatialMaterial.new()
+		m.albedo_color = Color(0.45, 0.9, 1.0, 0.32)
+		m.flags_transparent = true
+		m.roughness = 0.15
+		mats["bolha_transparente"] = m
+	return mats["bolha_transparente"]
+
+func desenhar_letra(pai, letra, centro, tamanho, cor):
+	# Letra maiuscula desenhada com barrinhas (A-Z), original nossa.
+	var tracos = {
+		"A": [[0,0,0.5,1],[0.5,1,1,0],[0.24,0.42,0.76,0.42]],
+		"B": [[0,0,0,1],[0,1,0.62,1],[0.62,1,0.78,0.76],[0.78,0.76,0.62,0.52],[0,0.52,0.62,0.52],[0.62,0.52,0.82,0.26],[0.82,0.26,0.62,0],[0,0,0.62,0]],
+		"C": [[0.85,0.85,0.45,1],[0.45,1,0.12,0.72],[0.12,0.72,0.12,0.28],[0.12,0.28,0.45,0],[0.45,0,0.85,0.15]],
+		"D": [[0,0,0,1],[0,1,0.55,0.92],[0.55,0.92,0.88,0.5],[0.88,0.5,0.55,0.08],[0.55,0.08,0,0]],
+		"E": [[0.8,1,0,1],[0,1,0,0],[0,0,0.8,0],[0,0.52,0.62,0.52]],
+		"F": [[0.8,1,0,1],[0,1,0,0],[0,0.52,0.62,0.52]],
+		"G": [[0.85,0.85,0.45,1],[0.45,1,0.12,0.72],[0.12,0.72,0.12,0.28],[0.12,0.28,0.45,0],[0.45,0,0.85,0.12],[0.85,0.12,0.85,0.45],[0.85,0.45,0.5,0.45]],
+		"H": [[0,0,0,1],[1,0,1,1],[0,0.5,1,0.5]],
+		"I": [[0.5,0,0.5,1],[0.15,1,0.85,1],[0.15,0,0.85,0]],
+		"J": [[0.8,1,0.8,0.25],[0.8,0.25,0.45,0],[0.45,0,0.12,0.18],[0.45,1,1,1]],
+		"K": [[0,0,0,1],[0.85,1,0.1,0.45],[0.3,0.62,0.88,0]],
+		"L": [[0,1,0,0],[0,0,0.8,0]],
+		"M": [[0,0,0,1],[0,1,0.5,0.42],[0.5,0.42,1,1],[1,1,1,0]],
+		"N": [[0,0,0,1],[0,1,1,0],[1,0,1,1]],
+		"O": [[0.3,1,0.7,1],[0.7,1,0.92,0.72],[0.92,0.72,0.92,0.28],[0.92,0.28,0.7,0],[0.7,0,0.3,0],[0.3,0,0.08,0.28],[0.08,0.28,0.08,0.72],[0.08,0.72,0.3,1]],
+		"P": [[0,0,0,1],[0,1,0.68,1],[0.68,1,0.88,0.74],[0.88,0.74,0.68,0.48],[0.68,0.48,0,0.48]],
+		"Q": [[0.3,1,0.7,1],[0.7,1,0.92,0.72],[0.92,0.72,0.92,0.28],[0.92,0.28,0.7,0],[0.7,0,0.3,0],[0.3,0,0.08,0.28],[0.08,0.28,0.08,0.72],[0.08,0.72,0.3,1],[0.58,0.3,0.98,-0.02]],
+		"R": [[0,0,0,1],[0,1,0.68,1],[0.68,1,0.88,0.74],[0.88,0.74,0.68,0.48],[0.68,0.48,0,0.48],[0.42,0.48,0.9,0]],
+		"S": [[0.85,0.88,0.42,1],[0.42,1,0.14,0.8],[0.14,0.8,0.3,0.56],[0.3,0.56,0.72,0.44],[0.72,0.44,0.86,0.2],[0.86,0.2,0.55,0],[0.55,0,0.15,0.12]],
+		"T": [[0.5,0,0.5,1],[0.05,1,0.95,1]],
+		"U": [[0.08,1,0.08,0.3],[0.08,0.3,0.32,0],[0.32,0,0.68,0],[0.68,0,0.92,0.3],[0.92,0.3,0.92,1]],
+		"V": [[0,1,0.5,0],[0.5,0,1,1]],
+		"W": [[0,1,0.22,0],[0.22,0,0.5,0.62],[0.5,0.62,0.78,0],[0.78,0,1,1]],
+		"X": [[0,0,1,1],[0,1,1,0]],
+		"Y": [[0,1,0.5,0.48],[1,1,0.5,0.48],[0.5,0.48,0.5,0]],
+		"Z": [[0.05,1,0.95,1],[0.95,1,0.05,0],[0.05,0,0.95,0]],
+	}
+	var lista = tracos.get(letra, [[0,0,1,1],[0,1,1,0]])
+	for traco in lista:
+		var x0 = (traco[0] - 0.5) * tamanho
+		var y0 = (traco[1] - 0.5) * tamanho
+		var x1 = (traco[2] - 0.5) * tamanho
+		var y1 = (traco[3] - 0.5) * tamanho
+		var comp = sqrt(pow(x1 - x0, 2) + pow(y1 - y0, 2))
+		var barra = caixa(pai, centro + Vector3((x0 + x1) / 2.0, (y0 + y1) / 2.0, 0), Vector3(comp + tamanho * 0.14, tamanho * 0.17, 0.035), cor)
+		barra.rotation_degrees.z = rad2deg(atan2(y1 - y0, x1 - x0))
+
+func criar_letra(lane, z, indice):
+	var item = novo_item("letra", lane, z)
+	item["letra_idx"] = indice
+	item["letra"] = palavra_atual_str[indice]
+	# Reaproveita o desenho da plaquinha do criar_powerup montando aqui:
+	caixa_tex(item["no"], Vector3(0, 1.05, 0), Vector3(0.82, 0.82, 0.13), "placa", textura("placa"), Color(0.35, 1.15, 0.75))
+	caixa(item["no"], Vector3(0, 1.05, 0.08), Vector3(0.66, 0.66, 0.04), Color(1, 1, 1))
+	desenhar_letra(item["no"], item["letra"], Vector3(0, 1.05, 0.13), 0.52, Color(0.85, 0.15, 0.2))
+	esfera(item["no"], Vector3(0, 1.56, 0), 0.1, Color(1, 0.85, 0.25))
+	cilindro(item["no"], Vector3(0, 0.3, 0), 0.05, 0.6, Color(0.3, 0.32, 0.38))
+	return item
+
+func criar_impulso(lane, z):
+	# Placa de impulso no chao: passar por cima acelera por um instante.
+	var item = novo_item("impulso", lane, z)
+	if item["pool"]:
+		return item
+	caixa_tex(item["no"], Vector3(0, 0.06, 0), Vector3(1.5, 0.1, 1.9), "impulso", textura("impulso"))
+	for lado in [-0.82, 0.82]:
+		esfera(item["no"], Vector3(lado, 0.16, 0), 0.11, Color(0.2, 0.9, 1.0))
+	return item
+
+func criar_drone(lane, z):
+	# Dronezinho fiscal voando sobre a trilha: role por baixo ou desvie.
+	var item = novo_item("drone", lane, z)
+	if item["pool"]:
+		item["corpo"] = item["no"].get_meta("corpo")
+		item["rotores"] = item["no"].get_meta("rotores")
+		return item
+	var corpo = Spatial.new()
+	corpo.translation = Vector3(0, 1.62, 0)
+	item["no"].add_child(corpo)
+	item["corpo"] = corpo
+	caixa_tex(corpo, Vector3.ZERO, Vector3(0.85, 0.3, 0.85), "metal", textura("metal"), Color(0.45, 0.5, 0.62))
+	esfera(corpo, Vector3(0, -0.05, 0.46), 0.16, Color(0.15, 0.18, 0.28))
+	esfera(corpo, Vector3(0, -0.05, 0.58), 0.08, Color(0.95, 0.25, 0.2))
+	caixa(corpo, Vector3(0, 0.2, 0), Vector3(0.5, 0.12, 0.5), Color(0.95, 0.6, 0.1))
+	item["rotores"] = []
+	for rx in [-0.55, 0.55]:
+		for rz in [-0.55, 0.55]:
+			caixa(corpo, Vector3(rx * 0.7, 0.12, rz * 0.7), Vector3(0.34, 0.07, 0.12), Color(0.25, 0.27, 0.34)).rotation_degrees.y = 45 if rx * rz > 0 else -45
+			var rotor = caixa(corpo, Vector3(rx, 0.24, rz), Vector3(0.62, 0.035, 0.1), Color(0.85, 0.88, 0.95))
+			item["rotores"].append(rotor)
+	item["no"].set_meta("corpo", corpo)
+	item["no"].set_meta("rotores", item["rotores"])
 	return item
 
 func gerar_trecho(z):
@@ -892,6 +1596,8 @@ func gerar_trecho(z):
 			criar_moeda(lane, z - 10.0 - i * 2.4, 3.9)
 		for i in range(5):
 			criar_moeda((lane + 1) % 3, z - i * 2.0)
+		if rng.randf() < 0.45:
+			criar_powerup(lane, z - 17.0, "estrela") # estrela secreta no teto
 	elif sorteio < 0.3 and distancia > 250:
 		# Trem vindo de frente numa trilha, moedas em outra.
 		var lane = rng.randi() % 3
@@ -900,7 +1606,7 @@ func gerar_trecho(z):
 			criar_moeda((lane + 2) % 3, z - i * 2.0)
 	elif sorteio < 0.42:
 		# Power-up numa trilha + moedas em outra.
-		var tipos = ["ima", "tenis", "multi", "escudo", "moeda_grande", "foguete", "caixa"]
+		var tipos = ["ima", "tenis", "multi", "escudo", "moeda_grande", "foguete", "caixa", "bolha"]
 		criar_powerup(rng.randi() % 3, z, tipos[rng.randi() % tipos.size()])
 		for i in range(5):
 			criar_moeda(rng.randi() % 3, z - 4.0 - i * 2.0)
@@ -915,7 +1621,10 @@ func gerar_trecho(z):
 				if r < 0.34:
 					criar_barreira_baixa(lane, z)
 				elif r < 0.62:
-					criar_barreira_alta(lane, z)
+					if rng.randf() < 0.32:
+						criar_drone(lane, z)
+					else:
+						criar_barreira_alta(lane, z)
 				elif natal and r < 0.82:
 					criar_obstaculo_natal(lane, z, "presentes" if rng.randf() < 0.5 else "boneco_neve")
 				else:
@@ -930,20 +1639,20 @@ func gerar_trecho(z):
 				criar_moeda(livre, z + 5.0 - i * 2.0)
 		if rng.randf() < 0.1:
 			criar_powerup(livre, z - 9.0, "ima" if rng.randf() < 0.5 else "tenis")
-		# Chave rara e letras da palavra do dia (Z-I-M).
+		# Placa de impulso na trilha livre de vez em quando.
+		if rng.randf() < 0.16:
+			criar_impulso(livre, z - 7.0)
+		# Chave rara e letra da palavra da estacao que ainda falta.
 		if rng.randf() < 0.035:
 			criar_powerup(rng.randi() % 3, z - 13.0, "chave")
-		if rng.randf() < 0.09:
-			var faltam = []
-			for letra in ["Z", "I", "M"]:
-				if not letra in letras_coletadas:
-					faltam.append(letra)
-			if faltam.size() > 0:
-				criar_powerup(rng.randi() % 3, z - 16.0, "letra_" + faltam[rng.randi() % faltam.size()])
+		atualizar_palavra()
+		var faltam = letras_faltando()
+		if rng.randf() < 0.15 and faltam.size() > 0:
+			criar_letra(rng.randi() % 3, z - 16.0, faltam[rng.randi() % faltam.size()])
 
 func limpar_itens():
 	for item in itens:
-		item["no"].queue_free()
+		liberar_item(item)
 	itens.clear()
 
 # ---------- Fluxo do jogo ----------
@@ -965,6 +1674,13 @@ func iniciar_corrida():
 	tenis_tempo = 0.0
 	mult_tempo = 0.0
 	voo_tempo = 0.0
+	bolha_tempo = 0.0
+	impulso_tempo = 0.0
+	estrelas_corrida = 0
+	rampa_graca = 0.0
+	rampa_trilha = -1
+	altura_rampa = 0.0
+	atualizar_palavra()
 	revives_corrida = 0
 	invuln_tempo = 0.0
 	no_teto = false
@@ -975,6 +1691,7 @@ func iniciar_corrida():
 	escudo_ativo = prancha_atual >= 0 # prancha equipada = segunda chance
 	if prancha_no:
 		prancha_no.visible = escudo_ativo
+	garantir_bolha()
 	proximo_spawn_z = -55.0
 	jogador.translation = Vector3.ZERO
 	jogador.scale = Vector3.ONE
@@ -989,7 +1706,14 @@ func iniciar_corrida():
 	loja_ui.visible = false
 	fim_ui.visible = false
 	pausa_ui.visible = false
+	if config_ui: config_ui.visible = false
+	if historia_ui: historia_ui.visible = false
+	if intro_ui: intro_ui.visible = false
+	if vagao_lobby: vagao_lobby.visible = false
+	if spray_no: spray_no.visible = false
+	camera.fov = 62
 	hud.visible = true
+	atualizar_hud_palavra()
 	for i in range(8):
 		criar_moeda(1, -14.0 - i * 2.2)
 	tocar("clique")
@@ -1020,7 +1744,7 @@ func continuar_com_chave():
 			limpar.append(item)
 	for item in limpar:
 		itens.erase(item)
-		item["no"].queue_free()
+		liberar_item(item)
 	jogador.visible = true
 	jogador.translation = Vector3(pos_x, 0, 0)
 	jogador.rotation_degrees = Vector3(0, 180, 0)
@@ -1062,12 +1786,13 @@ func bater(motivo):
 	if estado != "correndo" or invuln_tempo > 0 or voo_tempo > 0:
 		return
 	if escudo_ativo:
-		# Segunda chance da prancha/escudo: quebra a prancha e segue.
+		# Segunda chance da prancha/escudo/bolha: quebra e segue.
 		escudo_ativo = false
+		bolha_tempo = 0.0
 		invuln_tempo = 2.0
 		if prancha_no:
 			prancha_no.visible = false
-		lbl_info.text = "A PRANCHA TE SALVOU!"
+		lbl_info.text = "O SKATE TE SALVOU!"
 		tocar("powerup")
 		return
 	estado = "fim"
@@ -1104,8 +1829,10 @@ func bater(motivo):
 	ultimo_resultado = {"motivo": motivo, "pontos": pontos, "moedas": moedas, "recorde": recorde, "novo_recorde": novo_recorde, "distancia": int(distancia), "multiplicador": multiplicador_atual(), "missoes": progredidas, "xp": xp_ganho}
 	salvar_save()
 	atualizar_resultados()
-	fim_ui.visible = true
+	mostrar_ui(fim_ui)
 	hud.visible = false
+	if spray_no: spray_no.visible = false
+	if prancha_no: prancha_no.visible = prancha_atual >= 0
 	# Personagem em destaque a esquerda da tela de resultados.
 	jogador.visible = true
 	jogador.translation = Vector3(-2.15, 0, 0.6)
@@ -1134,6 +1861,15 @@ func pular():
 		return
 	if no_chao:
 		vel_y = 10.5 if tenis_tempo > 0 else 8.6
+		if bolha_tempo > 0:
+			vel_y += 1.7 # bolha elastica pula mais alto
+		if altura_atual > 0.25 and altura_atual < 2.9:
+			# Pulou subindo a rampa: graca ligada, pousa no teto ou
+			# volta para a rampa/chao sem nunca morrer no trem.
+			rampa_graca = max(rampa_graca, 1.8)
+			vel_y = max(vel_y, 9.6)
+			if altura_atual > 0.8:
+				no_teto = true
 		no_chao = false
 		pulos_corrida += 1
 		rolando = 0.0
@@ -1151,6 +1887,10 @@ func rolar():
 	tocar("rolar")
 
 func _input(event):
+	if estado == "intro" and intro_tempo > 0.3:
+		if (event is InputEventKey and event.pressed) or (event is InputEventScreenTouch and event.pressed):
+			iniciar_corrida()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k = event.scancode
 		if k == KEY_F3:
@@ -1170,7 +1910,10 @@ func _input(event):
 		elif estado == "pausado":
 			if k == KEY_ESCAPE or k == KEY_P or k == KEY_SPACE:
 				pausar(false)
-		elif estado == "menu" or estado == "fim":
+		elif estado == "menu":
+			if k == KEY_SPACE or k == KEY_ENTER:
+				_on_jogar()
+		elif estado == "fim":
 			if k == KEY_SPACE or k == KEY_ENTER:
 				iniciar_corrida()
 	if event is InputEventScreenTouch:
@@ -1191,7 +1934,7 @@ func _input(event):
 func pausar(ligar):
 	if ligar and estado == "correndo":
 		estado = "pausado"
-		pausa_ui.visible = true
+		mostrar_ui(pausa_ui)
 	elif not ligar and estado == "pausado":
 		estado = "correndo"
 		pausa_ui.visible = false
@@ -1202,20 +1945,30 @@ func altura_chao():
 	# - Ja no teto (ou caindo de altura de teto), qualquer trem embaixo
 	#   sustenta: rampa->teto sem vao e teto->teto trocando de trilha.
 	# - Quem esta no chao ao lado nunca e levantado para o teto.
+	# - Subindo a rampa (mesmo pulando, mesmo com engasgo de frame no
+	#   PC fraco) a graca da rampa mantem o apoio e impede a morte.
 	var h = 0.0
-	var em_altura_de_teto = no_teto or pos_y > 2.45
+	altura_rampa = 0.0
+	var em_altura_de_teto = no_teto or pos_y > 2.3 or rampa_graca > 0.0
 	for item in itens:
 		var z = item["z"]
 		if item["tipo"] == "rampa":
-			if item["trilha"] != trilha:
+			if item["trilha"] != trilha and abs(pos_x - LANE_X[item["trilha"]]) >= 1.2:
 				continue
 			# Rampa: ponta baixa longe (z=-3.5) ate ponta alta perto (z=+3.5).
 			# Apoio estendido um pouco alem do topo para a transicao ao
 			# teto do trem ser solida mesmo com FPS baixo/frame longo.
-			if z > -4.2 and z < 5.2:
+			if z > -4.6 and z < 5.6:
 				var t = clamp((z + 3.5) / 7.0, 0.0, 1.0)
-				h = max(h, t * 3.06)
-				if t > 0.8:
+				var hr = t * 3.06
+				altura_rampa = max(altura_rampa, hr)
+				if item["trilha"] == trilha:
+					h = max(h, hr)
+				if hr > 0.05 or (pos_y > 0.3 and z > -3.5):
+					# Esta na rampa ou voando sobre ela: renova a graca.
+					rampa_graca = max(rampa_graca, 1.2)
+					rampa_trilha = item["trilha"]
+				if t > 0.45:
 					no_teto = true
 		elif item["tipo"] == "trem" or item["tipo"] == "trem_vindo":
 			if not em_altura_de_teto:
@@ -1229,9 +1982,60 @@ func altura_chao():
 				if item["trilha"] == trilha or abs(pos_x - LANE_X[item["trilha"]]) < 1.5:
 					h = max(h, 3.06)
 					no_teto = true
-	if h < 0.1 and pos_y < 1.0:
+	if h < 0.1 and pos_y < 1.0 and rampa_graca <= 0.0:
 		no_teto = false
 	return h
+
+func garantir_bolha():
+	if bolha_no == null or not is_instance_valid(bolha_no):
+		bolha_no = esfera(jogador, Vector3(0, 0.95, 0), 0.88, Color(0.45, 0.9, 1.0), Vector3(1, 1.12, 1))
+		bolha_no.material_override = mat_bolha()
+	bolha_no.visible = bolha_tempo > 0.0
+
+func aplicar_powerup(item):
+	# Aplica o efeito do item coletado e devolve o texto do aviso.
+	var tipo = item["tipo"]
+	if tipo == "ima":
+		ima_tempo = 8.0 + 2.0 * int(upgrades.get("ima", 0))
+		return "IMA DE MOEDAS!"
+	if tipo == "tenis":
+		tenis_tempo = 8.0 + 2.0 * int(upgrades.get("tenis", 0))
+		return "TENIS DE PULO ALTO!"
+	if tipo == "multi":
+		mult_tempo = 10.0 + 2.0 * int(upgrades.get("multi", 0))
+		return "PONTOS EM DOBRO! x" + str(multiplicador_atual())
+	if tipo == "foguete":
+		voo_tempo = 4.0 + 1.0 * int(upgrades.get("foguete", 0))
+		invuln_tempo = max(invuln_tempo, voo_tempo)
+		return "FOGUETE! VOA!"
+	if tipo == "caixa":
+		return "CAIXA MISTERIOSA: " + abrir_caixa()
+	if tipo == "chave":
+		chaves += 1
+		return "CHAVE! Total: " + str(chaves)
+	if tipo == "bolha":
+		bolha_tempo = 12.0
+		escudo_ativo = true
+		garantir_bolha()
+		return "BOLHA ELASTICA! Pula mais alto e protege!"
+	if tipo == "estrela":
+		estrelas_corrida = min(3, estrelas_corrida + 1)
+		moedas += 15
+		return "ESTRELA SECRETA! Multiplicador x" + str(multiplicador_atual())
+	if tipo == "letra":
+		var letra = item.get("letra", "?")
+		if registrar_letra(int(item.get("letra_idx", -1))):
+			var premio = 250 + palavra_atual_str.length() * 50
+			moedas_total += premio
+			return "PALAVRA COMPLETA! +" + str(premio) + " moedas e " + abrir_caixa()
+		return "LETRA " + letra + "! Faltam " + str(letras_faltando().size())
+	if tipo == "escudo":
+		escudo_ativo = true
+		if prancha_no:
+			prancha_no.visible = true
+		return "ESCUDO: SEGUNDA CHANCE!"
+	moedas += 10
+	return "MOEDA GRANDE +10!"
 
 func _process(delta):
 	anim_t += delta
@@ -1249,7 +2053,14 @@ func _process(delta):
 				img.save_png("/tmp/zim_runner_foto.png")
 			print("ZIM_FOTO_OK")
 			get_tree().quit()
-	if estado in ["menu", "fim", "personagens", "passe", "missoes", "loja"]:
+	if palavra_selo_tempo > 0.0:
+		palavra_selo_tempo -= delta
+		if palavra_selo_tempo <= 0.0:
+			atualizar_hud_palavra()
+	if estado == "intro":
+		atualizar_intro(delta)
+		return
+	if estado in ["menu", "fim", "personagens", "passe", "missoes", "loja", "config", "historia"]:
 		if teste:
 			rodar_teste(delta)
 		animar_personagem(delta, false)
@@ -1259,17 +2070,34 @@ func _process(delta):
 			camera.rotation_degrees = Vector3(-9, 0, 0)
 			return
 		if estado == "menu":
-			jogador.rotation_degrees.y = sin(anim_t * 0.7) * 18
+			jogador.rotation_degrees.y = sin(anim_t * 0.7) * 14
+			camera.translation = Vector3(sin(anim_t * 0.35) * 0.45, 2.35, 6.9)
+			camera.rotation_degrees = Vector3(-8, sin(anim_t * 0.35) * -3, 0)
+		elif estado == "fim":
+			jogador.rotation_degrees.y = 18
+			camera.translation = Vector3(0, 2.6, 7.2)
+			camera.rotation_degrees = Vector3(-10, 0, 0)
 		else:
-			jogador.rotation_degrees.y = 180
-		camera.translation = Vector3(sin(anim_t * 0.35) * 1.6, 2.6, 7.2)
-		camera.rotation_degrees = Vector3(-10, sin(anim_t * 0.35) * -8, 0)
+			camera.translation = Vector3(sin(anim_t * 0.35) * 0.45, 2.35, 6.9)
+			camera.rotation_degrees = Vector3(-8, sin(anim_t * 0.35) * -3, 0)
 		return
 	if estado == "pausado":
 		return
 	# --- Correndo ---
 	tempo_corrida += delta
-	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0)
+	if impulso_tempo > 0:
+		impulso_tempo -= delta
+	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0) + (7.0 if impulso_tempo > 0 else 0.0)
+	camera.fov = lerp(camera.fov, 70.0 if impulso_tempo > 0 else 62.0, min(1.0, delta * 5.0))
+	if rampa_graca > 0:
+		rampa_graca -= delta
+		if no_chao and pos_y > 2.9:
+			rampa_graca = min(rampa_graca, 0.25) # ja esta seguro no teto
+		elif no_chao and pos_y < 0.1 and altura_rampa < 0.05:
+			rampa_graca = 0.0 # voltou seguro para o chao
+	if bolha_tempo > 0:
+		bolha_tempo -= delta
+		garantir_bolha()
 	distancia += velocidade * delta
 	pontos = int(distancia * 2.0 * multiplicador_atual()) + moedas * 10 * multiplicador_base()
 	# Deslize suave entre trilhas com inclinacao.
@@ -1360,48 +2188,31 @@ func _process(delta):
 				moedas += 1
 				tocar("moeda")
 				remover.append(item)
-		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete"] or item["tipo"].begins_with("letra_"):
+		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra"]:
 			item["no"].rotation_degrees.y += delta * 160.0
-			if abs(z) < 0.9 and item["trilha"] == trilha and pos_y < 1.6 and not item["feito"]:
+			var altura_item = float(item.get("altura", 1.05))
+			var alcanca = pos_y < 1.6 if altura_item < 2.0 else abs(pos_y + 0.9 - altura_item) < 1.35
+			if abs(z) < 0.9 and item["trilha"] == trilha and alcanca and not item["feito"]:
 				item["feito"] = true
-				if item["tipo"] == "ima":
-					ima_tempo = 8.0 + 2.0 * int(upgrades.get("ima", 0))
-					lbl_info.text = "IMA DE MOEDAS!"
-				elif item["tipo"] == "tenis":
-					tenis_tempo = 8.0 + 2.0 * int(upgrades.get("tenis", 0))
-					lbl_info.text = "TENIS DE PULO ALTO!"
-				elif item["tipo"] == "multi":
-					mult_tempo = 10.0 + 2.0 * int(upgrades.get("multi", 0))
-					lbl_info.text = "PONTOS EM DOBRO! x" + str(multiplicador_atual())
-				elif item["tipo"] == "foguete":
-					voo_tempo = 4.0 + 1.0 * int(upgrades.get("foguete", 0))
-					invuln_tempo = max(invuln_tempo, voo_tempo)
-					lbl_info.text = "FOGUETE! VOA!"
-				elif item["tipo"] == "caixa":
-					lbl_info.text = "CAIXA MISTERIOSA: " + abrir_caixa()
-				elif item["tipo"] == "chave":
-					chaves += 1
-					lbl_info.text = "CHAVE! Total: " + str(chaves)
-				elif item["tipo"].begins_with("letra_"):
-					var letra = item["tipo"].right(6)
-					if not letra in letras_coletadas:
-						letras_coletadas.append(letra)
-					if letras_coletadas.size() >= 3:
-						letras_coletadas = []
-						moedas_total += 250
-						lbl_info.text = "PALAVRA ZIM COMPLETA! +250 moedas e " + abrir_caixa()
-					else:
-						lbl_info.text = "LETRA " + letra + "! Faltam " + str(3 - letras_coletadas.size())
-				elif item["tipo"] == "escudo":
-					escudo_ativo = true
-					if prancha_no:
-						prancha_no.visible = true
-					lbl_info.text = "ESCUDO: SEGUNDA CHANCE!"
-				else:
-					moedas += 10
-					lbl_info.text = "MOEDA GRANDE +10!"
+				lbl_info.text = aplicar_powerup(item)
 				tocar("powerup")
 				remover.append(item)
+		elif item["tipo"] == "impulso":
+			if abs(z) < 0.8 and item["trilha"] == trilha and pos_y < 0.6 and not item["feito"]:
+				item["feito"] = true
+				impulso_tempo = 2.2
+				invuln_tempo = max(invuln_tempo, 1.0)
+				lbl_info.text = "IMPULSO!"
+				tocar("powerup")
+		elif item["tipo"] == "drone":
+			if item.has("corpo"):
+				item["corpo"].translation.y = 1.62 + sin(anim_t * 5.0 + z) * 0.09
+			if item.has("rotores"):
+				for rotor in item["rotores"]:
+					rotor.rotation_degrees.y += delta * 1400.0
+			if not item["feito"] and item["trilha"] == trilha and abs(z) < 0.55 and rolando <= 0 and pos_y < 1.15:
+				item["feito"] = true
+				bater("O dronezinho te pegou!")
 		elif not item["feito"]:
 			var mesma = item["trilha"] == trilha
 			if item["tipo"] == "baixa" and mesma and abs(z) < 0.55 and pos_y < 0.85:
@@ -1420,7 +2231,8 @@ func _process(delta):
 				# e batida limpa na lateral, nunca entrar dentro.
 				# No teto (pos_y alto) nao bate: passa de teto para teto.
 				var contato_x = abs(pos_x - LANE_X[item["trilha"]]) < 1.32
-				if contato_x and frente > -0.45 and tras < 0.45 and pos_y < 2.55 and not no_teto:
+				var protegido_rampa = (rampa_graca > 0.0 and pos_y > 0.3) or altura_rampa > 0.05
+				if contato_x and frente > -0.45 and tras < 0.45 and pos_y < 2.3 and not no_teto and not protegido_rampa:
 					item["feito"] = true
 					bater("O trem te pegou!" if mesma else "Voce bateu na lateral do trem!")
 				if item["tipo"] == "trem_vindo" and not item.get("avisou", false) and z > -55.0:
@@ -1432,10 +2244,20 @@ func _process(delta):
 	for item in remover:
 		if item in itens:
 			itens.erase(item)
-			item["no"].queue_free()
+			liberar_item(item)
 	# HUD.
 	lbl_pontos.text = str(pontos)
 	lbl_moedas.text = "Moedas: " + str(moedas) + "   x" + str(multiplicador_atual()) + "  Estrelas " + str(estrelas_total)
+	if lbl_power:
+		var efeitos = []
+		if ima_tempo > 0: efeitos.append("IMA " + str(int(ceil(ima_tempo))))
+		if tenis_tempo > 0: efeitos.append("TENIS " + str(int(ceil(tenis_tempo))))
+		if mult_tempo > 0: efeitos.append("x2 " + str(int(ceil(mult_tempo))))
+		if bolha_tempo > 0: efeitos.append("BOLHA " + str(int(ceil(bolha_tempo))))
+		if voo_tempo > 0: efeitos.append("FOGUETE " + str(int(ceil(voo_tempo))))
+		if impulso_tempo > 0: efeitos.append("IMPULSO!")
+		if escudo_ativo: efeitos.append("ESCUDO")
+		lbl_power.text = PoolStringArray(efeitos).join("   ")
 	if lbl_info.text != "" and tempo_corrida > 0:
 		pass
 	if f3_ligado:
@@ -1472,10 +2294,13 @@ func animar_personagem(delta, correndo):
 		if estilos_desbloqueados.get("emote_dancinha", false) and estado == "menu":
 			# Dancinha do passe: bracos para cima balancando e pulinhos.
 			var balanco = sin(anim_t * 7.0)
-			partes["ombro_esq"].rotation_degrees = Vector3(-140 + balanco * 25, 0, 30)
-			partes["ombro_dir"].rotation_degrees = Vector3(-140 - balanco * 25, 0, -30)
-			partes["cotovelo_esq"].rotation_degrees.x = -35
-			partes["cotovelo_dir"].rotation_degrees.x = -35
+			# Limites seguros: ombro no maximo -118 graus para frente e
+			# 40 para o lado, cotovelo quase reto: o braco nao atravessa
+			# a manga ao levantar.
+			partes["ombro_esq"].rotation_degrees = Vector3(-112 + balanco * 14, 0, 38)
+			partes["ombro_dir"].rotation_degrees = Vector3(-112 - balanco * 14, 0, -38)
+			partes["cotovelo_esq"].rotation_degrees = Vector3(-14, 0, 8)
+			partes["cotovelo_dir"].rotation_degrees = Vector3(-14, 0, -8)
 			partes["perna_esq"].rotation_degrees.x = balanco * 18
 			partes["perna_dir"].rotation_degrees.x = -balanco * 18
 			partes["joelho_esq"].rotation_degrees.x = 22
@@ -1483,14 +2308,38 @@ func animar_personagem(delta, correndo):
 			partes["quadril"].translation.y = QUADRIL_Y + abs(sin(anim_t * 7.0)) * 0.1
 			partes["tronco"].rotation_degrees.y = balanco * 16
 			return
-		# Menu: acena e respira.
-		partes["ombro_dir"].rotation_degrees = Vector3(0, 0, -150 + sin(anim_t * 6.0) * 22)
-		partes["cotovelo_dir"].rotation_degrees.x = -18
-		partes["ombro_esq"].rotation_degrees = Vector3(sin(anim_t * 1.8) * 6, 0, 10)
-		partes["perna_esq"].rotation_degrees.x = 0
-		partes["perna_dir"].rotation_degrees.x = 0
-		partes["joelho_esq"].rotation_degrees.x = 4
-		partes["joelho_dir"].rotation_degrees.x = 4
+		# Lobby = cena da historia: pichando o Z no vagao, lata na mao,
+		# braco mexendo dentro do limite da manga (ombro ate -92 graus,
+		# cotovelo quase reto: nada atravessa a manga).
+		var ciclo = fmod(anim_t, 7.0)
+		var pichando = ciclo < 3.2
+		if spray_no:
+			spray_no.visible = estado in ["menu", "config", "historia", "passe", "missoes", "loja", "intro"]
+		if grafite_z:
+			var barras = grafite_z.get_children()
+			for i in range(barras.size()):
+				barras[i].visible = ciclo > 0.5 + float(i % 3) * 0.8
+		if spray_nevoa:
+			spray_nevoa.visible = pichando and estado == "menu"
+			var pulso = 0.8 + sin(anim_t * 13.0) * 0.25
+			spray_nevoa.scale = Vector3.ONE * pulso
+		if pichando:
+			partes["ombro_dir"].rotation_degrees = Vector3(-74 + sin(anim_t * 8.5) * 13, 0, -30 + cos(anim_t * 6.5) * 9)
+			partes["cotovelo_dir"].rotation_degrees = Vector3(-26 + sin(anim_t * 10.5) * 13, 0, -8)
+			partes["tronco"].rotation_degrees.y = 20
+			partes["cabeca"].rotation_degrees.y = 26
+		else:
+			# Pausa para admirar a obra, lata abaixada.
+			partes["ombro_dir"].rotation_degrees = Vector3(-18, 0, -16)
+			partes["cotovelo_dir"].rotation_degrees = Vector3(-34, 0, -6)
+			partes["tronco"].rotation_degrees.y = 8
+			partes["cabeca"].rotation_degrees.y = 12
+		partes["ombro_esq"].rotation_degrees = Vector3(sin(anim_t * 1.8) * 6, 0, 14)
+		partes["cotovelo_esq"].rotation_degrees = Vector3(-22, 0, 8)
+		partes["perna_esq"].rotation_degrees.x = -7
+		partes["perna_dir"].rotation_degrees.x = 9
+		partes["joelho_esq"].rotation_degrees.x = 10
+		partes["joelho_dir"].rotation_degrees.x = 12
 		partes["quadril"].translation.y = QUADRIL_Y + sin(anim_t * 2.2) * 0.02
 		return
 	if not no_chao:
@@ -1499,11 +2348,13 @@ func animar_personagem(delta, correndo):
 		partes["perna_dir"].rotation_degrees.x = 28
 		partes["joelho_esq"].rotation_degrees.x = 85
 		partes["joelho_dir"].rotation_degrees.x = 35
-		partes["ombro_esq"].rotation_degrees = Vector3(-120, 0, 24)
-		partes["ombro_dir"].rotation_degrees = Vector3(-95, 0, -24)
-		partes["cotovelo_esq"].rotation_degrees.x = -30
-		partes["cotovelo_dir"].rotation_degrees.x = -45
+		partes["ombro_esq"].rotation_degrees = Vector3(-104, 0, 26)
+		partes["ombro_dir"].rotation_degrees = Vector3(-88, 0, -26)
+		partes["cotovelo_esq"].rotation_degrees = Vector3(-24, 0, 6)
+		partes["cotovelo_dir"].rotation_degrees = Vector3(-36, 0, -6)
 		return
+	if spray_no:
+		spray_no.visible = false
 	# Corrida procedural: bracos e pernas em oposicao, com quique.
 	var f = anim_t * (9.0 + velocidade * 0.35)
 	var s = sin(f)
@@ -1536,6 +2387,9 @@ func rotulo(pai, texto, tamanho, pos, cor = Color(1, 1, 1), alinhamento = Label.
 	l.text = texto
 	l.add_font_override("font", fonte(tamanho))
 	l.add_color_override("font_color", cor)
+	l.add_color_override("font_color_shadow", Color(0.05, 0.04, 0.16, 0.85))
+	l.add_constant_override("shadow_offset_x", 2)
+	l.add_constant_override("shadow_offset_y", 3)
 	l.align = alinhamento
 	l.rect_position = pos
 	l.rect_size = Vector2(900, tamanho + 24)
@@ -1543,44 +2397,92 @@ func rotulo(pai, texto, tamanho, pos, cor = Color(1, 1, 1), alinhamento = Label.
 	pai.add_child(l)
 	return l
 
+func _estilo_textura(cor, raio, margem):
+	var sb = StyleBoxTexture.new()
+	sb.texture = textura_ui("ui_botao" if raio <= 20 else "ui_painel", raio)
+	sb.margin_left = margem
+	sb.margin_right = margem
+	sb.margin_top = margem
+	sb.margin_bottom = margem
+	sb.modulate_color = cor
+	return sb
+
 func botao(pai, texto, pos, tam, cor, alvo, binds = []):
+	# Sombra projetada atras + textura com gradiente/brilho + animacao
+	# de escala no passar o mouse, apertar e soltar.
+	var sombra = Panel.new()
+	sombra.rect_position = pos + Vector2(0, 7)
+	sombra.rect_size = tam
+	sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sombra.add_stylebox_override("panel", _estilo_textura(Color(0.03, 0.03, 0.1, 0.45), 18, 20))
+	pai.add_child(sombra)
 	var b = Button.new()
 	b.text = texto
 	b.rect_position = pos
 	b.rect_size = tam
+	b.rect_pivot_offset = tam / 2.0
+	b.focus_mode = Control.FOCUS_NONE
 	b.add_font_override("font", fonte(30))
 	b.add_color_override("font_color", Color(1, 1, 1))
-	for estado_nome in ["normal", "hover", "pressed"]:
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = cor if estado_nome == "normal" else cor.lightened(0.18)
-		sb.corner_radius_top_left = 16
-		sb.corner_radius_top_right = 16
-		sb.corner_radius_bottom_left = 16
-		sb.corner_radius_bottom_right = 16
-		sb.border_width_bottom = 5
-		sb.border_color = cor.darkened(0.4)
-		b.add_stylebox_override(estado_nome, sb)
+	b.add_color_override("font_color_hover", Color(1, 1, 1))
+	b.add_color_override("font_color_pressed", Color(1, 0.97, 0.85))
+	b.add_color_override("font_color_shadow", Color(0.05, 0.04, 0.16, 0.9))
+	b.add_constant_override("shadow_offset_x", 2)
+	b.add_constant_override("shadow_offset_y", 3)
+	b.add_stylebox_override("normal", _estilo_textura(cor, 18, 20))
+	b.add_stylebox_override("hover", _estilo_textura(cor.lightened(0.16), 18, 20))
+	var apertado = _estilo_textura(cor.darkened(0.14), 18, 20)
+	apertado.content_margin_top = 24
+	apertado.content_margin_bottom = 16
+	b.add_stylebox_override("pressed", apertado)
 	b.connect("pressed", self, alvo, binds)
+	b.connect("mouse_entered", self, "_botao_hover", [b])
+	b.connect("mouse_exited", self, "_botao_sai", [b])
+	b.connect("button_down", self, "_botao_aperto", [b])
+	b.connect("button_up", self, "_botao_solta", [b])
 	pai.add_child(b)
 	return b
+
+func _animar_botao(b, escala):
+	if tween_ui == null or not is_instance_valid(b):
+		return
+	tween_ui.remove(b, "rect_scale")
+	tween_ui.interpolate_property(b, "rect_scale", b.rect_scale, Vector2.ONE * escala, 0.13, Tween.TRANS_BACK, Tween.EASE_OUT)
+	tween_ui.start()
+
+func _botao_hover(b):
+	_animar_botao(b, 1.05)
+
+func _botao_sai(b):
+	_animar_botao(b, 1.0)
+
+func _botao_aperto(b):
+	_animar_botao(b, 0.94)
+
+func _botao_solta(b):
+	_animar_botao(b, 1.05 if b.is_hovered() else 1.0)
+
+func mostrar_ui(ui):
+	# Transicao suave: aparece subindo um pouquinho e clareando.
+	if ui == null:
+		return
+	ui.visible = true
+	if tween_ui:
+		tween_ui.remove(ui, "modulate")
+		tween_ui.remove(ui, "rect_position")
+		ui.modulate = Color(1, 1, 1, 0)
+		ui.rect_position = Vector2(0, 16)
+		tween_ui.interpolate_property(ui, "modulate", ui.modulate, Color(1, 1, 1, 1), 0.22, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		tween_ui.interpolate_property(ui, "rect_position", ui.rect_position, Vector2.ZERO, 0.22, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		tween_ui.start()
 
 func painel_redondo(pai, pos, tam, cor, raio = 22):
 	var painel = Panel.new()
 	painel.rect_position = pos
 	painel.rect_size = tam
 	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = cor
-	sb.corner_radius_top_left = raio
-	sb.corner_radius_top_right = raio
-	sb.corner_radius_bottom_left = raio
-	sb.corner_radius_bottom_right = raio
-	sb.border_width_bottom = 5
-	sb.border_color = cor.darkened(0.35)
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(0, 4)
-	painel.add_stylebox_override("panel", sb)
+	var margem = 30 if tam.y >= 70 else 18
+	painel.add_stylebox_override("panel", _estilo_textura(cor, 30 if tam.y >= 70 else 18, margem))
 	pai.add_child(painel)
 	return painel
 
@@ -1606,6 +2508,8 @@ func barra_progresso(pai, pos, tam, fracao, cor):
 	return fill
 
 func criar_ui():
+	tween_ui = Tween.new()
+	add_child(tween_ui)
 	var camada = CanvasLayer.new()
 	add_child(camada)
 	# HUD limpo.
@@ -1618,7 +2522,14 @@ func criar_ui():
 	lbl_info = rotulo(hud, "", 38, Vector2(340, 22), Color(1, 0.9, 0.35), Label.ALIGN_CENTER)
 	lbl_f3 = rotulo(hud, "", 24, Vector2(28, 640), Color(0.6, 1, 0.7))
 	lbl_f3.visible = false
+	lbl_power = rotulo(hud, "", 28, Vector2(730, 18), Color(0.65, 0.95, 1), Label.ALIGN_CENTER)
+	lbl_power.rect_size = Vector2(520, 40)
+	hud_palavra = Control.new()
+	hud_palavra.set_anchors_preset(Control.PRESET_WIDE)
+	hud_palavra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hud_palavra)
 	hud.visible = false
+	atualizar_hud_palavra()
 	# Lobby completo: moedas, recorde, nivel, personagem em destaque.
 	menu_ui = Control.new()
 	menu_ui.set_anchors_preset(Control.PRESET_WIDE)
@@ -1634,26 +2545,31 @@ func criar_ui():
 	lbl_lobby_nivel.rect_size = Vector2(490, 52)
 	lbl_lobby_estrelas = rotulo(menu_ui, "", 30, Vector2(330, 12), Color(1, 0.85, 0.25), Label.ALIGN_CENTER)
 	lbl_lobby_estrelas.rect_size = Vector2(430, 52)
-	rotulo(menu_ui, "ZIM RUNNER", 92, Vector2(190, 70), Color(0.55, 0.95, 0.3), Label.ALIGN_CENTER)
-	lbl_natal_sub = rotulo(menu_ui, "Especial de Natal nos Trilhos", 42, Vector2(340, 172), Color(1, 0.45, 0.4), Label.ALIGN_CENTER)
-	lbl_menu_info = rotulo(menu_ui, "", 32, Vector2(240, 228), Color(1, 1, 1), Label.ALIGN_CENTER)
-	botao(menu_ui, "JOGAR", Vector2(440, 452), Vector2(400, 96), Color(0.15, 0.75, 0.35), "_on_jogar")
-	# Botoes grandes do lobby.
+	rotulo(menu_ui, "ZIM RUNNER", 88, Vector2(190, 62), Color(0.55, 0.95, 0.3), Label.ALIGN_CENTER)
+	lbl_natal_sub = rotulo(menu_ui, "Especial de Natal nos Trilhos", 40, Vector2(340, 150), Color(1, 0.45, 0.4), Label.ALIGN_CENTER)
+	lbl_skin = rotulo(menu_ui, "", 32, Vector2(340, 196), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_skin.rect_size = Vector2(600, 44)
+	lbl_menu_info = rotulo(menu_ui, "", 28, Vector2(340, 238), Color(0.85, 0.95, 1), Label.ALIGN_CENTER)
+	lbl_menu_info.rect_size = Vector2(600, 38)
+	lbl_lobby_palavra = rotulo(menu_ui, "", 26, Vector2(290, 272), Color(0.75, 1, 0.85), Label.ALIGN_CENTER)
+	lbl_lobby_palavra.rect_size = Vector2(700, 36)
+	# Botoes grandes do lobby (graficos/musica/Natal ficam em Configuracoes).
 	botao(menu_ui, "PERSONAGENS", Vector2(36, 300), Vector2(270, 74), Color(0.6, 0.35, 0.85), "_on_personagens")
+	icone_redondo(menu_ui, "★", Vector2(18, 316), 42, Color(0.98, 0.72, 0.12), 26)
 	botao(menu_ui, "PASSE DE NATAL", Vector2(36, 388), Vector2(270, 74), Color(0.85, 0.15, 0.2), "_on_passe")
+	icone_redondo(menu_ui, "★", Vector2(18, 404), 42, Color(0.12, 0.55, 0.3), 26)
 	botao(menu_ui, "MISSOES", Vector2(974, 300), Vector2(270, 74), Color(0.15, 0.55, 0.85), "_on_missoes")
-	botao(menu_ui, "PRANCHAS / LOJA", Vector2(974, 388), Vector2(270, 74), Color(0.9, 0.55, 0.1), "_on_loja")
-	rotulo(menu_ui, "Graficos:", 28, Vector2(300, 574))
-	var nomes_q = ["Baixo", "Medio", "Alto"]
-	for i in range(3):
-		var b = botao(menu_ui, nomes_q[i], Vector2(450 + i * 150, 564), Vector2(138, 56), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
-		botoes_qualidade.append(b)
-	btn_natal = botao(menu_ui, "NATAL: LIGADO", Vector2(36, 640), Vector2(270, 56), Color(0.1, 0.5, 0.3), "_on_natal")
-	btn_musica = botao(menu_ui, "MUSICA: LIGADA", Vector2(974, 640), Vector2(270, 56), Color(0.45, 0.3, 0.7), "_on_musica")
-	lbl_skin = rotulo(menu_ui, "", 30, Vector2(340, 640), Color(1, 1, 1), Label.ALIGN_CENTER)
-	lbl_skin.rect_size = Vector2(600, 52)
+	icone_redondo(menu_ui, "★", Vector2(1220, 316), 42, Color(0.98, 0.72, 0.12), 26)
+	botao(menu_ui, "SKATES / LOJA", Vector2(974, 388), Vector2(270, 74), Color(0.9, 0.55, 0.1), "_on_loja")
+	icone_redondo(menu_ui, "$", Vector2(1220, 404), 42, Color(0.15, 0.65, 0.35), 26)
+	botao(menu_ui, "JOGAR", Vector2(450, 508), Vector2(380, 92), Color(0.15, 0.75, 0.35), "_on_jogar")
+	icone_redondo(menu_ui, "★", Vector2(612, 472), 56, Color(0.98, 0.72, 0.12), 34)
+	botao(menu_ui, "HISTORIA", Vector2(36, 640), Vector2(270, 56), Color(0.15, 0.6, 0.55), "_on_historia")
+	botao(menu_ui, "CONFIGURACOES", Vector2(974, 640), Vector2(270, 56), Color(0.35, 0.4, 0.6), "_on_config")
 	criar_tela_personagens(camada)
 	criar_paineis(camada)
+	criar_config_historia(camada)
+	criar_intro_ui(camada)
 	# Tela de resultados da partida: personagem a esquerda, cartoes
 	# com pontuacao/moedas/recorde/missoes/ranking a direita.
 	fim_ui = Control.new()
@@ -1673,7 +2589,7 @@ func criar_ui():
 	lbl_resultado_ranking = rotulo(fim_ui, "", 24, Vector2(548, 446), Color(0.85, 0.9, 1))
 	lbl_resultado_ranking.rect_size = Vector2(660, 104)
 	btn_continuar_chave = botao(fim_ui, "CONTINUAR (1 CHAVE)", Vector2(548, 548), Vector2(330, 58), Color(0.85, 0.55, 0.1), "_on_continuar_chave")
-	botao(fim_ui, "JOGAR DE NOVO", Vector2(894, 548), Vector2(302, 58), Color(0.15, 0.75, 0.35), "_on_jogar")
+	botao(fim_ui, "JOGAR DE NOVO", Vector2(894, 548), Vector2(302, 58), Color(0.15, 0.75, 0.35), "_on_jogar_de_novo")
 	botao(fim_ui, "LOBBY", Vector2(548, 616), Vector2(200, 52), Color(0.35, 0.4, 0.6), "_on_menu")
 	botao(fim_ui, "PERSONAGENS", Vector2(764, 616), Vector2(432, 52), Color(0.6, 0.35, 0.85), "_on_personagens_resultado")
 	fim_ui.visible = false
@@ -1681,13 +2597,20 @@ func criar_ui():
 	pausa_ui = Control.new()
 	pausa_ui.set_anchors_preset(Control.PRESET_WIDE)
 	camada.add_child(pausa_ui)
-	rotulo(pausa_ui, "PAUSADO", 72, Vector2(340, 200), Color(1, 1, 1), Label.ALIGN_CENTER)
-	botao(pausa_ui, "CONTINUAR", Vector2(470, 330), Vector2(340, 80), Color(0.15, 0.75, 0.35), "_on_continuar")
-	botao(pausa_ui, "MENU", Vector2(520, 432), Vector2(240, 64), Color(0.35, 0.4, 0.6), "_on_menu")
+	var fundo_pausa = ColorRect.new()
+	fundo_pausa.color = Color(0.05, 0.06, 0.18, 0.62)
+	fundo_pausa.set_anchors_preset(Control.PRESET_WIDE)
+	pausa_ui.add_child(fundo_pausa)
+	painel_redondo(pausa_ui, Vector2(390, 150), Vector2(500, 420), Color(0.09, 0.11, 0.3, 0.96), 30)
+	rotulo(pausa_ui, "PAUSADO", 64, Vector2(440, 178), Color(1, 0.85, 0.25), Label.ALIGN_CENTER).rect_size = Vector2(400, 76)
+	botao(pausa_ui, "CONTINUAR", Vector2(470, 282), Vector2(340, 76), Color(0.15, 0.75, 0.35), "_on_continuar")
+	botao(pausa_ui, "REINICIAR", Vector2(495, 376), Vector2(290, 62), Color(0.9, 0.55, 0.1), "_on_jogar_de_novo")
+	botao(pausa_ui, "MENU", Vector2(520, 456), Vector2(240, 62), Color(0.35, 0.4, 0.6), "_on_menu")
 	pausa_ui.visible = false
 
 func atualizar_menu():
-	lbl_menu_info.text = "Recorde: " + str(recorde)
+	lbl_menu_info.text = "Recorde: " + formatar_numero(recorde)
+	atualizar_hud_palavra()
 	lbl_lobby_moedas.text = "Moedas: " + formatar_numero(moedas_total)
 	if lbl_lobby_estrelas:
 		lbl_lobby_estrelas.text = "Estrelas " + str(estrelas_total) + "   x" + str(multiplicador_base()) + "   Chaves " + str(chaves)
@@ -1739,19 +2662,47 @@ func trocar_personagem():
 	criar_prancha_visual()
 
 func criar_prancha_visual():
+	if prancha_no and is_instance_valid(prancha_no):
+		prancha_no.queue_free()
+	bolha_no = null
 	if prancha_atual < 0:
 		prancha_no = null
 		return
 	var dados = PRANCHAS[prancha_atual]
 	prancha_no = Spatial.new()
-	prancha_no.name = "Prancha"
+	prancha_no.name = "Skate"
 	jogador.add_child(prancha_no)
-	esfera(prancha_no, Vector3(0, 0.07, 0), 0.34, dados["cor"], Vector3(0.85, 0.22, 1.9))
-	esfera(prancha_no, Vector3(0, 0.1, -0.55), 0.2, dados["acento"], Vector3(0.9, 0.3, 1.1))
-	for px in [-0.16, 0.16]:
-		for pz in [-0.42, 0.42]:
-			cilindro(prancha_no, Vector3(px, 0.02, pz), 0.07, 0.06, Color(0.15, 0.15, 0.2), Vector3(0, 0, 90))
-	prancha_no.visible = estado == "correndo" and escudo_ativo
+	# Shape em segmentos com kicktail/nose curvados para cima.
+	for i in range(9):
+		var t = float(i) / 8.0
+		var z = lerp(-0.56, 0.56, t)
+		var curva = pow(abs(t - 0.5) * 2.0, 3.0) * 0.17
+		var seg = caixa_tex(prancha_no, Vector3(0, 0.15 + curva, z), Vector3(0.35, 0.045, 0.17), "skate_" + dados["desenho"], textura_skate(dados))
+		seg.rotation_degrees.x = (0.5 - t) * 46.0
+	# Grafismo grande embaixo do shape.
+	var desenho = MeshInstance.new()
+	var quad = QuadMesh.new()
+	quad.size = Vector2(0.33, 0.92)
+	desenho.mesh = quad
+	desenho.material_override = mat_tex("skate_" + dados["desenho"], textura_skate(dados))
+	desenho.translation = Vector3(0, 0.122, 0)
+	desenho.rotation_degrees = Vector3(90, 0, 0)
+	prancha_no.add_child(desenho)
+	# Lixa preta em cima e filete colorido na lateral.
+	caixa_tex(prancha_no, Vector3(0, 0.182, 0), Vector3(0.33, 0.022, 0.94), "brita", textura("brita"), Color(0.22, 0.22, 0.26), Vector3(2, 5, 1))
+	for lado in [-0.182, 0.182]:
+		caixa(prancha_no, Vector3(lado, 0.15, 0), Vector3(0.018, 0.05, 0.9), dados["acento"])
+	# Trucks de metal com eixo e parafusos.
+	for tz in [-0.37, 0.37]:
+		caixa(prancha_no, Vector3(0, 0.115, tz), Vector3(0.2, 0.035, 0.16), Color(0.35, 0.37, 0.42))
+		caixa_tex(prancha_no, Vector3(0, 0.085, tz), Vector3(0.34, 0.05, 0.09), "metal", textura("metal"), Color(0.95, 0.97, 1))
+		cilindro(prancha_no, Vector3(0, 0.075, tz), 0.024, 0.46, Color(0.6, 0.63, 0.7), Vector3(0, 0, 90))
+		cilindro(prancha_no, Vector3(0, 0.1, tz), 0.03, 0.07, dados["acento"])
+		# Rodinhas com cubo colorido.
+		for lado in [-0.2, 0.2]:
+			cilindro(prancha_no, Vector3(lado, 0.075, tz), 0.075, 0.055, Color(0.96, 0.96, 0.98), Vector3(0, 0, 90))
+			cilindro(prancha_no, Vector3(lado * 1.06, 0.075, tz), 0.034, 0.062, dados["acento"], Vector3(0, 0, 90))
+	prancha_no.visible = prancha_atual >= 0 and (estado == "menu" or estado == "fim" or (estado == "correndo" and escudo_ativo))
 
 func iniciar_musica():
 	if musica_player == null and musica_ligada and not modo_seguro and not teste:
@@ -1765,7 +2716,130 @@ func iniciar_musica():
 func _on_jogar():
 	tocar("clique")
 	iniciar_musica()
+	iniciar_intro()
+
+func _on_jogar_de_novo():
+	tocar("clique")
+	iniciar_musica()
 	iniciar_corrida()
+
+# ---------- Historia: o Z pichado e a Capivara Guarda ----------
+# O lobby ja e a cena: personagem pichando o vagao. Ao clicar JOGAR, a
+# Capivara Guarda (zeladora dos trilhos) aparece apitando, ele se
+# assusta e sai correndo. Pulavel com tecla, toque ou botao.
+func iniciar_intro():
+	estado = "intro"
+	intro_tempo = 0.0
+	intro_apitou = false
+	limpar_itens()
+	menu_ui.visible = false
+	personagens_ui.visible = false
+	passe_ui.visible = false
+	missoes_ui.visible = false
+	loja_ui.visible = false
+	fim_ui.visible = false
+	pausa_ui.visible = false
+	hud.visible = false
+	if config_ui: config_ui.visible = false
+	if historia_ui: historia_ui.visible = false
+	if vagao_lobby: vagao_lobby.visible = true
+	if spray_no: spray_no.visible = true
+	jogador.visible = true
+	jogador.translation = Vector3(-0.65, 0, 0.25)
+	jogador.scale = Vector3.ONE * 1.5
+	jogador.rotation_degrees = Vector3(0, 0, 0)
+	capivara.visible = true
+	capivara.scale = Vector3.ONE * 1.18
+	capivara.translation = Vector3(4.8, 0, -0.8)
+	capivara.rotation_degrees.y = -65
+	lbl_intro.text = "Ele pichou um Z no vagao da estacao..."
+	mostrar_ui(intro_ui)
+
+func atualizar_intro(delta):
+	intro_tempo += delta
+	var t = intro_tempo
+	camera.translation = Vector3(lerp(0.0, 0.0, 0.0), lerp(2.35, 4.5, clamp((t - 0.75) / 0.85, 0.0, 1.0)), lerp(6.9, 7.4, clamp(t / 1.6, 0.0, 1.0)))
+	camera.rotation_degrees = Vector3(lerp(-8.0, -18.0, clamp((t - 0.75) / 0.85, 0.0, 1.0)), 0, 0)
+	if t < 0.45:
+		# Capivara Guarda entra apitando.
+		animar_personagem(delta, false)
+		var k = clamp(t / 0.45, 0.0, 1.0)
+		capivara.translation = Vector3(lerp(4.8, 2.15, k), abs(sin(t * 22.0)) * 0.12, lerp(-0.8, 0.7, k))
+		if t > 0.12 and not intro_apitou:
+			intro_apitou = true
+			tocar("apito")
+			lbl_intro.text = "Apito! A Capivara Guarda, zeladora dos trilhos, viu tudo!"
+	elif t < 0.85:
+		# Susto: pulinho com os bracos para cima (dentro da manga).
+		var k2 = (t - 0.45) / 0.4
+		jogador.translation.y = sin(k2 * PI) * 0.42
+		jogador.rotation_degrees.y = lerp(0.0, 55.0, k2)
+		partes["ombro_esq"].rotation_degrees = Vector3(-108, 0, 36)
+		partes["ombro_dir"].rotation_degrees = Vector3(-108, 0, -36)
+		partes["cotovelo_esq"].rotation_degrees = Vector3(-16, 0, 8)
+		partes["cotovelo_dir"].rotation_degrees = Vector3(-16, 0, -8)
+		partes["tronco"].rotation_degrees.y = 0
+		partes["cabeca"].rotation_degrees.y = 0
+		if spray_no:
+			spray_no.visible = t < 0.6
+		lbl_intro.text = "Ela quer que ele limpe o vagao. Corre!"
+	else:
+		# Sai correndo para os trilhos, capivara atras: comeca a corrida.
+		var k3 = clamp((t - 0.85) / 0.8, 0.0, 1.0)
+		jogador.translation = Vector3(lerp(-0.65, 0.0, k3), 0, lerp(0.25, -3.4, k3))
+		jogador.scale = Vector3.ONE * lerp(1.5, 1.0, k3)
+		jogador.rotation_degrees.y = lerp(55.0, 180.0, min(1.0, k3 * 2.2))
+		velocidade = 11.0
+		no_chao = true
+		rolando = 0.0
+		animar_personagem(delta, true)
+		capivara.translation = Vector3(lerp(2.15, 0.9, k3), abs(sin(anim_t * 13.0)) * 0.14, lerp(0.7, -0.8, k3))
+		capivara.rotation_degrees.y = lerp(-65.0, 180.0, min(1.0, k3 * 2.0))
+		if t >= 1.65:
+			iniciar_corrida()
+
+func _on_pular_intro():
+	iniciar_corrida()
+
+func criar_intro_ui(camada):
+	intro_ui = Control.new()
+	intro_ui.set_anchors_preset(Control.PRESET_WIDE)
+	intro_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(intro_ui)
+	painel_redondo(intro_ui, Vector2(290, 612), Vector2(700, 64), Color(0.08, 0.1, 0.28, 0.92), 26)
+	lbl_intro = rotulo(intro_ui, "", 30, Vector2(310, 626), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_intro.rect_size = Vector2(660, 44)
+	var pular = botao(intro_ui, "PULAR >>", Vector2(1086, 616), Vector2(168, 56), Color(0.35, 0.4, 0.6), "_on_pular_intro")
+	pular.mouse_filter = Control.MOUSE_FILTER_STOP
+	intro_ui.visible = false
+
+func criar_config_historia(camada):
+	# CONFIGURACOES: graficos, musica, Natal e historia, fora do lobby.
+	config_ui = _criar_painel(camada, "CONFIGURACOES", Color(0.75, 0.9, 1))
+	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 32, Vector2(160, 140), Color(1, 0.9, 0.5))
+	var nomes_q = ["Baixo", "Medio", "Alto"]
+	for i in range(3):
+		var b = botao(config_ui, nomes_q[i], Vector2(160 + i * 230, 192), Vector2(210, 64), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
+		botoes_qualidade.append(b)
+	rotulo(config_ui, "Som e tema:", 32, Vector2(160, 292), Color(1, 0.9, 0.5))
+	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(160, 344), Vector2(430, 64), Color(0.45, 0.3, 0.7), "_on_musica")
+	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(640, 344), Vector2(430, 64), Color(0.1, 0.5, 0.3), "_on_natal")
+	rotulo(config_ui, "Conheca o motivo da fuga:", 32, Vector2(160, 444), Color(1, 0.9, 0.5))
+	botao(config_ui, "HISTORIA DO ZIM", Vector2(160, 496), Vector2(430, 64), Color(0.15, 0.6, 0.55), "_on_historia")
+	botao(config_ui, "VOLTAR", Vector2(640, 496), Vector2(430, 64), Color(0.35, 0.4, 0.6), "_on_menu")
+	# HISTORIA em portugues simples.
+	historia_ui = _criar_painel(camada, "A HISTORIA DO ZIM", Color(0.55, 0.95, 0.75))
+	var texto = rotulo(historia_ui, "Um dia, na estacao, o personagem pichou um Z bem grande no vagao do trem.\n\nA Capivara Guarda e a zeladora dos trilhos: ela cuida da estacao e quer que ele limpe o vagao.\n\nPor isso, a cada corrida, ele foge dela pelos trilhos, pulando barreiras, subindo nos trens e coletando moedas.\n\nSe ela pegar, ele vai ter que limpar tudo. Corre!", 32, Vector2(170, 150), Color(1, 1, 1))
+	texto.rect_size = Vector2(940, 380)
+	texto.autowrap = true
+	botao(historia_ui, "VOLTAR", Vector2(470, 560), Vector2(340, 64), Color(0.35, 0.4, 0.6), "_on_menu")
+
+func _on_config():
+	atualizar_menu()
+	_abrir_painel(config_ui, "config")
+
+func _on_historia():
+	_abrir_painel(historia_ui, "historia")
 
 func _voltar_lobby():
 	estado = "menu"
@@ -1775,18 +2849,25 @@ func _voltar_lobby():
 	loja_ui.visible = false
 	fim_ui.visible = false
 	pausa_ui.visible = false
+	if config_ui: config_ui.visible = false
+	if historia_ui: historia_ui.visible = false
+	if intro_ui: intro_ui.visible = false
 	hud.visible = false
-	menu_ui.visible = true
+	mostrar_ui(menu_ui)
 	limpar_itens()
-	jogador.translation = Vector3.ZERO
-	jogador.scale = Vector3.ONE
-	jogador.rotation_degrees.y = 0
+	jogador.visible = true
+	jogador.translation = Vector3(-0.65, 0, 0.25)
+	jogador.scale = Vector3.ONE * 1.5
+	jogador.rotation_degrees = Vector3.ZERO
+	if vagao_lobby: vagao_lobby.visible = true
 	if prancha_no:
-		prancha_no.visible = false
+		prancha_no.visible = prancha_atual >= 0
 	capivara.visible = true
-	capivara.rotation_degrees.y = 0
-	capivara.translation = Vector3(-1.6, 0, 1.7)
+	capivara.rotation_degrees.y = 22
+	capivara.translation = Vector3(-2.55, 0, 1.35)
+	capivara.scale = Vector3.ONE * 1.18
 	atualizar_menu()
+	atualizar_hud_palavra()
 	salvar_save()
 
 func _on_menu():
@@ -1873,7 +2954,9 @@ func abrir_personagens():
 	sel_estilo = estilo_atual
 	menu_ui.visible = false
 	fim_ui.visible = false
-	personagens_ui.visible = true
+	mostrar_ui(personagens_ui)
+	if vagao_lobby: vagao_lobby.visible = false
+	if spray_no: spray_no.visible = false
 	capivara.visible = false
 	jogador.translation = Vector3(-1.75, 0, 0.4)
 	jogador.scale = Vector3.ONE * 1.28
@@ -2020,27 +3103,31 @@ func criar_paineis(camada):
 	loja_ui = _criar_painel(camada, "LOJA DO ZIM", Color(1, 0.75, 0.3))
 	lbl_loja_cabecalho = rotulo(loja_ui, "", 29, Vector2(96, 112), Color(1, 1, 1), Label.ALIGN_CENTER)
 	lbl_loja_cabecalho.rect_size = Vector2(1088, 42)
-	rotulo(loja_ui, "Pranchas (segunda chance):", 30, Vector2(110, 162), Color(1, 0.85, 0.4))
-	for i in range(4):
-		var b = botao(loja_ui, "", Vector2(110 + i * 272, 204), Vector2(256, 104), Color(0.85, 0.5, 0.12), "_on_prancha_" + str(i))
-		b.add_font_override("font", fonte(25))
+	rotulo(loja_ui, "Skates (segunda chance na corrida):", 30, Vector2(110, 156), Color(1, 0.85, 0.4))
+	for i in range(PRANCHAS.size()):
+		var b = botao(loja_ui, "", Vector2(110 + (i % 4) * 272, 196 + int(i / 4) * 96), Vector2(256, 86), PRANCHAS[i]["cor"].darkened(0.12), "_on_prancha_" + str(i))
+		b.add_font_override("font", fonte(23))
+		b.clip_text = true
 		cartoes_loja.append(b)
-	rotulo(loja_ui, "Melhorias (power-up dura mais):", 30, Vector2(110, 330), Color(1, 0.85, 0.4))
+	rotulo(loja_ui, "Melhorias (power-up dura mais):", 30, Vector2(110, 392), Color(1, 0.85, 0.4))
 	var ups = [["ima", "IMA"], ["tenis", "TENIS"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"]]
 	for i in range(4):
-		var b2 = botao(loja_ui, "", Vector2(110 + i * 272, 372), Vector2(256, 104), Color(0.2, 0.55, 0.85), "_on_upgrade", [ups[i][0]])
-		b2.add_font_override("font", fonte(25))
+		var b2 = botao(loja_ui, "", Vector2(110 + i * 272, 430), Vector2(256, 82), Color(0.2, 0.55, 0.85), "_on_upgrade", [ups[i][0]])
+		b2.add_font_override("font", fonte(24))
 		cartoes_loja.append(b2)
-	botao(loja_ui, "CAIXA MISTERIOSA: 300", Vector2(110, 506), Vector2(400, 64), Color(0.62, 0.3, 0.95), "_on_comprar_caixa")
-	botao(loja_ui, "CHAVE: 500 MOEDAS", Vector2(550, 506), Vector2(320, 64), Color(0.85, 0.62, 0.1), "_on_comprar_chave")
-	botao(loja_ui, "VOLTAR", Vector2(910, 506), Vector2(260, 64), Color(0.35, 0.4, 0.6), "_on_menu")
-	lbl_loja = rotulo(loja_ui, "", 27, Vector2(110, 586), Color(0.85, 0.98, 0.85), Label.ALIGN_CENTER)
-	lbl_loja.rect_size = Vector2(1060, 44)
+	botao(loja_ui, "CAIXA MISTERIOSA: 300", Vector2(110, 528), Vector2(400, 58), Color(0.62, 0.3, 0.95), "_on_comprar_caixa")
+	botao(loja_ui, "CHAVE: 500 MOEDAS", Vector2(550, 528), Vector2(320, 58), Color(0.85, 0.62, 0.1), "_on_comprar_chave")
+	botao(loja_ui, "VOLTAR", Vector2(910, 528), Vector2(260, 58), Color(0.35, 0.4, 0.6), "_on_menu")
+	lbl_loja = rotulo(loja_ui, "", 26, Vector2(110, 596), Color(0.85, 0.98, 0.85), Label.ALIGN_CENTER)
+	lbl_loja.rect_size = Vector2(1060, 40)
 
 func _abrir_painel(painel, nome_estado):
 	estado = nome_estado
 	menu_ui.visible = false
-	painel.visible = true
+	for outro in [passe_ui, missoes_ui, loja_ui, config_ui, historia_ui, personagens_ui]:
+		if outro and outro != painel:
+			outro.visible = false
+	mostrar_ui(painel)
 	tocar("clique")
 
 func _on_passe():
@@ -2082,7 +3169,7 @@ func nome_recompensa_passe(r):
 			var nome_e = PERSONAGENS[pi]["estilos"][ei]["estilo_nome"] if pi < PERSONAGENS.size() else "Estilo"
 			return ["Estilo " + nome_e + "\ndo " + nome_p, "★", Color(0.85, 0.3, 0.75)]
 		"prancha":
-			return [PRANCHAS[int(r[1])]["nome"], "P", Color(0.9, 0.55, 0.1)]
+			return [PRANCHAS[int(r[1])]["nome"], "S", Color(0.9, 0.55, 0.1)]
 		"personagem":
 			return ["Personagem\n" + PERSONAGENS[int(r[1])]["nome"], "★", Color(0.6, 0.35, 0.85)]
 		"emote":
@@ -2215,7 +3302,8 @@ func atualizar_missoes():
 		var detalhe = rotulo(cartao, str(prog) + " / " + str(m["meta"]) + "    Premio: " + str(m["premio"]) + " moedas + 1 estrela", 24, Vector2(12, 190), Color(0.85, 0.95, 1), Label.ALIGN_CENTER)
 		detalhe.rect_size = Vector2(320, 40)
 		selo(cartao, "RESGATADA" if resgatada else ("PRONTA!" if feita else "EM ANDAMENTO"), Vector2(82, 196), Vector2(180, 30), Color(0.15, 0.65, 0.35) if resgatada else (Color(0.9, 0.6, 0.1) if feita else Color(0.3, 0.35, 0.55)), 19)
-	lbl_missoes.text = "Palavra do dia Z-I-M: " + ("completa!" if letras_coletadas.size() == 0 else str(letras_coletadas.size()) + "/3 letras") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: recorde " + formatar_numero(recorde) + ", moedas na vida " + formatar_numero(moedas_coletadas_vida) + ", distancia na vida " + formatar_numero(int(distancia_vida)) + " m."
+	atualizar_palavra()
+	lbl_missoes.text = "Palavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: recorde " + formatar_numero(recorde) + ", moedas na vida " + formatar_numero(moedas_coletadas_vida) + ", distancia na vida " + formatar_numero(int(distancia_vida)) + " m."
 	btn_caixa_dia.text = "CAIXA DO DIA (pega!)" if caixa_dia_resgatada != missoes_dia else "CAIXA DO DIA: PEGOU"
 	btn_caixa_dia.modulate = Color(1, 1, 1) if caixa_dia_resgatada != missoes_dia else Color(0.6, 0.6, 0.65)
 
@@ -2287,7 +3375,7 @@ func atualizar_loja():
 	for i in range(4):
 		var nivel_up = int(upgrades.get(ups[i][0], 0))
 		var preco_up = preco_upgrade(nivel_up)
-		cartoes_loja[4 + i].text = ups[i][1] + " Nv " + str(nivel_up) + "/5\n" + ("MAXIMO" if nivel_up >= 5 else "Melhorar: " + str(preco_up) + " moedas")
+		cartoes_loja[PRANCHAS.size() + i].text = ups[i][1] + " Nv " + str(nivel_up) + "/5\n" + ("MAXIMO" if nivel_up >= 5 else "Melhorar: " + str(preco_up) + " moedas")
 
 func preco_upgrade(nivel_up):
 	return 200 + nivel_up * 200
@@ -2351,6 +3439,10 @@ func _on_prancha_0(): escolher_prancha(0)
 func _on_prancha_1(): escolher_prancha(1)
 func _on_prancha_2(): escolher_prancha(2)
 func _on_prancha_3(): escolher_prancha(3)
+func _on_prancha_4(): escolher_prancha(4)
+func _on_prancha_5(): escolher_prancha(5)
+func _on_prancha_6(): escolher_prancha(6)
+func _on_prancha_7(): escolher_prancha(7)
 
 func aplicar_qualidade():
 	# Presets honestos: Baixo sem sombra real, pensado para o notebook fraco.
@@ -2380,6 +3472,8 @@ func criar_sons():
 	sons["clique"] = tom([740], 0.09, 0.34)
 	sons["powerup"] = tom([659.3, 880.0, 1108.7, 1318.5], 0.42, 0.58)
 	sons["trem"] = buzina_trem()
+	sons["apito"] = varredura(1950, 2450, 0.38, 0.42)
+	sons["spray"] = ruido(0.32, 0.3)
 	# Musica NAO e gerada nem toca no menu (seguranca em PC antigo):
 	# ela nasce no primeiro clique em JOGAR, ver iniciar_musica().
 
@@ -2605,7 +3699,8 @@ func salvar_save():
 		"natal": natal, "musica_ligada": musica_ligada,
 		"estrelas_total": estrelas_total, "conjuntos_completos": conjuntos_completos,
 		"chaves": chaves, "caixas": caixas, "upgrades": upgrades,
-		"ranking_local": ranking_local, "letras_coletadas": letras_coletadas,
+			"ranking_local": ranking_local, "letras_palavra": letras_palavra,
+			"palavra_periodo": palavra_periodo, "palavra_completa_periodo": palavra_completa_periodo,
 		"caixa_dia_resgatada": caixa_dia_resgatada, "conjunto_bonus_dia": conjunto_bonus_dia,
 	}
 	var f = File.new()
@@ -2646,9 +3741,13 @@ func carregar_save():
 				passe_xp = int(d.get("passe_xp", 0))
 				passe_resgatado = d.get("passe_resgatado", [])
 			var pranchas = d.get("pranchas_compradas", [])
+			pranchas_compradas.resize(PRANCHAS.size())
+			for i in range(PRANCHAS.size()):
+				pranchas_compradas[i] = pranchas_compradas[i] == true
 			if typeof(pranchas) == TYPE_ARRAY:
 				for i in range(min(pranchas.size(), pranchas_compradas.size())):
 					pranchas_compradas[i] = bool(pranchas[i])
+			pranchas_compradas[0] = true
 			prancha_atual = clamp(int(d.get("prancha_atual", -1)), -1, PRANCHAS.size() - 1)
 			missoes_dia = str(d.get("missoes_dia", ""))
 			if typeof(d.get("missoes_progresso", {})) == TYPE_DICTIONARY:
@@ -2667,8 +3766,13 @@ func carregar_save():
 					upgrades[k] = clamp(int(d["upgrades"][k]), 0, 5)
 			if typeof(d.get("ranking_local", [])) == TYPE_ARRAY:
 				ranking_local = d["ranking_local"]
-			if typeof(d.get("letras_coletadas", [])) == TYPE_ARRAY:
-				letras_coletadas = d["letras_coletadas"]
+			# Palavra da estacao: so vale se for do periodo atual.
+			palavra_periodo = int(d.get("palavra_periodo", -1))
+			palavra_completa_periodo = int(d.get("palavra_completa_periodo", -1))
+			if typeof(d.get("letras_palavra", [])) == TYPE_ARRAY:
+				letras_palavra = []
+				for idx in d["letras_palavra"]:
+					letras_palavra.append(int(idx))
 			caixa_dia_resgatada = str(d.get("caixa_dia_resgatada", ""))
 			conjunto_bonus_dia = str(d.get("conjunto_bonus_dia", ""))
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
@@ -2805,5 +3909,147 @@ func rodar_teste(delta):
 		teste_passo = 9
 		teste_tempo = 0.0
 	elif teste_passo == 9 and teste_tempo > 1.0:
+		# Matriz do bug da rampa: pular durante a subida em varias
+		# velocidades/posicoes/trilhas + engasgo de frame (PC fraco).
+		_teste_montar_cenarios()
+		teste_cen_idx = 0
+		teste_cen_mortes = 0
+		teste_cen_resultados = []
+		teste_passo = 10
+		_teste_iniciar_cenario()
+	elif teste_passo == 10:
+		_teste_cenario_rampa()
+	elif teste_passo == 11:
+		_teste_novidades()
 		print("ZIM_TESTE_OK estado=", estado, " trilha=", trilha, " itens=", itens.size(), " segmentos=", segmentos.size(), " personagem=", jogador != null)
 		get_tree().quit()
+
+func _teste_montar_cenarios():
+	teste_cenarios = []
+	for vel in [11.0, 17.0, 24.0]:
+		for salto_t in [0.05, 0.35, 0.65]:
+			teste_cenarios.append({"vel": vel, "salto_t": salto_t, "lane": int(vel + salto_t * 10.0) % 3, "hitch": 0.0})
+	teste_cenarios.append({"vel": 24.0, "salto_t": -1.0, "lane": 1, "hitch": 0.0})
+	teste_cenarios.append({"vel": 24.0, "salto_t": 0.35, "lane": 1, "hitch": 6.8})
+	teste_cenarios.append({"vel": 17.0, "salto_t": 0.55, "lane": 2, "hitch": 6.8})
+	teste_cenarios.append({"vel": 11.0, "salto_t": 0.85, "lane": 0, "hitch": 5.5})
+
+func _teste_iniciar_cenario():
+	var cen = teste_cenarios[teste_cen_idx]
+	iniciar_corrida()
+	prancha_atual = -1
+	escudo_ativo = false
+	if prancha_no:
+		prancha_no.visible = false
+	invuln_tempo = 0.0
+	proximo_spawn_z = -1000.0
+	tempo_corrida = max(0.0, (cen["vel"] - 11.0) / 0.14)
+	velocidade = cen["vel"]
+	trilha = cen["lane"]
+	pos_x = LANE_X[trilha]
+	teste_cen_rampa = criar_rampa(trilha, -12.0)
+	teste_cen_trem = criar_trem(trilha, -24.5, 18.0, false)
+	teste_cen_fase = "espera_salto" if cen["salto_t"] >= 0.0 else "subindo"
+	teste_cen_hitch = false
+	teste_tempo = 0.0
+
+func _teste_cenario_rampa():
+	var cen = teste_cenarios[teste_cen_idx]
+	if teste_cen_hitch:
+		# Simula um engasgo de frame do PC fraco: o mundo anda de uma
+		# vez o que andaria em varios frames.
+		teste_cen_hitch = false
+		for item in itens:
+			item["z"] += cen["hitch"]
+			item["no"].translation.z = item["z"]
+	if teste_cen_fase == "espera_salto" and teste_cen_rampa["z"] >= 7.0 * cen["salto_t"] - 3.5:
+		pular()
+		teste_cen_fase = "pos_salto"
+		if cen["hitch"] > 0.0:
+			teste_cen_hitch = true
+	var frente = teste_cen_trem["z"] + 9.0
+	if estado == "fim" or teste_tempo > 3.4 or (frente > 2.5 and teste_tempo > 0.8):
+		var morreu = estado == "fim"
+		if morreu:
+			teste_cen_mortes += 1
+		teste_cen_resultados.append("vel" + str(int(cen["vel"])) + "/salto" + str(cen["salto_t"]) + "/trilha" + str(cen["lane"]) + ("/engasgo" if cen["hitch"] > 0.0 else "") + "=" + ("MORREU" if morreu else "ok y" + str(stepify(pos_y, 0.01))))
+		teste_cen_idx += 1
+		if teste_cen_idx >= teste_cenarios.size():
+			print("ZIM_TESTE_RAMPA_PULO: cenarios=", teste_cenarios.size(), " mortes=", teste_cen_mortes, " ", PoolStringArray(teste_cen_resultados).join(" "))
+			teste_passo = 11
+			teste_tempo = 0.0
+		else:
+			_teste_iniciar_cenario()
+
+func _teste_novidades():
+	# Palavra: minimo 5 letras, Natal so em dezembro, troca a cada 5 dias.
+	var dez = {"year": 2026, "month": 12, "day": 21}
+	var jun = {"year": 2026, "month": 6, "day": 21}
+	var palavra_dez = palavra_para_data(dez)
+	var palavra_jun = palavra_para_data(jun)
+	var dez_mais5 = {"year": 2026, "month": 12, "day": 26}
+	var rotacao_ok = periodo_palavra(dez_mais5) == periodo_palavra(dez) + 1 and palavra_para_data(dez_mais5) != palavra_dez
+	var tamanhos_ok = true
+	for w in PALAVRAS_GERAIS + PALAVRAS_NATAL:
+		if w.length() < 5:
+			tamanhos_ok = false
+	print("ZIM_TESTE_PALAVRA: dezembro=", palavra_dez, " junho=", palavra_jun, " natal_so_dezembro=", palavra_dez in PALAVRAS_NATAL and not palavra_jun in PALAVRAS_NATAL, " rotacao_5_dias=", rotacao_ok, " minimo_5_letras=", tamanhos_ok)
+	# HUD: so letras coletadas aparecem; completa mostra selo e some.
+	atualizar_palavra()
+	letras_palavra = [0, 2]
+	palavra_completa_periodo = -1
+	atualizar_hud_palavra()
+	var chips = hud_palavra.get_child_count()
+	for i in range(palavra_atual_str.length()):
+		registrar_letra(i)
+	var selo_visivel = hud_palavra.visible and palavra_selo_tempo > 0.0
+	palavra_selo_tempo = 0.0
+	atualizar_hud_palavra()
+	print("ZIM_TESTE_PALAVRA_HUD: palavra=", palavra_atual_str, " chips_2_coletadas=", chips, " selo_verde=", selo_visivel, " some_depois=", not hud_palavra.visible, " faltando=", letras_faltando().size())
+	letras_palavra = []
+	palavra_completa_periodo = -1
+	atualizar_hud_palavra()
+	# Power-ups novos e drone.
+	iniciar_corrida()
+	proximo_spawn_z = -1000.0
+	aplicar_powerup({"tipo": "bolha"})
+	var bolha_ok = bolha_tempo > 0.0 and escudo_ativo
+	var mult_antes = multiplicador_atual()
+	aplicar_powerup({"tipo": "estrela"})
+	var estrela_ok = estrelas_corrida == 1 and multiplicador_atual() == mult_antes + 1
+	var drone = criar_drone(1, -30.0)
+	var impulso = criar_impulso(1, -0.2)
+	print("ZIM_TESTE_POWERUPS: bolha=", bolha_ok, " estrela_secreta=", estrela_ok, " drone=", drone["tipo"], " impulso=", impulso["tipo"])
+	# Skates novos na loja + modelo detalhado.
+	moedas_total = 5000
+	var comprou_skate = escolher_prancha(7)
+	var nos_skate = 0
+	var pilha = [prancha_no]
+	while pilha.size() > 0:
+		var n = pilha.pop_back()
+		nos_skate += 1
+		for f in n.get_children():
+			pilha.append(f)
+	print("ZIM_TESTE_SKATES: total=", PRANCHAS.size(), " comprou_arcoiris=", comprou_skate, " equipado=", prancha_atual, " nos_modelo=", nos_skate, " cartoes_loja=", cartoes_loja.size())
+	# Configuracoes, historia e abertura pulavel.
+	_on_config()
+	var config_ok = estado == "config" and botoes_qualidade.size() == 3 and btn_natal != null and btn_musica != null
+	_on_historia()
+	var historia_ok = estado == "historia"
+	_on_menu()
+	iniciar_intro()
+	var intro_ok = estado == "intro" and intro_ui.visible
+	_on_pular_intro()
+	print("ZIM_TESTE_MENUS: config=", config_ok, " historia=", historia_ok, " intro=", intro_ok, " depois_pular=", estado, " vagao_lobby=", vagao_lobby != null, " spray=", spray_no != null)
+	# Otimizacao: nos por segmento, materiais, malhas e texturas em cache.
+	var nos_seg = 0
+	var pilha2 = [segmentos[0]]
+	while pilha2.size() > 0:
+		var n2 = pilha2.pop_back()
+		nos_seg += 1
+		for f2 in n2.get_children():
+			pilha2.append(f2)
+	var pool_total = 0
+	for chave in pool_itens:
+		pool_total += pool_itens[chave].size()
+	print("ZIM_TESTE_OTIMIZACAO: nos_segmento=", nos_seg, " segmentos=", segmentos.size(), " materiais=", mats.size() + mats_tex.size(), " malhas_cache=", cache_malhas.size(), " texturas_cache=", texturas.size(), " pool_itens=", pool_total)
