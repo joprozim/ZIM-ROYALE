@@ -11,8 +11,21 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
 - Testado de verdade, até agora, no Windows 7 do Noob. Nos outros
   Windows a expectativa vem da engine (Godot 3.3 GLES2/OpenGL 2.1),
   sem promessa de teste que não foi feito.
-- Gráficos Baixo/Médio/Alto no lobby; o Baixo é pensado para notebook
-  antigo (sem sombra real, neve reduzida).
+- Gráficos Baixo/Médio/Alto nas Configurações, com diferenças reais:
+  Baixo sem sombra e sem textura (cor chapada), pouca partícula e
+  neblina curta; Médio com sombra suave, texturas normais e
+  partículas médias; Alto com sombra mais longe, texturas com
+  brilho/reflexo (metal, vidro, moeda, trem), muita partícula e
+  distância de visão maior. A tela explica cada um.
+- **Tela cheia de verdade**: F11, Alt+Enter ou botão nas
+  Configurações (sem barrinhas do Windows), lembrada no save.
+  Resolução da janela escolhível (1024x768, 1280x720, 1366x768,
+  1920x1080), também salva.
+- **Mapas** (botão MAPAS no lobby): Cidade dos Trilhos (sempre),
+  Natal nos Trilhos (neve/pinheiros/luzinhas, só em dezembro) e
+  Ano Novo 2027 (noite, fogos, estrelas cadentes e bandeirolas,
+  janela exata de 30/12 a 01/01; antes disso a tela mostra o
+  cronômetro para liberar).
 
 ## O que tem no jogo
 

@@ -1,12 +1,13 @@
 {
-  "versao": "1.1.0",
-  "titulo": "19 personagens e Papai Noel de presente!",
+  "versao": "1.2.0",
+  "titulo": "Tela cheia, mapas de Natal e Ano Novo!",
   "novidades": [
-    "3 personagens novos: Papai Noel, Otavio Maquinista e Lia do Apito (19 no total).",
-    "Papai Noel de graca para quem abrir o jogo no dia 25 de dezembro, depois da meia-noite.",
-    "Botao Verificar atualizacoes nas Configuracoes, explicando tudo antes de baixar.",
-    "Grade de personagens maior (4x5) e aviso do presente de Natal no lobby."
+    "Tela cheia de verdade: F11, Alt+Enter ou botao nas Configuracoes, sem barrinhas do Windows.",
+    "Resolucao da janela nas Configuracoes: 1024x768, 1280x720, 1366x768 ou 1920x1080.",
+    "Graficos Baixo/Medio/Alto com diferenca de verdade: sombra, textura, particulas e distancia de visao.",
+    "Texturas mais bonitas no trem, predios, chao e trilhos.",
+    "Botao MAPAS no lobby: Cidade sempre, Natal so em dezembro e Ano Novo 2027 de 30/12 a 01/01, com cronometro antes de liberar."
   ],
   "tamanho_mb": 62,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.1.0/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.2.0/ZIM-RUNNER-Windows.zip"
 }

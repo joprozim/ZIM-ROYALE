@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.1.0"
+const VERSAO_JOGO = "1.2.0"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -25,6 +25,26 @@ var rng = RandomNumberGenerator.new()
 var mats = {}
 var estado = "menu" # menu, correndo, pausado, fim
 var qualidade = 0 # 0 Baixo, 1 Medio, 2 Alto
+# Tela: fullscreen de verdade (F11 / Alt+Enter / Configuracoes) e
+# resolucao escolhida, lembradas no save.
+var tela_cheia = false
+var resolucao_idx = 1
+const RESOLUCOES = [Vector2(1024, 768), Vector2(1280, 720), Vector2(1366, 768), Vector2(1920, 1080)]
+var botoes_resolucao = []
+var btn_tela_cheia = null
+var lbl_graficos_desc = null
+# Mapas: cidade (normal), natal (dezembro), ano_novo (30/12 a 01/01).
+var mapa_atual = "cidade"
+var mapas_ui = null
+var botoes_mapa = {}
+var lbl_mapa_info = null
+var lbl_mapa_lobby = null
+var decor_ano_novo = []
+var env_ref = null
+var fogos = null
+var estrelas_noite = null
+var cadentes = []
+var cadente_tempo = 0.0
 var recorde = 0
 var moedas_total = 0
 var personagem_atual = 0
@@ -495,16 +515,33 @@ func textura(nome):
 	match nome:
 		"brita":
 			img = _img(128, 128, Color(0.45, 0.42, 0.4))
-			_salpicos(img, 700, [Color(0.36, 0.34, 0.32), Color(0.55, 0.52, 0.48), Color(0.62, 0.58, 0.52), Color(0.3, 0.29, 0.28)], 6, 11)
+			_salpicos(img, 1100, [Color(0.36, 0.34, 0.32), Color(0.55, 0.52, 0.48), Color(0.62, 0.58, 0.52), Color(0.3, 0.29, 0.28), Color(0.72, 0.68, 0.6)], 6, 11)
+			# Pedrinhas com brilho e manchinhas de terra.
+			var rb = RandomNumberGenerator.new()
+			rb.seed = 12
+			for i in range(90):
+				var px = rb.randi_range(2, 122)
+				var py = rb.randi_range(2, 122)
+				_ret(img, px, py, 4, 3, Color(0.66, 0.62, 0.56))
+				_ret(img, px, py, 2, 1, Color(0.85, 0.82, 0.76))
+			_salpicos(img, 60, [Color(0.42, 0.34, 0.24), Color(0.38, 0.4, 0.3)], 9, 13)
 		"grama":
 			img = _img(128, 128, Color(0.3, 0.7, 0.34))
 			_salpicos(img, 500, [Color(0.24, 0.6, 0.28), Color(0.38, 0.8, 0.4), Color(0.45, 0.85, 0.42)], 5, 22)
 			var r = RandomNumberGenerator.new()
 			r.seed = 23
-			for i in range(160):
+			for i in range(260):
 				var x = r.randi_range(0, 126)
 				var y = r.randi_range(4, 127)
 				_linha(img, x, y, x + r.randi_range(-2, 2), y - r.randi_range(3, 7), Color(0.2, 0.55, 0.24), 2)
+			# Florzinhas e trevos espalhados.
+			img.lock()
+			for i in range(26):
+				var fx = r.randi_range(6, 121)
+				var fy = r.randi_range(6, 121)
+				_circulo(img, fx, fy, 3, [Color(1, 0.9, 0.35), Color(1, 1, 1), Color(0.98, 0.55, 0.75)][i % 3])
+				_circulo(img, fx, fy, 1, Color(0.95, 0.6, 0.1))
+			img.unlock()
 		"madeira":
 			img = _img(128, 128, Color(0.5, 0.34, 0.19))
 			for faixa in range(4):
@@ -517,11 +554,22 @@ func textura(nome):
 				_linha(img, r2.randi_range(0, 60), y, r2.randi_range(70, 127), y + r2.randi_range(-2, 2), Color(0.42, 0.28, 0.15), 2)
 			_salpicos(img, 60, [Color(0.38, 0.25, 0.13), Color(0.6, 0.42, 0.24)], 4, 34)
 		"metal":
-			img = _img(64, 64, Color(0.72, 0.75, 0.8))
-			for i in range(9):
-				_ret(img, 0, i * 8, 64, 2, Color(0.58, 0.62, 0.68))
-				_ret(img, 0, i * 8 + 3, 64, 1, Color(0.88, 0.9, 0.94))
-			_salpicos(img, 50, [Color(0.5, 0.42, 0.34), Color(0.62, 0.5, 0.38)], 3, 44)
+			img = _img(128, 128, Color(0.72, 0.75, 0.8))
+			for i in range(16):
+				_ret(img, 0, i * 8, 128, 2, Color(0.58, 0.62, 0.68))
+				_ret(img, 0, i * 8 + 3, 128, 1, Color(0.95, 0.97, 1))
+			# Arranhoes brilhantes e parafusos.
+			var rm = RandomNumberGenerator.new()
+			rm.seed = 45
+			for i in range(36):
+				var y = rm.randi_range(2, 125)
+				_linha(img, rm.randi_range(0, 70), y, rm.randi_range(80, 127), y + rm.randi_range(-3, 3), Color(0.92, 0.95, 1), 1)
+			img.lock()
+			for i in range(12):
+				_circulo(img, 10 + (i % 4) * 36, 12 + int(i / 4) * 52, 4, Color(0.5, 0.54, 0.62))
+				_circulo(img, 9 + (i % 4) * 36, 11 + int(i / 4) * 52, 1, Color(0.95, 0.97, 1))
+			img.unlock()
+			_salpicos(img, 70, [Color(0.5, 0.42, 0.34), Color(0.62, 0.5, 0.38)], 3, 44)
 		"vidro":
 			img = _img(128, 128, Color(0.55, 0.78, 0.95))
 			for i in range(7):
@@ -583,6 +631,17 @@ func textura(nome):
 				for col in range(6):
 					var desloc = 10 if lin % 2 == 0 else 0
 					_ret(img, col * 22 + desloc - 10, lin * 22, 19, 19, Color(0.7, 0.36, 0.26) if (lin + col) % 2 == 0 else Color(0.56, 0.27, 0.2))
+		"neve":
+			img = _img(128, 128, Color(0.94, 0.97, 1))
+			_salpicos(img, 500, [Color(0.86, 0.92, 1), Color(1, 1, 1), Color(0.8, 0.88, 0.98)], 5, 91)
+			var rn = RandomNumberGenerator.new()
+			rn.seed = 92
+			for i in range(70):
+				_ret(img, rn.randi_range(0, 125), rn.randi_range(0, 125), 2, 2, Color(1, 1, 1))
+		"festa":
+			# Chao de festa do Ano Novo: escuro com confete dourado.
+			img = _img(128, 128, Color(0.16, 0.16, 0.3))
+			_salpicos(img, 420, [Color(0.2, 0.2, 0.38), Color(0.12, 0.12, 0.24), Color(0.98, 0.8, 0.25), Color(0.95, 0.45, 0.9), Color(0.35, 0.9, 1)], 4, 93)
 		_:
 			img = _img(64, 64, Color(1, 1, 1))
 	texturas[nome] = _fechar_textura(img)
@@ -615,6 +674,15 @@ func textura_trem(cor):
 		_circulo(img, cx + 14, 52, 7, Color(1, 1, 1, 0.85))
 		img.unlock()
 		_linha(img, cx - 2, 88, cx + 46, 40, cor_g.lightened(0.25), 6)
+	# Janelas com reflexo, porta e faixa decorativa.
+	for i in range(4):
+		var jx = 14 + i * 62
+		_ret(img, jx, 30, 46, 34, cor.darkened(0.45))
+		_ret(img, jx + 3, 33, 40, 28, Color(0.62, 0.84, 0.98))
+		_linha(img, jx + 6, 58, jx + 26, 35, Color(1, 1, 1, 0.85), 5)
+		_ret(img, jx + 20, 33, 3, 28, cor.darkened(0.45))
+	_ret(img, 0, 82, 256, 6, Color(1, 0.85, 0.25))
+	_ret(img, 0, 88, 256, 3, cor.darkened(0.3))
 	# Ferrugem leve embaixo.
 	_salpicos(img, 130, [Color(0.5, 0.3, 0.16), Color(0.62, 0.4, 0.2), Color(0.4, 0.24, 0.13)], 5, 78)
 	for i in range(16):
@@ -648,6 +716,20 @@ func textura_predio(cor):
 			_ret(img, x + 16, y, 4, 30, Color(1, 1, 1))
 			if r.randf() < 0.4:
 				_ret(img, x, y, 12, 30, Color(0.95, 0.45, 0.55))
+	# Varandinhas, toldo e letreirinho colorido.
+	for lin in range(5):
+		for col in range(3):
+			var x = 18 + col * 58
+			var y = 16 + lin * 44
+			if (lin + col) % 2 == 0:
+				_ret(img, x - 6, y + 32, 48, 5, cor.darkened(0.35))
+				for b in range(6):
+					_ret(img, x - 4 + b * 8, y + 22, 2, 12, cor.darkened(0.45))
+	_ret(img, 10, 196, 172, 20, Color(0.12, 0.14, 0.3))
+	for i in range(9):
+		_ret(img, 20 + i * 18, 202, 10, 8, [Color(1, 0.85, 0.25), Color(0.35, 0.95, 0.9), Color(0.98, 0.5, 0.8)][i % 3])
+	for i in range(8):
+		_ret(img, 8 + i * 23, 218, 20, 10, Color(0.9, 0.25, 0.3) if i % 2 == 0 else Color(1, 1, 1))
 	# Grafitezinho no terreo.
 	_linha(img, 12, 246, 60, 228, Color(0.15, 0.9, 0.9), 7)
 	_linha(img, 60, 228, 104, 246, Color(1, 0.85, 0.2), 7)
@@ -777,8 +859,37 @@ func mat_tex(chave, tex, cor = Color(1, 1, 1), uv = Vector3.ONE):
 		m.albedo_color = cor
 		m.uv1_scale = uv
 		m.roughness = 0.85
+		m.set_meta("tex_original", tex)
+		m.set_meta("chave_tex", chave)
 		mats_tex[id] = m
+		_aplicar_material_qualidade(m)
 	return mats_tex[id]
+
+func _aplicar_material_qualidade(m):
+	# Baixo: sem textura (cor chapada, leve). Medio: textura normal.
+	# Alto: textura + brilho/reflexo em metal, vidro e moeda.
+	var chave = str(m.get_meta("chave_tex")) if m.has_meta("chave_tex") else ""
+	if qualidade == 0:
+		m.albedo_texture = null
+		m.metallic = 0.0
+		m.metallic_specular = 0.25
+		m.roughness = 0.95
+	else:
+		if m.has_meta("tex_original"):
+			m.albedo_texture = m.get_meta("tex_original")
+		var brilha = chave in ["metal", "vidro", "moeda"] or chave.begins_with("trem_")
+		if qualidade == 2 and brilha:
+			m.metallic = 0.55
+			m.metallic_specular = 0.9
+			m.roughness = 0.32
+		elif qualidade == 2:
+			m.metallic = 0.08
+			m.metallic_specular = 0.55
+			m.roughness = 0.68
+		else:
+			m.metallic = 0.0
+			m.metallic_specular = 0.4
+			m.roughness = 0.85
 
 func caixa_tex(pai, pos, tam, chave, tex, cor = Color(1, 1, 1), uv = Vector3.ONE):
 	var mi = MeshInstance.new()
@@ -919,6 +1030,7 @@ func _ready():
 	montar_personagens()
 	natal = OS.get_date()["month"] == 12
 	carregar_save()
+	aplicar_tela()
 	verificar_presente_noel()
 	if modo_seguro:
 		qualidade = 0
@@ -932,6 +1044,7 @@ func _ready():
 	aplicar_qualidade()
 	_log("menu criado; criando cenario")
 	criar_segmentos()
+	criar_ceu_ano_novo()
 	_log("cenario criado; carregando modelo do personagem")
 	jogador = criar_personagem(skin_atual_dict())
 	_log("personagem carregado; carregando capivara")
@@ -949,7 +1062,7 @@ func _ready():
 	atualizar_palavra()
 	_log("capivara carregada; abrindo lobby")
 	atualizar_menu()
-	aplicar_natal()
+	aplicar_mapa()
 	_log("lobby aberto: inicializacao completa")
 	call_deferred("iniciar_musica")
 	if teste or (foto_modo and foto_tipo == "corrida"):
@@ -1011,6 +1124,7 @@ func criar_mundo():
 	env.fog_depth_begin = 55.0
 	env.fog_depth_end = 150.0
 	we.environment = env
+	env_ref = env
 	add_child(we)
 	# Neve caindo do tema de Natal (leve, quantidade pelo grafico).
 	neve = CPUParticles.new()
@@ -1090,6 +1204,7 @@ func criar_segmento(indice):
 			caixa(s, Vector3(bx - lado * 2.8, 0.85, bz), Vector3(0.12, 1.7, 1.05), cor.darkened(0.45))
 			caixa_tex(s, Vector3(bx - lado * 3.05, 1.85, bz), Vector3(0.7, 0.12, 1.7), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	criar_decor_natal(s, indice)
+	criar_decor_ano_novo(s, indice)
 	# Arvores redondas simples.
 	for k in range(2):
 		var lado = -1 if k == 0 else 1
@@ -1101,7 +1216,7 @@ func criar_segmento(indice):
 	return s
 
 func _decor(no):
-	no.visible = natal
+	no.visible = tema_natal_ativo()
 	decor_natal.append(no)
 	return no
 
@@ -1174,16 +1289,251 @@ func criar_decor_natal(s, indice):
 		for i in range(5):
 			esfera(placa, Vector3(0.14, 3.3, -1.25 + i * 0.62), 0.17, cores_luz[i % cores_luz.size()], Vector3(0.5, 1, 1))
 
+func tema_natal_ativo():
+	return natal or mapa_atual == "natal"
+
+# ---------- Mapas sazonais ----------
+# Cidade: sempre. Natal: so em dezembro. Ano Novo: janela exata de
+# 30/12 a 01/01 (libera 1 dia antes; antes, cronometro na tela).
+func mapa_liberado(mapa, data = null):
+	var d = data if data != null else OS.get_date()
+	if mapa == "natal":
+		return int(d["month"]) == 12
+	if mapa == "ano_novo":
+		return (int(d["month"]) == 12 and int(d["day"]) >= 30) or (int(d["month"]) == 1 and int(d["day"]) == 1)
+	return true
+
+func _dias_no_ano(d):
+	var dias_mes = [31, 29 if int(d["year"]) % 4 == 0 and (int(d["year"]) % 100 != 0 or int(d["year"]) % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	var total = int(d["day"])
+	for m in range(int(d["month"]) - 1):
+		total += dias_mes[m]
+	return total
+
+func texto_cronometro_ano_novo(data = null):
+	var d = data if data != null else OS.get_date()
+	if mapa_liberado("ano_novo", d):
+		return "Mapa de Ano Novo LIBERADO! Feliz " + str(int(d["year"]) + (1 if int(d["month"]) == 12 else 0)) + "!"
+	# Dias ate 30/12 (deste ano, ou do proximo se ja passou de 01/01).
+	var alvo = _dias_no_ano({"year": d["year"], "month": 12, "day": 30})
+	var hoje = _dias_no_ano(d)
+	var faltam = alvo - hoje
+	if faltam < 0:
+		var bissexto = 366 if int(d["year"]) % 4 == 0 and (int(d["year"]) % 100 != 0 or int(d["year"]) % 400 == 0) else 365
+		faltam += bissexto
+	var horas = 24 - int(d.get("hour", 0))
+	if faltam == 0:
+		return "Libera hoje a meia-noite! Faltam " + str(horas) + "h"
+	return "Libera em " + str(faltam) + " dia(s) e " + str(horas) + "h (30 de dezembro)"
+
+func criar_decor_ano_novo(s, indice):
+	# Noite de festa: bandeirolas douradas, baloes, placa 2027 e
+	# caixas de fogos. So aparece no mapa de Ano Novo.
+	var cores = [Color(1, 0.85, 0.25), Color(0.95, 0.45, 0.9), Color(0.35, 0.9, 1), Color(0.45, 0.95, 0.5)]
+	for lado in [-1, 1]:
+		for i in range(7):
+			var t = float(i) / 6.0
+			var z = -16.0 + t * 20.0
+			var y = 4.85 - sin(t * PI) * 0.55
+			var b = caixa(s, Vector3(lado * 5.0, y - 0.28, z), Vector3(0.34, 0.44, 0.05), cores[(i + indice) % cores.size()])
+			b.rotation_degrees.z = lado * 12
+			_decor_ano_novo(b)
+		var balao = Spatial.new()
+		balao.translation = Vector3(lado * 6.6, 0, 3.0 - indice % 3 * 4.0)
+		s.add_child(balao)
+		cilindro(balao, Vector3(0, 0.8, 0), 0.02, 1.6, Color(0.9, 0.9, 0.95))
+		esfera(balao, Vector3(0, 2.0, 0), 0.52, cores[(indice + (1 if lado > 0 else 0)) % cores.size()], Vector3(1, 1.18, 1))
+		esfera(balao, Vector3(-0.18, 2.22, 0.38), 0.13, Color(1, 1, 1))
+		_decor_ano_novo(balao)
+	if indice % 3 == 0:
+		var placa = Spatial.new()
+		placa.translation = Vector3(6.4, 0, -8.0)
+		s.add_child(placa)
+		cilindro(placa, Vector3(0, 1.6, 0), 0.09, 3.2, Color(0.3, 0.32, 0.38))
+		caixa(placa, Vector3(0, 3.35, 0), Vector3(0.14, 1.05, 3.6), Color(0.1, 0.1, 0.32))
+		for i in range(4):
+			esfera(placa, Vector3(-0.12, 3.35, -1.2 + i * 0.8), 0.3, Color(1, 0.85, 0.25), Vector3(0.35, 1, 1))
+		_decor_ano_novo(placa)
+	var fogos_caixa = Spatial.new()
+	fogos_caixa.translation = Vector3(-6.2, 0.3, -2.0)
+	s.add_child(fogos_caixa)
+	caixa_tex(fogos_caixa, Vector3.ZERO, Vector3(0.85, 0.6, 0.85), "festa", textura("festa"))
+	for i in range(4):
+		cilindro(fogos_caixa, Vector3(-0.24 + (i % 2) * 0.48, 0.62, -0.24 + int(i / 2) * 0.48), 0.1, 0.65, cores[i % cores.size()], Vector3(12, 0, 8))
+	_decor_ano_novo(fogos_caixa)
+
+func _decor_ano_novo(no):
+	no.visible = mapa_atual == "ano_novo"
+	decor_ano_novo.append(no)
+	return no
+
+func criar_ceu_ano_novo():
+	# Estrelas fixas, estrelas cadentes e fogos (particulas).
+	estrelas_noite = Spatial.new()
+	add_child(estrelas_noite)
+	var r = RandomNumberGenerator.new()
+	r.seed = 2027
+	for i in range(140):
+		esfera(estrelas_noite, Vector3(r.randf_range(-70, 70), r.randf_range(14, 42), r.randf_range(-165, -30)), r.randf_range(0.08, 0.2), Color(1, 1, 0.92))
+	estrelas_noite.visible = false
+	for i in range(3):
+		var cad = Spatial.new()
+		cad.translation = Vector3(-30 + i * 28, 30 - i * 4, -120)
+		add_child(cad)
+		esfera(cad, Vector3.ZERO, 0.22, Color(1, 1, 1))
+		for k in range(6):
+			esfera(cad, Vector3(-0.7 - k * 0.65, 0.35 + k * 0.32, 0), 0.16 - k * 0.018, Color(0.85, 0.92, 1))
+		cad.visible = false
+		cadentes.append(cad)
+	fogos = CPUParticles.new()
+	fogos.amount = 90
+	fogos.lifetime = 1.6
+	fogos.emission_shape = CPUParticles.EMISSION_SHAPE_BOX
+	fogos.emission_box_extents = Vector3(26, 7, 8)
+	fogos.direction = Vector3(0, 1, 0)
+	fogos.spread = 180.0
+	fogos.gravity = Vector3(0, -3.2, 0)
+	fogos.initial_velocity = 7.0
+	fogos.scale_amount = 0.14
+	fogos.translation = Vector3(0, 22, -95)
+	var faisca = SphereMesh.new()
+	faisca.radius = 0.09
+	faisca.height = 0.18
+	faisca.radial_segments = 6
+	faisca.rings = 4
+	faisca.material = mat(Color(1, 0.85, 0.3))
+	fogos.mesh = faisca
+	fogos.emitting = false
+	add_child(fogos)
+
+func aplicar_mapa():
+	# Se o mapa salvo nao esta liberado hoje, volta para a cidade.
+	if not mapa_liberado(mapa_atual):
+		mapa_atual = "cidade"
+	var ano_novo = mapa_atual == "ano_novo"
+	for no in decor_ano_novo:
+		if is_instance_valid(no):
+			no.visible = ano_novo
+	if estrelas_noite:
+		estrelas_noite.visible = ano_novo
+	for cad in cadentes:
+		cad.visible = ano_novo
+	if fogos:
+		fogos.emitting = ano_novo and not modo_seguro
+		fogos.amount = 0 if modo_seguro else (35 if qualidade == 0 else (75 if qualidade == 1 else 130))
+	for n in nuvens:
+		n.visible = not ano_novo
+	if env_ref:
+		if ano_novo:
+			env_ref.background_color = Color(0.03, 0.04, 0.14)
+			env_ref.ambient_light_color = Color(0.42, 0.48, 0.78)
+			env_ref.ambient_light_energy = 0.62
+			env_ref.fog_color = Color(0.08, 0.1, 0.26)
+		elif mapa_atual == "natal":
+			env_ref.background_color = Color(0.62, 0.78, 0.96)
+			env_ref.ambient_light_color = Color(0.85, 0.9, 1)
+			env_ref.ambient_light_energy = 0.62
+			env_ref.fog_color = Color(0.82, 0.9, 1)
+		else:
+			env_ref.background_color = Color(0.35, 0.68, 0.95)
+			env_ref.ambient_light_color = Color(0.75, 0.82, 0.95)
+			env_ref.ambient_light_energy = 0.55
+			env_ref.fog_color = Color(0.62, 0.8, 0.96)
+	if sol:
+		sol.light_energy = 0.55 if ano_novo else 1.05
+		sol.light_color = Color(0.75, 0.82, 1) if ano_novo else Color(1, 1, 1)
+	aplicar_natal()
+	atualizar_botoes_mapa()
+	if lbl_mapa_lobby:
+		lbl_mapa_lobby.text = "Mapa: " + nome_mapa(mapa_atual)
+
+func nome_mapa(mapa):
+	if mapa == "natal":
+		return "Natal nos Trilhos"
+	if mapa == "ano_novo":
+		return "Ano Novo 2027"
+	return "Cidade dos Trilhos"
+
+func atualizar_botoes_mapa():
+	for mapa in botoes_mapa:
+		var b = botoes_mapa[mapa]
+		var liberado = mapa_liberado(mapa)
+		var sel = mapa == mapa_atual
+		b.modulate = Color(1.35, 1.35, 1.35) if sel else (Color(1, 1, 1) if liberado else Color(0.55, 0.55, 0.65))
+		if mapa == "cidade":
+			b.text = ("★ " if sel else "") + "CIDADE DOS TRILHOS"
+		elif mapa == "natal":
+			b.text = ("★ " if sel else "") + ("NATAL NOS TRILHOS" if liberado else "NATAL (SO EM DEZEMBRO)")
+		else:
+			b.text = ("★ " if sel else "") + ("ANO NOVO 2027" if liberado else "ANO NOVO (BLOQUEADO)")
+	if lbl_mapa_info:
+		var linhas = "Cidade: sempre liberada.\nNatal: neve, pinheiros e luzinhas, so em dezembro.\nAno Novo: noite, fogos e estrelas cadentes, de 30/12 a 01/01.\n"
+		linhas += texto_cronometro_ano_novo()
+		lbl_mapa_info.text = linhas
+
+func escolher_mapa(mapa):
+	if not mapa_liberado(mapa):
+		tocar("clique")
+		atualizar_botoes_mapa()
+		return false
+	mapa_atual = mapa
+	aplicar_mapa()
+	tocar("powerup")
+	salvar_save()
+	return true
+
+func _on_mapa_cidade(): escolher_mapa("cidade")
+func _on_mapa_natal(): escolher_mapa("natal")
+func _on_mapa_ano_novo(): escolher_mapa("ano_novo")
+
+func _on_mapas():
+	atualizar_botoes_mapa()
+	_abrir_painel(mapas_ui, "mapas")
+
+# ---------- Tela cheia e resolucao ----------
+func aplicar_tela():
+	# Resolucao escolhida + fullscreen de verdade (sem barrinhas).
+	resolucao_idx = int(clamp(resolucao_idx, 0, RESOLUCOES.size() - 1))
+	OS.window_size = RESOLUCOES[resolucao_idx]
+	OS.window_fullscreen = tela_cheia
+	if btn_tela_cheia:
+		btn_tela_cheia.text = "TELA CHEIA: LIGADA" if tela_cheia else "TELA CHEIA: DESLIGADA"
+	for i in range(botoes_resolucao.size()):
+		botoes_resolucao[i].modulate = Color(1.35, 1.35, 1.35) if i == resolucao_idx else Color(0.75, 0.75, 0.85)
+
+func alternar_tela_cheia():
+	tela_cheia = not tela_cheia
+	aplicar_tela()
+	salvar_save()
+	return tela_cheia
+
+func _on_tela_cheia():
+	alternar_tela_cheia()
+	tocar("clique")
+
+func escolher_resolucao(i):
+	resolucao_idx = int(clamp(i, 0, RESOLUCOES.size() - 1))
+	aplicar_tela()
+	tocar("clique")
+	salvar_save()
+	return RESOLUCOES[resolucao_idx]
+
+func _on_resolucao_0(): escolher_resolucao(0)
+func _on_resolucao_1(): escolher_resolucao(1)
+func _on_resolucao_2(): escolher_resolucao(2)
+func _on_resolucao_3(): escolher_resolucao(3)
+
 func aplicar_natal():
+	var ativo = tema_natal_ativo()
 	for no in decor_natal:
 		if is_instance_valid(no):
-			no.visible = natal
+			no.visible = ativo
 	if neve:
-		neve.emitting = natal and not modo_seguro
-		neve.amount = 0 if modo_seguro else (70 if qualidade == 0 else (140 if qualidade == 1 else 220))
+		neve.emitting = ativo and not modo_seguro
+		neve.amount = 0 if modo_seguro else (35 if qualidade == 0 else (110 if qualidade == 1 else 230))
 	aplicar_natal_personagem()
 	if lbl_natal_sub:
-		lbl_natal_sub.visible = natal
+		lbl_natal_sub.visible = ativo
 	if btn_natal:
 		btn_natal.text = "NATAL: LIGADO" if natal else "NATAL: DESLIGADO"
 
@@ -1308,12 +1658,13 @@ func _coletar_bone(no):
 		_coletar_bone(filho)
 
 func aplicar_natal_personagem():
+	var ativo = tema_natal_ativo()
 	if gorro_no:
-		gorro_no.visible = natal
+		gorro_no.visible = ativo
 	if cachecol_no:
-		cachecol_no.visible = natal
+		cachecol_no.visible = ativo
 	for no in bone_nos:
-		no.visible = not natal
+		no.visible = not ativo
 
 func criar_cenario_lobby():
 	# O lobby JA e a cena da historia: vagao parado ao lado, com o Z
@@ -1690,7 +2041,7 @@ func gerar_trecho(z):
 						criar_drone(lane, z)
 					else:
 						criar_barreira_alta(lane, z)
-				elif natal and r < 0.82:
+				elif tema_natal_ativo() and r < 0.82:
 					criar_obstaculo_natal(lane, z, "presentes" if rng.randf() < 0.5 else "boneco_neve")
 				else:
 					criar_obstaculo_natal(lane, z, "cone")
@@ -1773,6 +2124,7 @@ func iniciar_corrida():
 	pausa_ui.visible = false
 	if config_ui: config_ui.visible = false
 	if historia_ui: historia_ui.visible = false
+	if mapas_ui: mapas_ui.visible = false
 	if intro_ui: intro_ui.visible = false
 	if vagao_lobby: vagao_lobby.visible = false
 	if spray_no: spray_no.visible = false
@@ -1952,6 +2304,12 @@ func rolar():
 	tocar("rolar")
 
 func _input(event):
+	# Tela cheia de verdade: F11 ou Alt+Enter, em qualquer tela.
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.scancode == KEY_F11 or ((event.scancode == KEY_ENTER or event.scancode == KEY_KP_ENTER) and event.alt):
+			alternar_tela_cheia()
+			get_tree().set_input_as_handled()
+			return
 	if estado == "intro" and intro_tempo > 0.3:
 		if (event is InputEventKey and event.pressed) or (event is InputEventScreenTouch and event.pressed):
 			iniciar_corrida()
@@ -2109,6 +2467,14 @@ func _process(delta):
 		n.translation.x += delta * 0.7
 		if n.translation.x > 55:
 			n.translation.x = -55
+	if mapa_atual == "ano_novo":
+		cadente_tempo += delta
+		for i in range(cadentes.size()):
+			var cad = cadentes[i]
+			cad.translation.x += delta * (16.0 + i * 5.0)
+			cad.translation.y -= delta * 7.0
+			if cad.translation.x > 55 or cad.translation.y < 12:
+				cad.translation = Vector3(-48 + i * 9, 34 - i * 3, -120 - i * 12)
 	if foto_modo and foto_tipo != "corrida":
 		foto_tempo += delta
 		if foto_tempo > 1.2:
@@ -2125,7 +2491,7 @@ func _process(delta):
 	if estado == "intro":
 		atualizar_intro(delta)
 		return
-	if estado in ["menu", "fim", "personagens", "passe", "missoes", "loja", "config", "historia"]:
+	if estado in ["menu", "fim", "personagens", "passe", "missoes", "loja", "config", "historia", "mapas"]:
 		if teste:
 			rodar_teste(delta)
 		animar_personagem(delta, false)
@@ -2629,6 +2995,10 @@ func criar_ui():
 	icone_redondo(menu_ui, "★", Vector2(1220, 316), 42, Color(0.98, 0.72, 0.12), 26)
 	botao(menu_ui, "SKATES / LOJA", Vector2(974, 388), Vector2(270, 74), Color(0.9, 0.55, 0.1), "_on_loja")
 	icone_redondo(menu_ui, "$", Vector2(1220, 404), 42, Color(0.15, 0.65, 0.35), 26)
+	botao(menu_ui, "MAPAS", Vector2(36, 476), Vector2(270, 74), Color(0.1, 0.65, 0.6), "_on_mapas")
+	icone_redondo(menu_ui, "★", Vector2(18, 492), 42, Color(0.98, 0.72, 0.12), 26)
+	lbl_mapa_lobby = rotulo(menu_ui, "", 26, Vector2(340, 348), Color(0.75, 1, 0.9), Label.ALIGN_CENTER)
+	lbl_mapa_lobby.rect_size = Vector2(600, 36)
 	botao(menu_ui, "JOGAR", Vector2(450, 508), Vector2(380, 92), Color(0.15, 0.75, 0.35), "_on_jogar")
 	icone_redondo(menu_ui, "★", Vector2(612, 472), 56, Color(0.98, 0.72, 0.12), 34)
 	botao(menu_ui, "HISTORIA", Vector2(36, 640), Vector2(270, 56), Color(0.15, 0.6, 0.55), "_on_historia")
@@ -2692,6 +3062,10 @@ func atualizar_menu():
 		btn_natal.text = "NATAL: LIGADO" if natal else "NATAL: DESLIGADO"
 	if btn_musica:
 		btn_musica.text = "MUSICA: LIGADA" if musica_ligada else "MUSICA: DESLIGADA"
+	if lbl_graficos_desc:
+		lbl_graficos_desc.text = ["Baixo: sem sombra, cor chapada, pouca neve/fogos, ve menos longe. Leve!", "Medio: sombra suave, texturas normais, particulas medias, ve mais longe.", "Alto: sombra melhor, texturas com brilho/reflexo, muita particula, ve bem longe."][qualidade]
+	if btn_tela_cheia:
+		btn_tela_cheia.text = "TELA CHEIA: LIGADA" if tela_cheia else "TELA CHEIA: DESLIGADA"
 
 func _on_personagens_resultado():
 	fim_ui.visible = false
@@ -2976,20 +3350,33 @@ func _on_download_pronto(resultado, codigo, _cabecalhos, _corpo):
 func criar_config_historia(camada):
 	# CONFIGURACOES: graficos, musica, Natal e historia, fora do lobby.
 	config_ui = _criar_painel(camada, "CONFIGURACOES", Color(0.75, 0.9, 1))
-	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 32, Vector2(160, 124), Color(1, 0.9, 0.5))
+	rotulo(config_ui, "Tela (F11 ou Alt+Enter tambem liga/desliga):", 30, Vector2(120, 112), Color(1, 0.9, 0.5))
+	btn_tela_cheia = botao(config_ui, "TELA CHEIA: DESLIGADA", Vector2(120, 150), Vector2(430, 54), Color(0.15, 0.6, 0.55), "_on_tela_cheia")
+	var nomes_r = ["1024x768", "1280x720", "1366x768", "1920x1080"]
+	for i in range(4):
+		var br = botao(config_ui, nomes_r[i], Vector2(575 + (i % 2) * 255, 150 + int(i / 2) * 0), Vector2(240, 54), Color(0.35, 0.4, 0.6), "_on_resolucao_" + str(i))
+		br.add_font_override("font", fonte(25))
+		botoes_resolucao.append(br)
+	# Segunda fileira de resolucoes fica ao lado, sem apertar a tela:
+	botoes_resolucao[2].rect_position = Vector2(575, 212)
+	botoes_resolucao[3].rect_position = Vector2(830, 212)
+	rotulo(config_ui, "Resolucao da janela (na tela cheia usa a do monitor):", 23, Vector2(575, 182), Color(0.85, 0.95, 1))
+	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 30, Vector2(120, 282), Color(1, 0.9, 0.5))
 	var nomes_q = ["Baixo", "Medio", "Alto"]
 	for i in range(3):
-		var b = botao(config_ui, nomes_q[i], Vector2(160 + i * 230, 168), Vector2(210, 58), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
+		var b = botao(config_ui, nomes_q[i], Vector2(120 + i * 230, 318), Vector2(210, 54), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
 		botoes_qualidade.append(b)
-	rotulo(config_ui, "Som e tema:", 32, Vector2(160, 246), Color(1, 0.9, 0.5))
-	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(160, 288), Vector2(430, 58), Color(0.45, 0.3, 0.7), "_on_musica")
-	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(640, 288), Vector2(430, 58), Color(0.1, 0.5, 0.3), "_on_natal")
-	rotulo(config_ui, "Atualizacao do jogo (versao " + VERSAO_JOGO + "):", 32, Vector2(160, 364), Color(1, 0.9, 0.5))
-	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(160, 406), Vector2(430, 58), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
-	btn_baixar_atualizacao = botao(config_ui, "BAIXAR ATUALIZACAO", Vector2(640, 406), Vector2(430, 58), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
+	lbl_graficos_desc = rotulo(config_ui, "", 23, Vector2(820, 316), Color(0.85, 0.98, 0.85))
+	lbl_graficos_desc.rect_size = Vector2(340, 110)
+	lbl_graficos_desc.autowrap = true
+	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(120, 388), Vector2(330, 54), Color(0.45, 0.3, 0.7), "_on_musica")
+	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(470, 388), Vector2(330, 54), Color(0.1, 0.5, 0.3), "_on_natal")
+	rotulo(config_ui, "Atualizacao do jogo (versao " + VERSAO_JOGO + "):", 30, Vector2(820, 388), Color(1, 0.9, 0.5))
+	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(120, 456), Vector2(430, 54), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+	btn_baixar_atualizacao = botao(config_ui, "BAIXAR ATUALIZACAO", Vector2(640, 456), Vector2(430, 54), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
 	btn_baixar_atualizacao.visible = false
-	lbl_atualizacao = rotulo(config_ui, "Toque em VERIFICAR para saber se tem versao nova. Nada baixa sem voce mandar.", 24, Vector2(160, 472), Color(0.85, 0.95, 1))
-	lbl_atualizacao.rect_size = Vector2(960, 92)
+	lbl_atualizacao = rotulo(config_ui, "Toque em VERIFICAR para saber se tem versao nova. Nada baixa sem voce mandar.", 23, Vector2(120, 518), Color(0.85, 0.95, 1))
+	lbl_atualizacao.rect_size = Vector2(1040, 60)
 	lbl_atualizacao.autowrap = true
 	http_versao = HTTPRequest.new()
 	config_ui.add_child(http_versao)
@@ -2997,8 +3384,17 @@ func criar_config_historia(camada):
 	http_download = HTTPRequest.new()
 	config_ui.add_child(http_download)
 	http_download.connect("request_completed", self, "_on_download_pronto")
-	botao(config_ui, "HISTORIA DO ZIM", Vector2(160, 576), Vector2(430, 58), Color(0.15, 0.6, 0.55), "_on_historia")
-	botao(config_ui, "VOLTAR", Vector2(640, 576), Vector2(430, 58), Color(0.35, 0.4, 0.6), "_on_menu")
+	botao(config_ui, "HISTORIA DO ZIM", Vector2(120, 592), Vector2(430, 58), Color(0.15, 0.6, 0.55), "_on_historia")
+	botao(config_ui, "VOLTAR", Vector2(640, 592), Vector2(430, 58), Color(0.35, 0.4, 0.6), "_on_menu")
+	# MAPAS: cidade sempre, Natal em dezembro, Ano Novo 30/12 a 01/01.
+	mapas_ui = _criar_painel(camada, "MAPAS", Color(0.55, 0.95, 0.85))
+	botoes_mapa["cidade"] = botao(mapas_ui, "CIDADE DOS TRILHOS", Vector2(190, 150), Vector2(900, 76), Color(0.2, 0.6, 0.85), "_on_mapa_cidade")
+	botoes_mapa["natal"] = botao(mapas_ui, "NATAL NOS TRILHOS", Vector2(190, 246), Vector2(900, 76), Color(0.85, 0.18, 0.22), "_on_mapa_natal")
+	botoes_mapa["ano_novo"] = botao(mapas_ui, "ANO NOVO 2027", Vector2(190, 342), Vector2(900, 76), Color(0.35, 0.25, 0.75), "_on_mapa_ano_novo")
+	lbl_mapa_info = rotulo(mapas_ui, "", 28, Vector2(190, 442), Color(0.9, 0.97, 1), Label.ALIGN_CENTER)
+	lbl_mapa_info.rect_size = Vector2(900, 130)
+	lbl_mapa_info.autowrap = true
+	botao(mapas_ui, "VOLTAR", Vector2(470, 590), Vector2(340, 64), Color(0.35, 0.4, 0.6), "_on_menu")
 	# HISTORIA em portugues simples.
 	historia_ui = _criar_painel(camada, "A HISTORIA DO ZIM", Color(0.55, 0.95, 0.75))
 	var texto = rotulo(historia_ui, "Um dia, na estacao, o personagem pichou um Z bem grande no vagao do trem.\n\nA Capivara Guarda e a zeladora dos trilhos: ela cuida da estacao e quer que ele limpe o vagao.\n\nPor isso, a cada corrida, ele foge dela pelos trilhos, pulando barreiras, subindo nos trens e coletando moedas.\n\nSe ela pegar, ele vai ter que limpar tudo. Corre!", 32, Vector2(170, 150), Color(1, 1, 1))
@@ -3313,7 +3709,7 @@ func criar_paineis(camada):
 func _abrir_painel(painel, nome_estado):
 	estado = nome_estado
 	menu_ui.visible = false
-	for outro in [passe_ui, missoes_ui, loja_ui, config_ui, historia_ui, personagens_ui]:
+	for outro in [passe_ui, missoes_ui, loja_ui, config_ui, historia_ui, personagens_ui, mapas_ui]:
 		if outro and outro != painel:
 			outro.visible = false
 	mostrar_ui(painel)
@@ -3634,11 +4030,30 @@ func _on_prancha_6(): escolher_prancha(6)
 func _on_prancha_7(): escolher_prancha(7)
 
 func aplicar_qualidade():
-	# Presets honestos: Baixo sem sombra real, pensado para o notebook fraco.
+	# Diferencas reais por preset (nao e so sombra):
+	# Baixo: sem sombra, sem textura, pouca particula, neblina curta.
+	# Medio: sombra suave, textura normal, particula media, ve mais.
+	# Alto: sombra longe, textura com brilho/reflexo, muita particula,
+	# distancia de visao maior e ambiente mais vivo.
+	var q = 0 if modo_seguro else qualidade
 	if sol:
-		sol.shadow_enabled = qualidade >= 1 and not modo_seguro
-		sol.directional_shadow_max_distance = 70.0 if qualidade == 1 else 120.0
-	get_viewport().msaa = Viewport.MSAA_DISABLED if (qualidade == 0 or modo_seguro) else (Viewport.MSAA_2X if qualidade == 1 else Viewport.MSAA_4X)
+		sol.shadow_enabled = q >= 1
+		sol.directional_shadow_max_distance = 70.0 if q == 1 else 140.0
+		sol.shadow_color = Color(0.25, 0.3, 0.45, 0.55) if q == 1 else Color(0.18, 0.22, 0.4, 0.7)
+	get_viewport().msaa = Viewport.MSAA_DISABLED if q == 0 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_4X)
+	if camera:
+		camera.far = [115.0, 165.0, 205.0][q]
+	if env_ref:
+		env_ref.fog_depth_begin = [28.0, 55.0, 80.0][q]
+		env_ref.fog_depth_end = [100.0, 150.0, 195.0][q]
+		if mapa_atual == "cidade":
+			env_ref.ambient_light_energy = [0.5, 0.55, 0.66][q]
+	for chave in mats_tex:
+		_aplicar_material_qualidade(mats_tex[chave])
+	if neve:
+		neve.amount = 0 if modo_seguro else [35, 110, 230][q]
+	if fogos:
+		fogos.amount = 0 if modo_seguro else [35, 75, 130][q]
 
 # ---------- Sons sintetizados por codigo ----------
 # Qualidade: 16 bits (sem chiado de 8 bits), envelopes com ataque e
@@ -3892,6 +4307,7 @@ func salvar_save():
 			"palavra_periodo": palavra_periodo, "palavra_completa_periodo": palavra_completa_periodo,
 		"caixa_dia_resgatada": caixa_dia_resgatada, "conjunto_bonus_dia": conjunto_bonus_dia,
 		"noel_resgatado": noel_resgatado,
+		"tela_cheia": tela_cheia, "resolucao_idx": resolucao_idx, "mapa_atual": mapa_atual,
 	}
 	var f = File.new()
 	if f.open(SAVE_PATH, File.WRITE) == OK:
@@ -3964,6 +4380,11 @@ func carregar_save():
 				for idx in d["letras_palavra"]:
 					letras_palavra.append(int(idx))
 			noel_resgatado = bool(d.get("noel_resgatado", false))
+			tela_cheia = bool(d.get("tela_cheia", false))
+			resolucao_idx = int(clamp(int(d.get("resolucao_idx", 1)), 0, RESOLUCOES.size() - 1))
+			mapa_atual = str(d.get("mapa_atual", "cidade"))
+			if not mapa_atual in ["cidade", "natal", "ano_novo"]:
+				mapa_atual = "cidade"
 			caixa_dia_resgatada = str(d.get("caixa_dia_resgatada", ""))
 			conjunto_bonus_dia = str(d.get("conjunto_bonus_dia", ""))
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
@@ -4268,3 +4689,30 @@ func _teste_novidades():
 	sel_personagem = IDX_NOEL
 	var equipou_noel = equipar_selecionado()
 	print("ZIM_TESTE_NOVOS: otavio=", equipou_otavio, " lia=", equipou_lia, " noel=", equipou_noel, " personagem=", personagem_atual, " nome=", PERSONAGENS[personagem_atual]["nome"])
+	# Tela cheia, resolucao, graficos e mapas sazonais.
+	var fs_antes = tela_cheia
+	alternar_tela_cheia()
+	var fs_alternou = tela_cheia != fs_antes and OS.window_fullscreen == tela_cheia
+	alternar_tela_cheia()
+	var res = escolher_resolucao(2)
+	var res_ok = res == Vector2(1366, 768) and resolucao_idx == 2 and botoes_resolucao.size() == 4 # headless nao tem janela real p/ conferir OS.window_size
+	escolher_resolucao(1)
+	var params = []
+	for q in range(3):
+		qualidade = q
+		aplicar_qualidade()
+		params.append([sol.shadow_enabled, camera.far, env_ref.fog_depth_end, neve.amount, get_viewport().msaa])
+	var graficos_ok = params[0][0] == false and params[1][0] == true and params[2][1] > params[1][1] and params[1][1] > params[0][1] and params[2][3] > params[0][3]
+	qualidade = 0
+	aplicar_qualidade()
+	var natal_dez = mapa_liberado("natal", {"year": 2026, "month": 12, "day": 10})
+	var natal_jul = mapa_liberado("natal", {"year": 2026, "month": 7, "day": 10})
+	var ano_29 = mapa_liberado("ano_novo", {"year": 2026, "month": 12, "day": 29, "hour": 12})
+	var ano_30 = mapa_liberado("ano_novo", {"year": 2026, "month": 12, "day": 30, "hour": 0})
+	var ano_01 = mapa_liberado("ano_novo", {"year": 2027, "month": 1, "day": 1, "hour": 12})
+	var ano_02 = mapa_liberado("ano_novo", {"year": 2027, "month": 1, "day": 2, "hour": 12})
+	var crono = texto_cronometro_ano_novo({"year": 2026, "month": 12, "day": 29, "hour": 12})
+	_on_mapas()
+	var mapas_ok = estado == "mapas" and botoes_mapa.size() == 3 and lbl_mapa_info.text != ""
+	_on_menu()
+	print("ZIM_TESTE_TELA_MAPAS: fullscreen_alterna=", fs_alternou, " resolucao=", res_ok, " graficos_diferentes=", graficos_ok, " params=", params, " natal_dez=", natal_dez, " natal_julho=", natal_jul, " ano_novo_29=", ano_29, " ano_novo_30=", ano_30, " ano_novo_01=", ano_01, " ano_novo_02=", ano_02, " cronometro=", crono, " tela_mapas=", mapas_ok, " mapa_atual=", mapa_atual)
