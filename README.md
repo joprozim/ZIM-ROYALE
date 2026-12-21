@@ -29,14 +29,29 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
 
 ## O que tem no jogo
 
-- **Lobby completo**: moedas sempre visíveis, recorde, nível/XP,
-  botões grandes (Personagens, Passe de Natal, Missões, Pranchas/Loja),
-  personagem equipado em destaque e cenário natalino atrás.
-- **Tela de personagens** (original nossa): 29 personagens originais
-  em grade 5x6 (nome curto + raridade + preço, OK ou USANDO), cada um com modelo
-  próprio e 3 estilos (Original, Noite Neon, Festa de Natal),
-  personagem grande girando/acenando à esquerda, preço em moedas do
-  jogo, botão EQUIPAR/COMPRAR e voltar mantendo o equipado no lobby.
+- **Lobby completo (estação detalhada)**: moedas sempre visíveis,
+  recorde, nível/XP, estatísticas (partidas, distância total e
+  conquistas), botões grandes (Personagens, Passe de Natal, Missões,
+  Skates/Loja, Mapas, Emote e Modo Foto) e cenário de estação:
+  plataforma com faixa amarela, placa "ESTACAO ZIM", banco, poste de
+  luz aceso, relógio funcionando com a hora de verdade, sinal dos
+  trilhos, caixas, barris, mural de grafite, segundo vagão ao fundo e
+  o vagão principal. O personagem picha o Z em destaque no centro e
+  a capivara fica visível ao lado dele, fora dos botões. **Emote**
+  faz a dancinha no lobby (tecla E também) e o **Modo Foto** esconde
+  os botões, gira a câmera devagar e salva a foto em PNG.
+- **Tela de personagens profissional**: 29 personagens originais em
+  **cartões grandes paginados** (12 por página, 3 páginas, botões
+  Anterior/Próxima e setas do teclado), cada cartão com nome,
+  raridade colorida e preço/OK/USANDO em linhas separadas — nada
+  grudado nem cortado em 1280x720, 1024x768 ou tela cheia. À
+  esquerda, o selecionado grande num palquinho girando, com anel na
+  cor da raridade, nome, selo de raridade, explicação do preço/
+  temporada, 3 estilos (Original, Noite Neon, Festa de Natal) com
+  preço claro e botão EQUIPAR / COMPRAR / PEGAR DE GRAÇA /
+  "FALTAM X MOEDAS" bem explícito. Sazonais fora da janela aparecem
+  apagados com o aviso da temporada (Rena só no Natal de 2026, Ano
+  Novo só de 30/12 a 01/01, Noel PEGAR DE GRAÇA em 25/12).
 - **Passe de batalha da temporada "Natal nos Trilhos"**: 800 moedas
   do jogo (nunca dinheiro real), 20 níveis com moedas, estilos,
   pranchas, personagem e dancinha; progresso jogando e em missões.
@@ -74,11 +89,23 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   tudo por alguns segundos). Ímã, tênis, pontos x2 e foguete têm
   **melhorias na loja** (5 níveis, duram mais a cada nível).
 - **Missões diárias** em conjunto de 3 cartões com barra de
-  progresso e estrelas, **caixa do dia** e **conquistas**, tudo
-  com prêmio em moedas do jogo.
+  progresso e estrelas, **caixa do dia** e **15 conquistas**
+  (recorde, moedas/distância na vida, partidas, personagens, nível
+  e palavra da estação), tudo com prêmio em moedas do jogo; a tela
+  de missões mostra a próxima conquista e o lobby mostra o total.
 - **Música de fundo** original sintetizada em loop + sons em
-  16 bits com envelopes suaves (sem chiado nem clique), com botão
-  liga/desliga.
+  16 bits com envelopes suaves (sem chiado nem clique).
+- **Configurações completas, tudo salvo e aplicado**: volume da
+  música e volume dos efeitos separados (barrinhas), sensibilidade
+  dos controles (50% a 200%, vale para troca de trilha e arrastar),
+  inverter esquerda/direita, partículas liga/desliga (neve/fogos),
+  qualidade gráfica, resolução, tela cheia, tema de Natal e
+  verificar atualizações (com painel que explica tudo antes de
+  baixar). Cenário mais detalhado: trem com portas/maçanetas/
+  letreiro/truques/ar no teto, prédios com ar-condicionado e
+  antenas, cerca, arbustos, obstáculos com refletores e moeda com
+  miolo e brilho — detalhe extra some no gráfico Baixo (textura
+  simples de 64px, colorida e leve) e aparece no Médio/Alto.
 - Obstáculos variados: cavalete, placa alta, pilha de presentes,
   boneco de neve, cone, trem parado e trem vindo de frente.
 - **Trem só pela rampa frontal**: do chão, subir no teto só vindo
@@ -210,8 +237,11 @@ modelo tem essas malhas.
 ## Controles
 
 Setas ou A/D trocam de trilha, seta para cima/W/Espaço pula,
-seta para baixo/S rola, P/Esc pausa, F3 mostra FPS. Toque/arrastar
-também funciona.
+seta para baixo/S rola, P/Esc pausa, F3 mostra FPS, F11/Alt+Enter
+tela cheia, E faz emote no lobby. Na tela de personagens, setas
+trocam de página, Enter equipa/compra e Esc volta. Toque/arrastar
+também funciona. Sensibilidade e inverter esquerda/direita ficam
+nas Configurações.
 
 ## Testes
 
@@ -221,7 +251,9 @@ teto trocando de trilha, câmera sobe no teto e volta, lobby/moedas,
 selecionar
 personagem/estilo/comprar/equipar, comprar e resgatar o passe,
 missões/estrelas/multiplicador, caixa do dia, loja/melhorias,
-tela de resultados, revive com chave e prancha). `--zim-foto`,
+tela de resultados, revive com chave, prancha, cartões/páginas da
+tela de personagens, configurações novas salvando/aplicando e
+lobby detalhado/emote/foto/conquistas). `--zim-foto`,
 `--zim-foto-lobby`, `--zim-foto-personagens`, `--zim-foto-passe`,
 `--zim-foto-resultados`, `--zim-foto-missoes` e `--zim-foto-loja`
 capturam fotos reais para conferência.
@@ -289,9 +321,9 @@ continuam.
 
 ### Como publicar uma atualização nova
 
-1. Suba `VERSAO_JOGO` em `main.gd` (ex.: `1.3.0`) e exporte o zip
+1. Suba `VERSAO_JOGO` em `main.gd` (ex.: `1.4.0`) e exporte o zip
    Windows normalmente.
-2. Crie uma **Release** no GitHub com a tag `v1.3.0` e anexe o
+2. Crie uma **Release** no GitHub com a tag `v1.4.0` e anexe o
    `ZIM-RUNNER-Windows.zip`.
 3. Atualize `versao.json` na `main`: `versao` maior que a anterior,
    `titulo`, `novidades` (lista em português simples, é o texto que

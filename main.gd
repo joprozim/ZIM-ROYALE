@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.3.0"
+const VERSAO_JOGO = "1.4.0"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -56,6 +56,27 @@ var personagens_comprados = [true] + [false, false, false, false, false, false, 
 const IDX_NOEL = 16 # Papai Noel: presente gratis na janela de Natal
 var noel_resgatado = false # pegou na janela: fica para sempre no save
 var lbl_noel_aviso = null
+var pagina_personagens = 0
+const CARTOES_POR_PAGINA = 12
+var cartoes_personagem = []
+var lbl_pagina_personagens = null
+var btn_pagina_ant = null
+var btn_pagina_prox = null
+var lbl_moedas_personagens = null
+var painel_raridade_preview = null
+var lbl_raridade_preview = null
+var pedestal_preview = null
+var anel_preview = []
+var luz_preview = null
+var relogio_ponteiros = {}
+var detalhe_cenario = []
+var emote_tempo = 0.0
+var foto_lobby = false
+var foto_ui = null
+var lbl_foto_info = null
+var lbl_lobby_stats = null
+var partidas_vida = 0
+var palavras_completas = 0
 var estilos_desbloqueados = {} # "personagem_estilo" -> true (estilo 0 sempre livre)
 var PERSONAGENS = []
 var xp_total = 0
@@ -152,6 +173,21 @@ var btn_caixa_dia
 var cartoes_loja = []
 var lbl_loja_cabecalho
 var musica_ligada = true
+var volume_musica = 0.8
+var volume_efeitos = 0.9
+var sensibilidade = 1.0
+var inverter_controles = false
+var particulas_ligadas = true
+var slider_musica = null
+var slider_efeitos = null
+var slider_sensibilidade = null
+var lbl_volume_musica = null
+var lbl_volume_efeitos = null
+var lbl_sensibilidade = null
+var btn_inverter = null
+var btn_particulas = null
+var painel_atualizacao = null
+var btn_fechar_atualizacao = null
 var musica_player = null
 var neve = null
 var lbl_lobby_moedas
@@ -652,6 +688,12 @@ func textura(nome):
 				var y = 30 + k * 42
 				_linha(img, 34, y, 64, y + 30, Color(1, 1, 1), 13)
 				_linha(img, 94, y, 64, y + 30, Color(1, 1, 1), 13)
+			img.lock()
+			for px in [18, 110]:
+				for py in [18, 110]:
+					_circulo(img, px, py, 5, Color(0.25, 0.3, 0.42))
+					_circulo(img, px - 1, py - 1, 2, Color(0.9, 0.95, 1))
+			img.unlock()
 		"moeda":
 			img = _img(128, 128, Color(0.99, 0.78, 0.14))
 			img.lock()
@@ -664,6 +706,13 @@ func textura(nome):
 				var ang2 = ang + TAU / 5.0
 				_linha(img, 64 + int(cos(ang) * 30), 64 + int(sin(ang) * 30), 64 + int(cos(ang2) * 30), 64 + int(sin(ang2) * 30), Color(0.9, 0.58, 0.06), 6)
 			_linha(img, 26, 96, 62, 26, Color(1, 0.96, 0.7), 8)
+			img.lock()
+			for i in range(16):
+				var ang_b = float(i) * TAU / 16.0
+				_circulo(img, 64 + int(cos(ang_b) * 53), 64 + int(sin(ang_b) * 53), 3, Color(1, 0.92, 0.45))
+			_circulo(img, 64, 64, 9, Color(1, 0.92, 0.4))
+			img.unlock()
+			_linha(img, 34, 104, 78, 30, Color(1, 1, 0.85, 0.8), 5)
 		"caixa_misteriosa":
 			img = _img(128, 128, Color(0.55, 0.28, 0.9))
 			_salpicos(img, 90, [Color(0.48, 0.22, 0.8), Color(0.65, 0.38, 0.98)], 6, 55)
@@ -743,6 +792,22 @@ func textura_trem(cor):
 		_ret(img, jx + 20, 33, 3, 28, cor.darkened(0.45))
 	_ret(img, 0, 82, 256, 6, Color(1, 0.85, 0.25))
 	_ret(img, 0, 88, 256, 3, cor.darkened(0.3))
+	# Portas duplas com friso, macaneta e janelinha propria.
+	for px in [58, 186]:
+		_ret(img, px, 24, 44, 84, cor.darkened(0.32))
+		_ret(img, px + 3, 27, 38, 78, cor.lightened(0.08))
+		_ret(img, px + 21, 27, 3, 78, cor.darkened(0.4))
+		_ret(img, px + 7, 32, 13, 24, Color(0.62, 0.84, 0.98))
+		_ret(img, px + 27, 32, 13, 24, Color(0.62, 0.84, 0.98))
+		_linha(img, px + 9, 53, px + 17, 35, Color(1, 1, 1, 0.85), 3)
+		_ret(img, px + 16, 62, 4, 12, Color(0.2, 0.2, 0.26))
+		_ret(img, px + 27, 62, 4, 12, Color(0.2, 0.2, 0.26))
+	# Plaquinha com numero do vagao e faixa do teto.
+	_ret(img, 112, 8, 34, 16, Color(0.12, 0.14, 0.3))
+	for i in range(3):
+		_ret(img, 117 + i * 10, 12, 6, 8, Color(1, 0.9, 0.4))
+	_ret(img, 0, 0, 256, 7, cor.darkened(0.45))
+	_ret(img, 0, 7, 256, 3, cor.lightened(0.3))
 	# Ferrugem leve embaixo.
 	_salpicos(img, 130, [Color(0.5, 0.3, 0.16), Color(0.62, 0.4, 0.2), Color(0.4, 0.24, 0.13)], 5, 78)
 	for i in range(16):
@@ -785,6 +850,16 @@ func textura_predio(cor):
 				_ret(img, x - 6, y + 32, 48, 5, cor.darkened(0.35))
 				for b in range(6):
 					_ret(img, x - 4 + b * 8, y + 22, 2, 12, cor.darkened(0.45))
+	# Caixinhas de ar-condicionado e anteninhas nas janelas.
+	var r_ac = RandomNumberGenerator.new()
+	r_ac.seed = hash(chave) + 7
+	for i in range(6):
+		var ax = 24 + (i % 3) * 58
+		var ay = 52 + int(i / 3) * 88
+		if r_ac.randf() < 0.75:
+			_ret(img, ax, ay, 26, 16, Color(0.82, 0.85, 0.9))
+			_ret(img, ax + 3, ay + 3, 20, 3, Color(0.5, 0.55, 0.62))
+			_ret(img, ax + 3, ay + 8, 20, 3, Color(0.5, 0.55, 0.62))
 	_ret(img, 10, 196, 172, 20, Color(0.12, 0.14, 0.3))
 	for i in range(9):
 		_ret(img, 20 + i * 18, 202, 10, 8, [Color(1, 0.85, 0.25), Color(0.35, 0.95, 0.9), Color(0.98, 0.5, 0.8)][i % 3])
@@ -1136,6 +1211,7 @@ func _ready():
 	_log("menu criado; criando cenario")
 	criar_segmentos()
 	criar_ceu_ano_novo()
+	aplicar_qualidade()
 	_log("cenario criado; carregando modelo do personagem")
 	jogador = criar_personagem(skin_atual_dict())
 	_log("personagem carregado; carregando capivara")
@@ -1144,11 +1220,11 @@ func _ready():
 	jogador.rotation_degrees.y = 0
 	capivara = criar_capivara()
 	add_child(capivara)
-	capivara.translation = Vector3(-2.55, 0, 1.35)
-	capivara.rotation_degrees.y = 22
-	capivara.scale = Vector3.ONE * 1.18
+	capivara.translation = Vector3(2.25, 0, 1.15)
+	capivara.rotation_degrees.y = -18
+	capivara.scale = Vector3.ONE * 1.08
 	criar_cenario_lobby()
-	jogador.translation = Vector3(-0.65, 0, 0.25)
+	jogador.translation = Vector3(0.3, 0, 0.2)
 	jogador.scale = Vector3.ONE * 1.5
 	atualizar_palavra()
 	_log("capivara carregada; abrindo lobby")
@@ -1294,6 +1370,22 @@ func criar_segmento(indice):
 			# Portinha com marquise virada para os trilhos.
 			caixa(s, Vector3(bx - lado * 2.8, 0.85, bz), Vector3(0.12, 1.7, 1.05), cor.darkened(0.45))
 			caixa_tex(s, Vector3(bx - lado * 3.05, 1.85, bz), Vector3(0.7, 0.12, 1.7), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
+	# Cerca de madeira ao longo da calcada + arbustos.
+	for lado_c in [-1, 1]:
+		caixa_tex(s, Vector3(lado_c * 6.75, 0.62, 0), Vector3(0.09, 0.13, SEG_LEN), "madeira", textura("madeira"))
+		caixa_tex(s, Vector3(lado_c * 6.75, 0.98, 0), Vector3(0.09, 0.13, SEG_LEN), "madeira", textura("madeira"))
+		for fp in range(3):
+			caixa_tex(s, Vector3(lado_c * 6.75, 0.55, -8.0 + fp * 8.0), Vector3(0.14, 1.1, 0.14), "madeira", textura("madeira"))
+		var arbusto = esfera_tex(s, Vector3(lado_c * 7.3, 0.45, -3.0 + (indice % 3) * 3.0), 0.62, "grama", textura("grama"), Color(0.75, 1.0, 0.78), Vector3(1.15, 0.8, 1))
+		detalhe_cenario.append(arbusto)
+		# Lampada no poste que ja existe.
+		var lampada = esfera(s, Vector3(lado_c * 5.0, 4.78, -6), 0.17, Color(1, 0.92, 0.55))
+		detalhe_cenario.append(lampada)
+		# Ar-condicionado e antena no predio (detalhe Medio/Alto).
+		var ac = caixa_tex(s, Vector3(lado_c * 8.62, 3.4 + (indice % 3), -5.0), Vector3(0.28, 0.62, 0.95), "metal", textura("metal"), Color(0.85, 0.88, 0.92))
+		detalhe_cenario.append(ac)
+		var antena = cilindro(s, Vector3(lado_c * 11.5, 6.4 + float((indice * 7) % 5) * 1.6, -5.0), 0.035, 2.2, Color(0.3, 0.32, 0.38))
+		detalhe_cenario.append(antena)
 	criar_decor_natal(s, indice)
 	criar_decor_ano_novo(s, indice)
 	# Arvores redondas simples.
@@ -1509,9 +1601,7 @@ func aplicar_mapa():
 		estrelas_noite.visible = ano_novo
 	for cad in cadentes:
 		cad.visible = ano_novo
-	if fogos:
-		fogos.emitting = ano_novo and not modo_seguro
-		fogos.amount = 0 if modo_seguro else (35 if qualidade == 0 else (75 if qualidade == 1 else 130))
+	aplicar_particulas()
 	for n in nuvens:
 		n.visible = not ano_novo
 	if env_ref:
@@ -1619,9 +1709,7 @@ func aplicar_natal():
 	for no in decor_natal:
 		if is_instance_valid(no):
 			no.visible = ativo
-	if neve:
-		neve.emitting = ativo and not modo_seguro
-		neve.amount = 0 if modo_seguro else (35 if qualidade == 0 else (110 if qualidade == 1 else 230))
+	aplicar_particulas()
 	aplicar_natal_personagem()
 	if lbl_natal_sub:
 		lbl_natal_sub.visible = ativo
@@ -1857,35 +1945,184 @@ func aplicar_natal_personagem():
 		no.visible = not ativo
 
 func criar_cenario_lobby():
-	# O lobby JA e a cena da historia: vagao parado ao lado, com o Z
-	# de grafite aparecendo enquanto o personagem picha.
+	# Lobby = estacao caprichada: plataforma, placa da estacao, banco,
+	# poste de luz, relogio funcionando, sinal, caixas, barris, mural
+	# de grafite, segundo vagao ao fundo e o vagao principal que o
+	# personagem picha (o Z verde aparecendo). Tudo original nosso.
 	vagao_lobby = Spatial.new()
-	vagao_lobby.translation = Vector3(3.7, 0, -4.9)
-	vagao_lobby.rotation_degrees.y = 15
+	vagao_lobby.name = "CenarioLobby"
 	add_child(vagao_lobby)
-	caixa_tex(vagao_lobby, Vector3(0, 1.72, 0), Vector3(6.9, 2.85, 2.0), "trem_" + Color(0.85, 0.25, 0.2).to_html(), textura_trem(Color(0.85, 0.25, 0.2)), Color(1, 1, 1), Vector3(2, 1, 1))
-	caixa_tex(vagao_lobby, Vector3(0, 3.28, 0), Vector3(6.6, 0.3, 1.85), "metal", textura("metal"), Color(0.6, 0.62, 0.68), Vector3(3, 1, 1))
-	caixa(vagao_lobby, Vector3(0, 0.38, 0), Vector3(6.7, 0.55, 1.9), Color(0.16, 0.16, 0.2))
+	# Plataforma da estacao com faixa amarela de seguranca.
+	caixa_tex(vagao_lobby, Vector3(0.6, 0.07, -1.6), Vector3(13.5, 0.16, 4.6), "brita", textura("brita"), Color(0.78, 0.8, 0.86), Vector3(6, 2, 1))
+	caixa(vagao_lobby, Vector3(0.6, 0.16, 0.62), Vector3(13.5, 0.03, 0.32), Color(0.98, 0.8, 0.16))
+	caixa(vagao_lobby, Vector3(0.6, 0.16, 0.98), Vector3(13.5, 0.03, 0.1), Color(1, 1, 1))
+	# Vagao principal (o pichado), bonito e detalhado.
+	var vagao = Spatial.new()
+	vagao.translation = Vector3(3.7, 0, -4.9)
+	vagao.rotation_degrees.y = 15
+	vagao_lobby.add_child(vagao)
+	caixa_tex(vagao, Vector3(0, 1.72, 0), Vector3(6.9, 2.85, 2.0), "trem_" + Color(0.85, 0.25, 0.2).to_html(), textura_trem(Color(0.85, 0.25, 0.2)), Color(1, 1, 1), Vector3(2, 1, 1))
+	caixa_tex(vagao, Vector3(0, 3.28, 0), Vector3(6.6, 0.3, 1.85), "metal", textura("metal"), Color(0.6, 0.62, 0.68), Vector3(3, 1, 1))
+	caixa_tex(vagao, Vector3(-1.6, 3.52, 0), Vector3(1.5, 0.22, 1.1), "metal", textura("metal"), Color(0.75, 0.78, 0.84))
+	caixa_tex(vagao, Vector3(1.7, 3.52, 0), Vector3(1.2, 0.22, 1.0), "metal", textura("metal"), Color(0.75, 0.78, 0.84))
+	caixa(vagao, Vector3(0, 0.38, 0), Vector3(6.7, 0.55, 1.9), Color(0.16, 0.16, 0.2))
+	caixa(vagao, Vector3(0, 1.02, 1.02), Vector3(6.92, 0.16, 0.05), Color(1, 0.85, 0.25))
 	for i in range(4):
-		caixa_tex(vagao_lobby, Vector3(-2.55 + i * 1.7, 2.25, 1.03), Vector3(1.25, 0.72, 0.07), "vidro", textura("vidro"))
+		caixa_tex(vagao, Vector3(-2.55 + i * 1.7, 2.25, 1.03), Vector3(1.25, 0.72, 0.07), "vidro", textura("vidro"))
+		caixa(vagao, Vector3(-2.55 + i * 1.7, 2.25, 1.08), Vector3(0.07, 0.72, 0.04), Color(0.25, 0.28, 0.36))
 	for rx in [-2.6, 2.6]:
+		caixa(vagao, Vector3(rx, 0.34, 0), Vector3(2.1, 0.42, 1.7), Color(0.2, 0.2, 0.26))
 		for lado in [-0.62, 0.62]:
-			cilindro_tex(vagao_lobby, Vector3(rx, 0.34, lado), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(90, 0, 0))
+			cilindro_tex(vagao, Vector3(rx - 0.55, 0.34, lado), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(90, 0, 0))
+			cilindro_tex(vagao, Vector3(rx + 0.55, 0.34, lado), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(90, 0, 0))
+			cilindro(vagao, Vector3(rx - 0.55, 0.34, lado * 1.18), 0.13, 0.1, Color(0.6, 0.63, 0.7), Vector3(90, 0, 0))
+			cilindro(vagao, Vector3(rx + 0.55, 0.34, lado * 1.18), 0.13, 0.1, Color(0.6, 0.63, 0.7), Vector3(90, 0, 0))
 	if natal:
-		caixa(vagao_lobby, Vector3(0, 3.5, 0), Vector3(6.7, 0.16, 1.95), Color(0.97, 0.99, 1))
-	# O Z de grafite verde que ele esta pichando.
+		caixa(vagao, Vector3(0, 3.5, 0), Vector3(6.7, 0.16, 1.95), Color(0.97, 0.99, 1))
+	# Grafites extras coloridos no vagao (alem do Z que ele picha).
+	for i in range(5):
+		var gx = 0.6 + i * 0.62
+		esfera(vagao, Vector3(gx, 1.35 + sin(float(i) * 1.7) * 0.22, 1.04), 0.21, [Color(0.15, 0.9, 0.9), Color(1, 0.85, 0.2), Color(0.95, 0.35, 0.8), Color(0.45, 0.95, 0.4), Color(0.35, 0.6, 1)][i], Vector3(1.25, 0.8, 0.22))
 	grafite_z = Spatial.new()
 	grafite_z.translation = Vector3(-1.75, 1.55, 1.08)
-	vagao_lobby.add_child(grafite_z)
+	vagao.add_child(grafite_z)
 	desenhar_letra(grafite_z, "Z", Vector3.ZERO, 1.25, Color(0.2, 0.95, 0.45))
 	desenhar_letra(grafite_z, "Z", Vector3(0.05, -0.05, -0.02), 1.25, Color(0.08, 0.35, 0.18))
-	# Nevoinha do spray perto do Z.
 	spray_nevoa = Spatial.new()
 	spray_nevoa.translation = Vector3(-1.75, 1.55, 1.35)
-	vagao_lobby.add_child(spray_nevoa)
+	vagao.add_child(spray_nevoa)
 	for i in range(6):
 		esfera(spray_nevoa, Vector3(sin(float(i) * 2.4) * 0.4, cos(float(i) * 1.7) * 0.4, 0), 0.13, Color(0.55, 1, 0.7))
+	# Segundo vagao ao fundo, azul, para dar profundidade.
+	var vagao2 = Spatial.new()
+	vagao2.translation = Vector3(-5.6, 0, -8.6)
+	vagao2.rotation_degrees.y = -11
+	vagao_lobby.add_child(vagao2)
+	caixa_tex(vagao2, Vector3(0, 1.6, 0), Vector3(7.6, 2.6, 2.0), "trem_" + Color(0.15, 0.5, 0.9).to_html(), textura_trem(Color(0.15, 0.5, 0.9)), Color(1, 1, 1), Vector3(2, 1, 1))
+	caixa_tex(vagao2, Vector3(0, 3.05, 0), Vector3(7.3, 0.3, 1.85), "metal", textura("metal"), Color(0.6, 0.62, 0.68), Vector3(3, 1, 1))
+	caixa(vagao2, Vector3(0, 0.36, 0), Vector3(7.4, 0.52, 1.9), Color(0.16, 0.16, 0.2))
+	for i in range(5):
+		caixa_tex(vagao2, Vector3(-2.9 + i * 1.45, 2.1, 1.03), Vector3(1.05, 0.66, 0.07), "vidro", textura("vidro"))
+	# Placa da estacao acima do vagao: ESTACAO ZIM com letrinhas.
+	var placa = Spatial.new()
+	placa.name = "PlacaEstacao"
+	placa.translation = Vector3(3.1, 4.35, -5.9)
+	placa.rotation_degrees.y = 12
+	vagao_lobby.add_child(placa)
+	caixa(placa, Vector3(0, 0, 0), Vector3(5.3, 0.95, 0.16), Color(0.1, 0.45, 0.3))
+	caixa(placa, Vector3(0, 0, 0.09), Vector3(5.05, 0.72, 0.05), Color(1, 1, 1))
+	var texto_placa = "ESTACAO ZIM"
+	for i in range(texto_placa.length()):
+		if texto_placa[i] != " ":
+			desenhar_letra(placa, texto_placa[i], Vector3(-2.05 + i * 0.41, 0, 0.14), 0.42, Color(0.1, 0.45, 0.3))
+	for px in [-2.3, 2.3]:
+		cilindro(placa, Vector3(px, -1.15, -0.1), 0.07, 1.6, Color(0.3, 0.32, 0.38))
+	# Banco da plataforma com ripas de madeira.
+	var banco = Spatial.new()
+	banco.name = "BancoEstacao"
+	banco.translation = Vector3(-3.5, 0.15, -2.7)
+	banco.rotation_degrees.y = 18
+	vagao_lobby.add_child(banco)
+	for i in range(3):
+		caixa_tex(banco, Vector3(0, 0.48, -0.24 + i * 0.24), Vector3(2.1, 0.08, 0.2), "madeira", textura("madeira"))
+		caixa_tex(banco, Vector3(0, 0.78 + i * 0.24, -0.38 - i * 0.05), Vector3(2.1, 0.18, 0.07), "madeira", textura("madeira"))
+	for px in [-0.9, 0.9]:
+		caixa(banco, Vector3(px, 0.24, 0), Vector3(0.12, 0.48, 0.62), Color(0.25, 0.28, 0.36))
+		caixa(banco, Vector3(px, 0.72, -0.42), Vector3(0.12, 1.05, 0.12), Color(0.25, 0.28, 0.36))
+	# Poste de luz com lampada acesa (luz de verdade, sem sombra).
+	var poste = Spatial.new()
+	poste.name = "PosteLuz"
+	poste.translation = Vector3(-2.15, 0.15, -3.6)
+	vagao_lobby.add_child(poste)
+	cilindro_tex(poste, Vector3(0, 2.1, 0), 0.09, 4.2, "metal", textura("metal"), Color(0.35, 0.4, 0.5))
+	caixa(poste, Vector3(0.45, 4.18, 0), Vector3(1.05, 0.1, 0.1), Color(0.3, 0.34, 0.44))
+	esfera(poste, Vector3(0.92, 4.02, 0), 0.21, Color(1, 0.92, 0.55))
+	cilindro2(poste, Vector3(0.92, 4.28, 0), 0.06, 0.3, 0.22, Color(0.2, 0.5, 0.35))
+	var luz_poste = OmniLight.new()
+	luz_poste.translation = Vector3(0.92, 3.95, 0.2)
+	luz_poste.light_color = Color(1, 0.9, 0.65)
+	luz_poste.light_energy = 0.55
+	luz_poste.omni_range = 6.5
+	luz_poste.shadow_enabled = false
+	poste.add_child(luz_poste)
+	# Relogio da estacao funcionando (ponteiros pela hora de verdade).
+	var relogio = Spatial.new()
+	relogio.name = "RelogioEstacao"
+	relogio.translation = Vector3(-4.15, 0.15, -1.7)
+	relogio.rotation_degrees.y = 16
+	vagao_lobby.add_child(relogio)
+	cilindro(relogio, Vector3(0, 1.55, 0), 0.08, 3.1, Color(0.3, 0.32, 0.38))
+	cilindro(relogio, Vector3(0, 3.35, 0), 0.52, 0.16, Color(0.12, 0.45, 0.3), Vector3(90, 0, 0))
+	cilindro(relogio, Vector3(0, 3.35, 0.09), 0.45, 0.05, Color(1, 1, 1), Vector3(90, 0, 0))
+	for i in range(12):
+		var ang_m = float(i) * TAU / 12.0
+		esfera(relogio, Vector3(sin(ang_m) * 0.37, 3.35 + cos(ang_m) * 0.37, 0.13), 0.035, Color(0.15, 0.18, 0.3))
+	var p_hora = Spatial.new()
+	p_hora.translation = Vector3(0, 3.35, 0.15)
+	relogio.add_child(p_hora)
+	caixa(p_hora, Vector3(0, 0.13, 0), Vector3(0.07, 0.3, 0.03), Color(0.12, 0.14, 0.26))
+	var p_min = Spatial.new()
+	p_min.translation = Vector3(0, 3.35, 0.17)
+	relogio.add_child(p_min)
+	caixa(p_min, Vector3(0, 0.19, 0), Vector3(0.05, 0.42, 0.03), Color(0.85, 0.15, 0.2))
+	esfera(relogio, Vector3(0, 3.35, 0.19), 0.055, Color(0.98, 0.8, 0.16))
+	relogio_ponteiros = {"hora": p_hora, "minuto": p_min}
+	# Sinal dos trilhos, caixas, barris e lixeira.
+	var sinal = Spatial.new()
+	sinal.translation = Vector3(5.15, 0.15, -2.6)
+	sinal.rotation_degrees.y = -14
+	vagao_lobby.add_child(sinal)
+	cilindro(sinal, Vector3(0, 1.5, 0), 0.08, 3.0, Color(0.3, 0.32, 0.38))
+	caixa(sinal, Vector3(0, 3.25, 0), Vector3(0.52, 1.05, 0.3), Color(0.14, 0.15, 0.22))
+	esfera(sinal, Vector3(0, 3.52, 0.17), 0.14, Color(0.95, 0.2, 0.2))
+	esfera(sinal, Vector3(0, 3.0, 0.17), 0.14, Color(0.25, 0.95, 0.4))
+	caixa_tex(vagao_lobby, Vector3(3.85, 0.5, 0.75), Vector3(0.85, 0.7, 0.85), "madeira", textura("madeira"))
+	caixa_tex(vagao_lobby, Vector3(3.8, 1.12, 0.72), Vector3(0.62, 0.55, 0.62), "madeira", textura("madeira"), Color(1.05, 0.95, 0.85)).rotation_degrees.y = 24
+	cilindro_tex(vagao_lobby, Vector3(4.75, 0.55, 0.55), 0.34, 0.95, "metal", textura("metal"), Color(0.2, 0.55, 0.9))
+	cilindro_tex(vagao_lobby, Vector3(5.45, 0.55, 0.95), 0.34, 0.95, "metal", textura("metal"), Color(0.9, 0.3, 0.25))
+	cilindro_tex(vagao_lobby, Vector3(-4.9, 0.5, -0.4), 0.32, 0.85, "metal", textura("metal"), Color(0.2, 0.65, 0.4))
+	# Mural de grafite colorido atras do banco.
+	var mural = Spatial.new()
+	mural.translation = Vector3(-4.9, 1.55, -4.9)
+	mural.rotation_degrees.y = 24
+	vagao_lobby.add_child(mural)
+	caixa(mural, Vector3.ZERO, Vector3(3.4, 2.3, 0.18), Color(0.42, 0.4, 0.48))
+	for i in range(7):
+		esfera(mural, Vector3(-1.3 + i * 0.44, sin(float(i) * 2.1) * 0.55, 0.13), 0.3, [Color(0.15, 0.9, 0.9), Color(1, 0.85, 0.2), Color(0.95, 0.35, 0.8), Color(0.45, 0.95, 0.4)][i % 4], Vector3(1.2, 0.85, 0.25))
+	desenhar_letra(mural, "Z", Vector3(0.95, 0.25, 0.16), 1.0, Color(1, 0.9, 0.3))
+	# Plantinhas em vasos na plataforma.
+	for px in [-1.4, 1.9, 5.9]:
+		cilindro2(vagao_lobby, Vector3(px, 0.38, -3.15), 0.3, 0.22, 0.5, Color(0.8, 0.42, 0.28))
+		esfera_tex(vagao_lobby, Vector3(px, 0.95, -3.15), 0.42, "grama", textura("grama"), Color(0.8, 1.05, 0.82), Vector3(1, 0.9, 1))
+	# Fios aereos sobre a estacao.
+	for px in [-5.8, 6.2]:
+		cilindro(vagao_lobby, Vector3(px, 3.0, -6.4), 0.1, 6.0, Color(0.35, 0.24, 0.15))
+		caixa(vagao_lobby, Vector3(px, 5.85, -6.4), Vector3(1.7, 0.12, 0.12), Color(0.35, 0.24, 0.15))
+	caixa(vagao_lobby, Vector3(0.2, 5.8, -6.4), Vector3(12.4, 0.045, 0.045), Color(0.15, 0.15, 0.18))
+	caixa(vagao_lobby, Vector3(0.2, 5.45, -6.4), Vector3(12.4, 0.04, 0.04), Color(0.15, 0.15, 0.18))
+	criar_pedestal_preview()
 
+func criar_pedestal_preview():
+	# Palquinho do preview de personagens: disco, anel na cor da
+	# raridade girando e uma luzinha para destacar o selecionado.
+	pedestal_preview = Spatial.new()
+	pedestal_preview.translation = Vector3(-1.15, 0, 0.2)
+	add_child(pedestal_preview)
+	cilindro_tex(pedestal_preview, Vector3(0, 0.1, 0), 1.08, 0.2, "metal", textura("metal"), Color(0.3, 0.34, 0.55))
+	cilindro(pedestal_preview, Vector3(0, 0.22, 0), 0.92, 0.06, Color(0.16, 0.2, 0.42))
+	anel_preview = []
+	for i in range(18):
+		var ang_a = float(i) * TAU / 18.0
+		var bolinha = esfera(pedestal_preview, Vector3(cos(ang_a) * 1.22, 0.24, sin(ang_a) * 1.22), 0.09, Color(1, 0.85, 0.25))
+		anel_preview.append(bolinha)
+	luz_preview = OmniLight.new()
+	luz_preview.translation = Vector3(0.6, 3.2, 2.6)
+	luz_preview.light_color = Color(1, 0.95, 0.85)
+	luz_preview.light_energy = 0.7
+	luz_preview.omni_range = 7.0
+	luz_preview.shadow_enabled = false
+	pedestal_preview.add_child(luz_preview)
+	pedestal_preview.visible = false
 func criar_capivara():
 	var cena = load("res://modelos/capivara.glb")
 	var raiz = cena.instance()
@@ -1939,6 +2176,9 @@ func criar_moeda(lane, z, altura = 0.85):
 	var m = cilindro_tex(item["no"], Vector3(0, altura, 0), 0.34, 0.09, "moeda", textura("moeda"), Color(1, 1, 1), Vector3(90, 0, 0))
 	m.name = "Disco"
 	cilindro(item["no"], Vector3(0, altura, 0), 0.36, 0.05, Color(0.85, 0.58, 0.06), Vector3(90, 0, 0))
+	cilindro(item["no"], Vector3(0, altura, 0.055), 0.2, 0.04, Color(1, 0.88, 0.32), Vector3(90, 0, 0))
+	cilindro(item["no"], Vector3(0, altura, -0.055), 0.2, 0.04, Color(1, 0.88, 0.32), Vector3(90, 0, 0))
+	esfera(item["no"], Vector3(-0.16, altura + 0.2, 0.08), 0.055, Color(1, 1, 0.85))
 	if natal:
 		# Enfeite de arvore dourado: tampinha e argolinha.
 		cilindro(item["no"], Vector3(0, altura + 0.38, 0), 0.09, 0.12, Color(0.85, 0.15, 0.2))
@@ -1954,6 +2194,9 @@ func criar_barreira_baixa(lane, z):
 		caixa(item["no"], Vector3(lado, 0.35, 0), Vector3(0.12, 0.7, 0.12), Color(0.25, 0.25, 0.3))
 	caixa_tex(item["no"], Vector3(0, 0.72, 0), Vector3(1.76, 0.32, 0.1), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	caixa_tex(item["no"], Vector3(0, 0.38, 0), Vector3(1.7, 0.16, 0.08), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
+	for lado in [-0.75, 0.75]:
+		caixa(item["no"], Vector3(lado, 0.05, 0), Vector3(0.42, 0.1, 0.62), Color(0.25, 0.25, 0.3))
+		esfera(item["no"], Vector3(lado, 0.72, 0.09), 0.07, Color(1, 0.9, 0.4))
 	return item
 
 func criar_barreira_alta(lane, z):
@@ -1965,6 +2208,9 @@ func criar_barreira_alta(lane, z):
 		caixa(item["no"], Vector3(lado, 1.05, 0), Vector3(0.14, 2.1, 0.14), Color(0.3, 0.32, 0.38))
 	caixa_tex(item["no"], Vector3(0, 1.62, 0), Vector3(1.95, 0.95, 0.12), "placa", textura("placa"))
 	caixa_tex(item["no"], Vector3(0, 1.08, 0), Vector3(1.95, 0.14, 0.1), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
+	for lado in [-0.85, 0.85]:
+		cilindro(item["no"], Vector3(lado, 0.09, 0), 0.24, 0.18, Color(0.98, 0.55, 0.1))
+		esfera(item["no"], Vector3(lado, 2.18, 0), 0.09, Color(1, 0.35, 0.3))
 	return item
 
 func criar_trem(lane, z, comp, vindo):
@@ -2002,9 +2248,26 @@ func criar_trem(lane, z, comp, vindo):
 			for lado in [-1.04, 1.04]:
 				esfera(no, Vector3(lado, 2.72, -comp / 2.0 + 1.0 + i * 1.6), 0.09, cores_luz[i % cores_luz.size()])
 	for rz in [-comp / 2.0 + 1.6, comp / 2.0 - 1.6]:
+		caixa(no, Vector3(0, 0.34, rz), Vector3(1.7, 0.4, 2.3), Color(0.18, 0.18, 0.24))
+		cilindro(no, Vector3(0, 0.34, rz - 0.55), 0.07, 1.5, Color(0.45, 0.48, 0.55), Vector3(0, 0, 90))
+		cilindro(no, Vector3(0, 0.34, rz + 0.55), 0.07, 1.5, Color(0.45, 0.48, 0.55), Vector3(0, 0, 90))
 		for lado in [-0.62, 0.62]:
-			cilindro_tex(no, Vector3(lado, 0.34, rz), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(0, 0, 90))
-			cilindro(no, Vector3(lado * 1.14, 0.34, rz), 0.13, 0.18, Color(0.55, 0.58, 0.65), Vector3(0, 0, 90))
+			cilindro_tex(no, Vector3(lado, 0.34, rz - 0.55), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(0, 0, 90))
+			cilindro_tex(no, Vector3(lado, 0.34, rz + 0.55), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(0, 0, 90))
+			cilindro(no, Vector3(lado * 1.14, 0.34, rz - 0.55), 0.13, 0.18, Color(0.55, 0.58, 0.65), Vector3(0, 0, 90))
+			cilindro(no, Vector3(lado * 1.14, 0.34, rz + 0.55), 0.13, 0.18, Color(0.55, 0.58, 0.65), Vector3(0, 0, 90))
+	# Ar-condicionado no teto, faixa lateral e letreiro da frente.
+	caixa_tex(no, Vector3(-0.68, 3.14, -comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
+	caixa_tex(no, Vector3(0.68, 3.14, comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
+	for lado in [-1.02, 1.02]:
+		caixa(no, Vector3(lado, 1.02, 0), Vector3(0.05, 0.18, comp - 0.6), Color(1, 0.85, 0.25))
+	caixa(no, Vector3(0, 2.78, comp / 2.0 + 0.04), Vector3(1.25, 0.34, 0.08), Color(0.12, 0.14, 0.3))
+	for i in range(4):
+		esfera(no, Vector3(-0.42 + i * 0.28, 2.78, comp / 2.0 + 0.1), 0.075, Color(1, 0.9, 0.4), Vector3(1, 1, 0.5))
+	caixa(no, Vector3(0, 2.15, comp / 2.0 + 0.09), Vector3(0.08, 0.8, 0.05), Color(0.25, 0.28, 0.36))
+	caixa(no, Vector3(0, 0.42, comp / 2.0 + 0.22), Vector3(0.34, 0.3, 0.5), Color(0.2, 0.2, 0.26))
+	for lado in [-0.62, 0.62]:
+		cilindro(no, Vector3(lado, 0.85, comp / 2.0 + 0.05), 0.21, 0.1, Color(0.25, 0.28, 0.36), Vector3(90, 0, 0))
 	return item
 
 func criar_rampa(lane, z):
@@ -2318,6 +2581,10 @@ func iniciar_corrida():
 	if mapas_ui: mapas_ui.visible = false
 	if intro_ui: intro_ui.visible = false
 	if vagao_lobby: vagao_lobby.visible = false
+	if pedestal_preview: pedestal_preview.visible = false
+	if foto_ui: foto_ui.visible = false
+	foto_lobby = false
+	emote_tempo = 0.0
 	if spray_no: spray_no.visible = false
 	camera.fov = 62
 	hud.visible = true
@@ -2412,6 +2679,7 @@ func bater(motivo):
 	moedas_total += moedas
 	moedas_coletadas_vida += moedas
 	distancia_vida += distancia
+	partidas_vida += 1
 	var xp_ganho = int(distancia / 10.0) + moedas * 2
 	xp_total += xp_ganho
 	passe_xp += xp_ganho
@@ -2512,9 +2780,9 @@ func _input(event):
 			lbl_f3.visible = f3_ligado
 		if estado == "correndo":
 			if k == KEY_LEFT or k == KEY_A:
-				trocar_trilha(-1)
+				trocar_trilha(dir_controle(-1))
 			elif k == KEY_RIGHT or k == KEY_D:
-				trocar_trilha(1)
+				trocar_trilha(dir_controle(1))
 			elif k == KEY_SPACE or k == KEY_W or k == KEY_UP:
 				pular()
 			elif k == KEY_S or k == KEY_DOWN:
@@ -2525,8 +2793,25 @@ func _input(event):
 			if k == KEY_ESCAPE or k == KEY_P or k == KEY_SPACE:
 				pausar(false)
 		elif estado == "menu":
-			if k == KEY_SPACE or k == KEY_ENTER:
+			if foto_lobby:
+				if k == KEY_ESCAPE:
+					_on_sair_foto()
+			elif k == KEY_SPACE or k == KEY_ENTER:
 				_on_jogar()
+			elif k == KEY_E:
+				_on_emote()
+		elif estado == "personagens":
+			if k == KEY_LEFT or k == KEY_A:
+				mudar_pagina_personagens(-1)
+			elif k == KEY_RIGHT or k == KEY_D:
+				mudar_pagina_personagens(1)
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				equipar_selecionado()
+			elif k == KEY_ESCAPE:
+				_on_menu()
+		elif estado in ["passe", "missoes", "loja", "config", "historia", "mapas"]:
+			if k == KEY_ESCAPE:
+				_on_menu()
 		elif estado == "fim":
 			if k == KEY_SPACE or k == KEY_ENTER:
 				iniciar_corrida()
@@ -2535,9 +2820,9 @@ func _input(event):
 			toque_inicio = event.position
 		elif estado == "correndo":
 			var d = event.position - toque_inicio
-			if d.length() > 40:
+			if d.length() > 40.0 / clamp(sensibilidade, 0.5, 2.0):
 				if abs(d.x) > abs(d.y):
-					trocar_trilha(1 if d.x > 0 else -1)
+					trocar_trilha(dir_controle(1 if d.x > 0 else -1))
 				elif d.y < 0:
 					pular()
 				else:
@@ -2639,6 +2924,8 @@ func aplicar_powerup(item):
 	if tipo == "letra":
 		var letra = item.get("letra", "?")
 		if registrar_letra(int(item.get("letra_idx", -1))):
+			palavras_completas += 1
+			verificar_conquistas()
 			var premio = 250 + palavra_atual_str.length() * 50
 			moedas_total += premio
 			return "PALAVRA COMPLETA! +" + str(premio) + " moedas e " + abrir_caixa()
@@ -2687,13 +2974,30 @@ func _process(delta):
 	if estado in ["menu", "fim", "personagens", "passe", "missoes", "loja", "config", "historia", "mapas"]:
 		if teste:
 			rodar_teste(delta)
+		if emote_tempo > 0:
+			emote_tempo -= delta
 		animar_personagem(delta, false)
+		# Relogio da estacao com a hora de verdade.
+		if relogio_ponteiros.has("hora") and is_instance_valid(relogio_ponteiros["hora"]):
+			var agora = OS.get_time()
+			relogio_ponteiros["minuto"].rotation_degrees.z = -float(agora["minute"]) * 6.0
+			relogio_ponteiros["hora"].rotation_degrees.z = -(float(agora["hour"] % 12) + float(agora["minute"]) / 60.0) * 30.0
 		if estado == "personagens":
-			jogador.rotation_degrees.y = sin(anim_t * 0.9) * 28.0
-			camera.translation = Vector3(-0.2, 2.3, 6.4)
-			camera.rotation_degrees = Vector3(-9, 0, 0)
+			# Selecionado grande no palquinho, girando para ver tudo.
+			jogador.rotation_degrees.y = sin(anim_t * 0.85) * 42.0
+			jogador.translation.y = 0.25 + abs(sin(anim_t * 2.4)) * 0.05
+			if pedestal_preview:
+				pedestal_preview.rotation_degrees.y += delta * 55.0
+			camera.fov = 48
+			camera.translation = Vector3(1.75, 2.05, 6.0)
+			camera.rotation_degrees = Vector3(-7, 0, 0)
 			return
-		if estado == "menu":
+		camera.fov = 62
+		if estado == "menu" and foto_lobby:
+			jogador.rotation_degrees.y = sin(anim_t * 0.7) * 14
+			camera.translation = Vector3(sin(anim_t * 0.28) * 3.4, 2.7 + sin(anim_t * 0.45) * 0.35, 7.6)
+			camera.rotation_degrees = Vector3(-9, sin(anim_t * 0.28) * -20.0, 0)
+		elif estado == "menu":
 			jogador.rotation_degrees.y = sin(anim_t * 0.7) * 14
 			camera.translation = Vector3(sin(anim_t * 0.35) * 0.45, 2.35, 6.9)
 			camera.rotation_degrees = Vector3(-8, sin(anim_t * 0.35) * -3, 0)
@@ -2727,7 +3031,7 @@ func _process(delta):
 	# Deslize suave entre trilhas com inclinacao.
 	var alvo_x = LANE_X[trilha]
 	var antes_x = pos_x
-	pos_x = lerp(pos_x, alvo_x, min(1.0, delta * 11.0))
+	pos_x = lerp(pos_x, alvo_x, min(1.0, delta * 11.0 * clamp(sensibilidade, 0.5, 2.0)))
 	# Pulo / gravidade / chao (inclui teto de vagao).
 	var chao = altura_chao()
 	if voo_tempo > 0:
@@ -2915,7 +3219,7 @@ func animar_personagem(delta, correndo):
 	corpo.rotation_degrees.x = 8 if correndo else 0 # inclinado para frente
 	corpo.translation.y = 0
 	if not correndo:
-		if estilos_desbloqueados.get("emote_dancinha", false) and estado == "menu":
+		if (emote_tempo > 0 or estilos_desbloqueados.get("emote_dancinha", false)) and estado == "menu":
 			# Dancinha do passe: bracos para cima balancando e pulinhos.
 			var balanco = sin(anim_t * 7.0)
 			# Limites seguros: ombro no maximo -118 graus para frente e
@@ -3196,6 +3500,27 @@ func criar_ui():
 	icone_redondo(menu_ui, "★", Vector2(612, 472), 56, Color(0.98, 0.72, 0.12), 34)
 	botao(menu_ui, "HISTORIA", Vector2(36, 640), Vector2(270, 56), Color(0.15, 0.6, 0.55), "_on_historia")
 	botao(menu_ui, "CONFIGURACOES", Vector2(974, 640), Vector2(270, 56), Color(0.35, 0.4, 0.6), "_on_config")
+	painel_redondo(menu_ui, Vector2(365, 460), Vector2(550, 42), Color(0.08, 0.1, 0.28, 0.62), 21)
+	lbl_lobby_stats = rotulo(menu_ui, "", 23, Vector2(290, 464), Color(0.85, 0.96, 1), Label.ALIGN_CENTER)
+	lbl_lobby_stats.rect_size = Vector2(700, 34)
+	var btn_emote = botao(menu_ui, "EMOTE", Vector2(392, 614), Vector2(190, 54), Color(0.85, 0.35, 0.65), "_on_emote")
+	btn_emote.add_font_override("font", fonte(26))
+	var btn_foto = botao(menu_ui, "MODO FOTO", Vector2(698, 614), Vector2(190, 54), Color(0.2, 0.55, 0.8), "_on_foto_lobby")
+	btn_foto.add_font_override("font", fonte(26))
+	# Modo foto: esconde os botoes, camera gira devagar e da para
+	# salvar a foto do lobby com o personagem e a capivara.
+	foto_ui = Control.new()
+	foto_ui.set_anchors_preset(Control.PRESET_WIDE)
+	foto_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(foto_ui)
+	painel_redondo(foto_ui, Vector2(390, 22), Vector2(500, 54), Color(0.08, 0.1, 0.28, 0.85), 24)
+	lbl_foto_info = rotulo(foto_ui, "Modo foto: a camera gira sozinha!", 26, Vector2(410, 34), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_foto_info.rect_size = Vector2(460, 38)
+	var btn_tirar = botao(foto_ui, "TIRAR FOTO", Vector2(852, 632), Vector2(200, 56), Color(0.15, 0.75, 0.35), "_on_tirar_foto")
+	btn_tirar.mouse_filter = Control.MOUSE_FILTER_STOP
+	var btn_sair_foto = botao(foto_ui, "VOLTAR", Vector2(1068, 632), Vector2(180, 56), Color(0.35, 0.4, 0.6), "_on_sair_foto")
+	btn_sair_foto.mouse_filter = Control.MOUSE_FILTER_STOP
+	foto_ui.visible = false
 	criar_tela_personagens(camada)
 	criar_paineis(camada)
 	criar_config_historia(camada)
@@ -3259,7 +3584,60 @@ func atualizar_menu():
 		lbl_graficos_desc.text = ["Baixo: textura simples e colorida, sem sombra, pouca neve/fogos, ve menos longe. Leve e bonito!", "Medio: sombra suave, texturas normais, particulas medias, ve mais longe.", "Alto: sombra melhor, texturas com brilho/reflexo, muita particula, ve bem longe."][qualidade]
 	if btn_tela_cheia:
 		btn_tela_cheia.text = "TELA CHEIA: LIGADA" if tela_cheia else "TELA CHEIA: DESLIGADA"
+	if lbl_lobby_stats:
+		lbl_lobby_stats.text = texto_estatisticas()
+	if btn_inverter:
+		btn_inverter.text = "INVERTER ESQ/DIR: SIM" if inverter_controles else "INVERTER ESQ/DIR: NAO"
+	if btn_particulas:
+		btn_particulas.text = "PARTICULAS: LIGADAS" if particulas_ligadas else "PARTICULAS: DESLIGADAS"
+	for par in [[slider_musica, volume_musica * 100.0], [slider_efeitos, volume_efeitos * 100.0], [slider_sensibilidade, sensibilidade * 100.0]]:
+		if par[0]:
+			par[0].set_block_signals(true)
+			par[0].value = par[1]
+			par[0].set_block_signals(false)
+	aplicar_volumes()
 
+func texto_estatisticas():
+	return "Partidas: " + formatar_numero(partidas_vida) + "  |  Distancia: " + formatar_numero(int(distancia_vida)) + " m  |  Conquistas: " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size())
+
+func _on_emote():
+	# Dancinha no lobby para qualquer personagem (3 segundinhos).
+	emote_tempo = 3.2
+	tocar("powerup")
+
+func _on_foto_lobby():
+	foto_lobby = true
+	menu_ui.visible = false
+	if foto_ui:
+		mostrar_ui(foto_ui)
+	if lbl_foto_info:
+		lbl_foto_info.text = "Modo foto: a camera gira sozinha!"
+	tocar("clique")
+
+func _on_sair_foto():
+	foto_lobby = false
+	if foto_ui:
+		foto_ui.visible = false
+	mostrar_ui(menu_ui)
+	atualizar_menu()
+	tocar("clique")
+
+func tirar_foto_lobby():
+	var img = get_viewport().get_texture().get_data()
+	if img == null or img.get_width() <= 0:
+		return ""
+	img.flip_y()
+	var d = OS.get_datetime()
+	var caminho = "user://zim_foto_" + str(d["year"]) + str(d["month"]).pad_zeros(2) + str(d["day"]).pad_zeros(2) + "_" + str(d["hour"]).pad_zeros(2) + str(d["minute"]).pad_zeros(2) + str(d["second"]).pad_zeros(2) + ".png"
+	if img.save_png(caminho) != OK:
+		return ""
+	if lbl_foto_info:
+		lbl_foto_info.text = "Foto salva! " + caminho.get_file()
+	tocar("powerup")
+	return caminho
+
+func _on_tirar_foto():
+	tirar_foto_lobby()
 func _on_personagens_resultado():
 	fim_ui.visible = false
 	jogador.scale = Vector3.ONE
@@ -3346,7 +3724,7 @@ func iniciar_musica():
 		_log("gerando musica depois do menu abrir")
 		musica_player = AudioStreamPlayer.new()
 		musica_player.stream = gerar_musica()
-		musica_player.volume_db = -14.0
+		aplicar_volumes()
 		add_child(musica_player)
 		musica_player.play()
 
@@ -3382,7 +3760,7 @@ func iniciar_intro():
 	if vagao_lobby: vagao_lobby.visible = true
 	if spray_no: spray_no.visible = true
 	jogador.visible = true
-	jogador.translation = Vector3(-0.65, 0, 0.25)
+	jogador.translation = Vector3(0.3, 0, 0.2)
 	jogador.scale = Vector3.ONE * 1.5
 	jogador.rotation_degrees = Vector3(0, 0, 0)
 	capivara.visible = true
@@ -3401,7 +3779,7 @@ func atualizar_intro(delta):
 		# Capivara Guarda entra apitando.
 		animar_personagem(delta, false)
 		var k = clamp(t / 0.45, 0.0, 1.0)
-		capivara.translation = Vector3(lerp(4.8, 2.15, k), abs(sin(t * 22.0)) * 0.12, lerp(-0.8, 0.7, k))
+		capivara.translation = Vector3(lerp(4.8, 2.7, k), abs(sin(t * 22.0)) * 0.12, lerp(-0.8, 0.8, k))
 		if t > 0.12 and not intro_apitou:
 			intro_apitou = true
 			tocar("apito")
@@ -3423,14 +3801,14 @@ func atualizar_intro(delta):
 	else:
 		# Sai correndo para os trilhos, capivara atras: comeca a corrida.
 		var k3 = clamp((t - 0.85) / 0.8, 0.0, 1.0)
-		jogador.translation = Vector3(lerp(-0.65, 0.0, k3), 0, lerp(0.25, -3.4, k3))
+		jogador.translation = Vector3(lerp(0.3, 0.0, k3), 0, lerp(0.2, -3.4, k3))
 		jogador.scale = Vector3.ONE * lerp(1.5, 1.0, k3)
 		jogador.rotation_degrees.y = lerp(55.0, 180.0, min(1.0, k3 * 2.2))
 		velocidade = 11.0
 		no_chao = true
 		rolando = 0.0
 		animar_personagem(delta, true)
-		capivara.translation = Vector3(lerp(2.15, 0.9, k3), abs(sin(anim_t * 13.0)) * 0.14, lerp(0.7, -0.8, k3))
+		capivara.translation = Vector3(lerp(2.7, 0.9, k3), abs(sin(anim_t * 13.0)) * 0.14, lerp(0.8, -0.8, k3))
 		capivara.rotation_degrees.y = lerp(-65.0, 180.0, min(1.0, k3 * 2.0))
 		if t >= 1.65:
 			iniciar_corrida()
@@ -3488,6 +3866,8 @@ func montar_texto_atualizacao(dados):
 
 func _on_verificar_atualizacao():
 	tocar("clique")
+	if painel_atualizacao:
+		painel_atualizacao.visible = true
 	lbl_atualizacao.text = "Procurando versao nova na internet..."
 	btn_baixar_atualizacao.visible = false
 	var erro = http_versao.request(URL_VERSAO)
@@ -3595,45 +3975,170 @@ func _on_download_pronto(resultado, codigo, _cabecalhos, _corpo):
 	if not iniciar_atualizacao_automatica():
 		lbl_atualizacao.text = "Baixou, mas nao consegui ligar o atualizador automatico. O arquivo ZIM-RUNNER-novo.zip ficou guardado; toque em VERIFICAR para tentar de novo."
 
+func textura_grabber():
+	if texturas.has("grabber_slider"):
+		return texturas["grabber_slider"]
+	var img = _img(36, 36, Color(0, 0, 0, 0))
+	img.lock()
+	_circulo(img, 18, 18, 16, Color(0.2, 0.55, 0.95))
+	_circulo(img, 18, 18, 12, Color(0.35, 0.75, 1))
+	_circulo(img, 13, 12, 5, Color(1, 1, 1))
+	img.unlock()
+	var tex = ImageTexture.new()
+	tex.create_from_image(img, 4)
+	texturas["grabber_slider"] = tex
+	return tex
+func criar_slider(pai, pos, tam, minimo, maximo, valor, alvo):
+	var sl = HSlider.new()
+	sl.rect_position = pos
+	sl.rect_size = tam
+	sl.min_value = minimo
+	sl.max_value = maximo
+	sl.step = 1
+	sl.value = valor
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.add_stylebox_override("slider", _estilo_textura(Color(0.14, 0.17, 0.38), 12, 14))
+	sl.add_stylebox_override("grabber_area", _estilo_textura(Color(0.15, 0.75, 0.35), 12, 14))
+	sl.add_stylebox_override("grabber_area_highlight", _estilo_textura(Color(0.2, 0.85, 0.42), 12, 14))
+	sl.add_icon_override("grabber", textura_grabber())
+	sl.add_icon_override("grabber_highlight", textura_grabber())
+	sl.connect("value_changed", self, alvo)
+	pai.add_child(sl)
+	return sl
+
+func aplicar_volumes():
+	# Volumes separados de musica e efeitos (0 a 100%), salvos no save.
+	volume_musica = clamp(volume_musica, 0.0, 1.0)
+	volume_efeitos = clamp(volume_efeitos, 0.0, 1.0)
+	if musica_player:
+		musica_player.volume_db = -80.0 if volume_musica <= 0.01 else -14.0 + linear2db(volume_musica)
+	for p in tocadores:
+		p.volume_db = -80.0 if volume_efeitos <= 0.01 else -5.0 + linear2db(volume_efeitos)
+	if lbl_volume_musica:
+		lbl_volume_musica.text = "Volume da musica: " + str(int(round(volume_musica * 100.0))) + "%"
+	if lbl_volume_efeitos:
+		lbl_volume_efeitos.text = "Volume dos efeitos: " + str(int(round(volume_efeitos * 100.0))) + "%"
+	if lbl_sensibilidade:
+		lbl_sensibilidade.text = "Sensibilidade dos controles: " + str(int(round(sensibilidade * 100.0))) + "%"
+
+func _on_volume_musica(valor):
+	volume_musica = clamp(valor / 100.0, 0.0, 1.0)
+	aplicar_volumes()
+	salvar_save()
+
+func _on_volume_efeitos(valor):
+	volume_efeitos = clamp(valor / 100.0, 0.0, 1.0)
+	aplicar_volumes()
+	tocar("clique")
+	salvar_save()
+
+func _on_sensibilidade(valor):
+	sensibilidade = clamp(valor / 100.0, 0.5, 2.0)
+	aplicar_volumes()
+	salvar_save()
+
+func dir_controle(dir):
+	# Inverter controles troca esquerda/direita (teclado e toque).
+	return -dir if inverter_controles else dir
+
+func _on_inverter():
+	inverter_controles = not inverter_controles
+	tocar("clique")
+	atualizar_menu()
+	salvar_save()
+
+func aplicar_particulas():
+	# Neve e fogos respeitam qualidade + liga/desliga das particulas.
+	var q = 0 if modo_seguro else qualidade
+	if neve:
+		neve.amount = 1 if (modo_seguro or not particulas_ligadas) else [35, 110, 230][q] # CPUParticles exige amount >= 1; quem desliga e o emitting
+		neve.emitting = tema_natal_ativo() and not modo_seguro and particulas_ligadas
+	if fogos:
+		fogos.amount = 1 if (modo_seguro or not particulas_ligadas) else [35, 75, 130][q]
+		fogos.emitting = mapa_atual == "ano_novo" and not modo_seguro and particulas_ligadas
+
+func _on_particulas():
+	particulas_ligadas = not particulas_ligadas
+	aplicar_particulas()
+	tocar("clique")
+	atualizar_menu()
+	salvar_save()
+
+func _on_fechar_atualizacao():
+	if painel_atualizacao:
+		painel_atualizacao.visible = false
+	tocar("clique")
+
 func criar_config_historia(camada):
-	# CONFIGURACOES: graficos, musica, Natal e historia, fora do lobby.
+	# CONFIGURACOES completas em duas colunas, tudo salvo e aplicado:
+	# tela cheia, resolucao, graficos, particulas, Natal, volumes
+	# separados, sensibilidade, inverter controles, atualizacao.
 	config_ui = _criar_painel(camada, "CONFIGURACOES", Color(0.75, 0.9, 1))
-	rotulo(config_ui, "Tela (F11 ou Alt+Enter tambem liga/desliga):", 30, Vector2(120, 112), Color(1, 0.9, 0.5))
-	btn_tela_cheia = botao(config_ui, "TELA CHEIA: DESLIGADA", Vector2(120, 150), Vector2(430, 54), Color(0.15, 0.6, 0.55), "_on_tela_cheia")
+	rotulo(config_ui, "Tela e graficos", 30, Vector2(110, 116), Color(1, 0.9, 0.5))
+	btn_tela_cheia = botao(config_ui, "TELA CHEIA: DESLIGADA", Vector2(110, 152), Vector2(470, 52), Color(0.15, 0.6, 0.55), "_on_tela_cheia")
+	rotulo(config_ui, "Resolucao da janela (tela cheia usa a do monitor):", 21, Vector2(110, 212), Color(0.85, 0.95, 1))
 	var nomes_r = ["1024x768", "1280x720", "1366x768", "1920x1080"]
 	for i in range(4):
-		var br = botao(config_ui, nomes_r[i], Vector2(575 + (i % 2) * 255, 150 + int(i / 2) * 0), Vector2(240, 54), Color(0.35, 0.4, 0.6), "_on_resolucao_" + str(i))
-		br.add_font_override("font", fonte(25))
+		var br = botao(config_ui, nomes_r[i], Vector2(110 + i * 120, 242), Vector2(112, 48), Color(0.35, 0.4, 0.6), "_on_resolucao_" + str(i))
+		br.add_font_override("font", fonte(19))
 		botoes_resolucao.append(br)
-	# Segunda fileira de resolucoes fica ao lado, sem apertar a tela:
-	botoes_resolucao[2].rect_position = Vector2(575, 212)
-	botoes_resolucao[3].rect_position = Vector2(830, 212)
-	rotulo(config_ui, "Resolucao da janela (na tela cheia usa a do monitor):", 23, Vector2(575, 182), Color(0.85, 0.95, 1))
-	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 30, Vector2(120, 282), Color(1, 0.9, 0.5))
+	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 24, Vector2(110, 300), Color(1, 0.9, 0.5))
 	var nomes_q = ["Baixo", "Medio", "Alto"]
 	for i in range(3):
-		var b = botao(config_ui, nomes_q[i], Vector2(120 + i * 230, 318), Vector2(210, 54), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
+		var b = botao(config_ui, nomes_q[i], Vector2(110 + i * 160, 334), Vector2(150, 52), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
 		botoes_qualidade.append(b)
-	lbl_graficos_desc = rotulo(config_ui, "", 23, Vector2(820, 316), Color(0.85, 0.98, 0.85))
-	lbl_graficos_desc.rect_size = Vector2(340, 110)
+	lbl_graficos_desc = rotulo(config_ui, "", 21, Vector2(110, 392), Color(0.85, 0.98, 0.85))
+	lbl_graficos_desc.rect_size = Vector2(470, 62)
 	lbl_graficos_desc.autowrap = true
-	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(120, 388), Vector2(330, 54), Color(0.45, 0.3, 0.7), "_on_musica")
-	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(470, 388), Vector2(330, 54), Color(0.1, 0.5, 0.3), "_on_natal")
-	rotulo(config_ui, "Atualizacao do jogo (versao " + VERSAO_JOGO + "):", 30, Vector2(820, 388), Color(1, 0.9, 0.5))
-	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(120, 456), Vector2(430, 54), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
-	btn_baixar_atualizacao = botao(config_ui, "BAIXAR E ATUALIZAR", Vector2(640, 456), Vector2(430, 54), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
+	btn_particulas = botao(config_ui, "PARTICULAS: LIGADAS", Vector2(110, 458), Vector2(470, 52), Color(0.2, 0.55, 0.8), "_on_particulas")
+	btn_particulas.add_font_override("font", fonte(25))
+	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(110, 520), Vector2(228, 52), Color(0.1, 0.5, 0.3), "_on_natal")
+	btn_natal.add_font_override("font", fonte(24))
+	var btn_hist = botao(config_ui, "HISTORIA", Vector2(352, 520), Vector2(228, 52), Color(0.15, 0.6, 0.55), "_on_historia")
+	btn_hist.add_font_override("font", fonte(24))
+	rotulo(config_ui, "Som e controles", 30, Vector2(660, 116), Color(1, 0.9, 0.5))
+	lbl_volume_musica = rotulo(config_ui, "", 25, Vector2(660, 152), Color(0.9, 0.96, 1))
+	slider_musica = criar_slider(config_ui, Vector2(660, 188), Vector2(500, 36), 0, 100, volume_musica * 100.0, "_on_volume_musica")
+	lbl_volume_efeitos = rotulo(config_ui, "", 25, Vector2(660, 232), Color(0.9, 0.96, 1))
+	slider_efeitos = criar_slider(config_ui, Vector2(660, 268), Vector2(500, 36), 0, 100, volume_efeitos * 100.0, "_on_volume_efeitos")
+	lbl_sensibilidade = rotulo(config_ui, "", 25, Vector2(660, 312), Color(0.9, 0.96, 1))
+	slider_sensibilidade = criar_slider(config_ui, Vector2(660, 348), Vector2(500, 36), 50, 200, sensibilidade * 100.0, "_on_sensibilidade")
+	btn_inverter = botao(config_ui, "INVERTER ESQ/DIR: NAO", Vector2(660, 398), Vector2(500, 52), Color(0.55, 0.35, 0.8), "_on_inverter")
+	btn_inverter.add_font_override("font", fonte(25))
+	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(660, 460), Vector2(500, 52), Color(0.45, 0.3, 0.7), "_on_musica")
+	btn_musica.add_font_override("font", fonte(25))
+	rotulo(config_ui, "Setas/A/D movem, Espaco pula, S rola, F11 tela cheia.", 21, Vector2(660, 520), Color(0.8, 0.92, 1))
+	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 590), Vector2(430, 56), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+	botao(config_ui, "VOLTAR", Vector2(820, 590), Vector2(340, 56), Color(0.35, 0.4, 0.6), "_on_menu")
+	rotulo(config_ui, "Versao " + VERSAO_JOGO, 22, Vector2(560, 604), Color(0.8, 0.92, 1), Label.ALIGN_CENTER).rect_size = Vector2(240, 34)
+	# Painel da atualizacao por cima, com espaco para explicar tudo
+	# antes de baixar (regra do Noob) sem cortar o texto.
+	painel_atualizacao = Control.new()
+	painel_atualizacao.set_anchors_preset(Control.PRESET_WIDE)
+	config_ui.add_child(painel_atualizacao)
+	painel_redondo(painel_atualizacao, Vector2(130, 36), Vector2(1020, 648), Color(0.07, 0.09, 0.26, 0.98), 28)
+	rotulo(painel_atualizacao, "ATUALIZACAO DO JOGO", 40, Vector2(190, 54), Color(1, 0.85, 0.25), Label.ALIGN_CENTER).rect_size = Vector2(900, 52)
+	lbl_atualizacao = RichTextLabel.new()
+	lbl_atualizacao.rect_position = Vector2(180, 122)
+	lbl_atualizacao.rect_size = Vector2(920, 452)
+	lbl_atualizacao.bbcode_enabled = false
+	lbl_atualizacao.scroll_active = true
+	lbl_atualizacao.add_font_override("normal_font", fonte(23))
+	lbl_atualizacao.add_color_override("default_color", Color(0.9, 0.96, 1))
+	lbl_atualizacao.text = "Toque em VERIFICAR para saber se tem versao nova. Nada baixa sem voce mandar."
+	painel_atualizacao.add_child(lbl_atualizacao)
+	btn_baixar_atualizacao = botao(painel_atualizacao, "BAIXAR E ATUALIZAR", Vector2(300, 592), Vector2(400, 58), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
 	btn_baixar_atualizacao.visible = false
-	lbl_atualizacao = rotulo(config_ui, "Toque em VERIFICAR para saber se tem versao nova. Nada baixa sem voce mandar.", 23, Vector2(120, 518), Color(0.85, 0.95, 1))
-	lbl_atualizacao.rect_size = Vector2(1040, 60)
-	lbl_atualizacao.autowrap = true
+	btn_fechar_atualizacao = botao(painel_atualizacao, "FECHAR", Vector2(740, 592), Vector2(240, 58), Color(0.35, 0.4, 0.6), "_on_fechar_atualizacao")
+	painel_atualizacao.visible = false
 	http_versao = HTTPRequest.new()
 	config_ui.add_child(http_versao)
 	http_versao.connect("request_completed", self, "_on_versao_recebida")
 	http_download = HTTPRequest.new()
 	config_ui.add_child(http_download)
 	http_download.connect("request_completed", self, "_on_download_pronto")
-	botao(config_ui, "HISTORIA DO ZIM", Vector2(120, 592), Vector2(430, 58), Color(0.15, 0.6, 0.55), "_on_historia")
-	botao(config_ui, "VOLTAR", Vector2(640, 592), Vector2(430, 58), Color(0.35, 0.4, 0.6), "_on_menu")
+	aplicar_volumes()
+
 	# MAPAS: cidade sempre, Natal em dezembro, Ano Novo 30/12 a 01/01.
 	mapas_ui = _criar_painel(camada, "MAPAS", Color(0.55, 0.95, 0.85))
 	botoes_mapa["cidade"] = botao(mapas_ui, "CIDADE DOS TRILHOS", Vector2(190, 150), Vector2(900, 76), Color(0.2, 0.6, 0.85), "_on_mapa_cidade")
@@ -3669,19 +4174,22 @@ func _voltar_lobby():
 	if historia_ui: historia_ui.visible = false
 	if intro_ui: intro_ui.visible = false
 	hud.visible = false
+	if pedestal_preview: pedestal_preview.visible = false
+	if foto_ui: foto_ui.visible = false
+	foto_lobby = false
 	mostrar_ui(menu_ui)
 	limpar_itens()
 	jogador.visible = true
-	jogador.translation = Vector3(-0.65, 0, 0.25)
+	jogador.translation = Vector3(0.3, 0, 0.2)
 	jogador.scale = Vector3.ONE * 1.5
 	jogador.rotation_degrees = Vector3.ZERO
 	if vagao_lobby: vagao_lobby.visible = true
 	if prancha_no:
 		prancha_no.visible = prancha_atual >= 0
 	capivara.visible = true
-	capivara.rotation_degrees.y = 22
-	capivara.translation = Vector3(-2.55, 0, 1.35)
-	capivara.scale = Vector3.ONE * 1.18
+	capivara.rotation_degrees.y = -18
+	capivara.translation = Vector3(2.25, 0, 1.15)
+	capivara.scale = Vector3.ONE * 1.08
 	atualizar_menu()
 	atualizar_hud_palavra()
 	salvar_save()
@@ -3726,42 +4234,85 @@ func _on_musica():
 		iniciar_musica()
 	elif musica_player:
 		if musica_ligada:
+			aplicar_volumes()
 			musica_player.play()
 		else:
 			musica_player.stop()
 	atualizar_menu()
 	salvar_save()
 
-# ---------- Tela de personagens (original nossa) ----------
+# ---------- Tela de personagens (cartoes grandes com paginas) ----------
+# Nada espremido: 12 cartoes grandes por pagina (4x3), cada um com
+# nome, raridade colorida e preco/OK/USANDO em linhas separadas.
+# A esquerda, o selecionado grande no palquinho girando, com nome,
+# raridade, estilos e botao EQUIPAR/COMPRAR bem claros. Tudo dentro
+# de 1280x720 com margem (escala sozinho em 1024x768 e tela cheia).
+func total_paginas_personagens():
+	return int(ceil(float(PERSONAGENS.size()) / float(CARTOES_POR_PAGINA)))
+
 func criar_tela_personagens(camada):
 	personagens_ui = Control.new()
 	personagens_ui.set_anchors_preset(Control.PRESET_WIDE)
 	camada.add_child(personagens_ui)
-	var fundo = ColorRect.new()
-	fundo.color = Color(0.08, 0.1, 0.24, 0.82)
-	fundo.rect_position = Vector2(640, 0)
-	fundo.rect_size = Vector2(640, 720)
-	personagens_ui.add_child(fundo)
-	# Painel direito (x 640..1280): titulo/nome/info, 3 estilos e grade
-	# 5x6 dos 29 personagens; preview grande continua a esquerda.
-	rotulo(personagens_ui, "PERSONAGENS", 48, Vector2(664, 14), Color(1, 0.85, 0.25), Label.ALIGN_CENTER).rect_size = Vector2(600, 60)
-	lbl_personagem_nome = rotulo(personagens_ui, "", 42, Vector2(664, 76), Color(1, 1, 1), Label.ALIGN_CENTER)
-	lbl_personagem_nome.rect_size = Vector2(600, 54)
-	lbl_personagem_info = rotulo(personagens_ui, "", 26, Vector2(664, 132), Color(0.8, 0.95, 1), Label.ALIGN_CENTER)
-	lbl_personagem_info.rect_size = Vector2(600, 38)
+	var fundo_esq = ColorRect.new()
+	fundo_esq.color = Color(0.08, 0.1, 0.24, 0.42)
+	fundo_esq.rect_position = Vector2(0, 0)
+	fundo_esq.rect_size = Vector2(500, 720)
+	personagens_ui.add_child(fundo_esq)
+	var fundo_dir = ColorRect.new()
+	fundo_dir.color = Color(0.08, 0.1, 0.24, 0.9)
+	fundo_dir.rect_position = Vector2(500, 0)
+	fundo_dir.rect_size = Vector2(780, 720)
+	personagens_ui.add_child(fundo_dir)
+	botao(personagens_ui, "< VOLTAR", Vector2(24, 14), Vector2(168, 50), Color(0.35, 0.4, 0.6), "_on_menu")
+	lbl_moedas_personagens = rotulo(personagens_ui, "", 28, Vector2(208, 20), Color(1, 0.85, 0.25), Label.ALIGN_RIGHT)
+	lbl_moedas_personagens.rect_size = Vector2(268, 40)
+	# Preview grande a esquerda.
+	lbl_personagem_nome = rotulo(personagens_ui, "", 38, Vector2(36, 72), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_personagem_nome.rect_size = Vector2(428, 84)
+	lbl_personagem_nome.autowrap = true
+	painel_raridade_preview = painel_redondo(personagens_ui, Vector2(156, 158), Vector2(188, 42), Color(0.4, 0.45, 0.55), 21)
+	lbl_raridade_preview = rotulo(painel_raridade_preview, "", 24, Vector2(0, 5), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_raridade_preview.rect_size = Vector2(188, 36)
+	lbl_personagem_info = rotulo(personagens_ui, "", 23, Vector2(36, 442), Color(0.85, 0.96, 1), Label.ALIGN_CENTER)
+	lbl_personagem_info.rect_size = Vector2(428, 68)
+	lbl_personagem_info.autowrap = true
+	rotulo(personagens_ui, "Estilos:", 24, Vector2(36, 508), Color(1, 0.9, 0.5))
 	for i in range(3):
-		var b = botao(personagens_ui, "", Vector2(664 + i * 204, 178), Vector2(196, 52), Color(0.35, 0.4, 0.75), "_on_estilo_" + str(i))
-		b.add_font_override("font", fonte(20))
+		var b = botao(personagens_ui, "", Vector2(36 + i * 146, 538), Vector2(138, 56), Color(0.35, 0.4, 0.75), "_on_estilo_" + str(i))
+		b.add_font_override("font", fonte(17))
 		b.clip_text = true
 		botoes_estilo.append(b)
-	rotulo(personagens_ui, "Escolha o personagem (29):", 26, Vector2(664, 236))
-	for i in range(PERSONAGENS.size()):
-		var b = botao(personagens_ui, "", Vector2(664 + (i % 5) * 122, 266 + int(i / 5) * 54), Vector2(116, 50), raridade_dados(PERSONAGENS[i]["raridade"])["cor"] * 0.5, "selecionar_personagem", [i])
-		b.add_font_override("font", fonte(15))
-		b.clip_text = false
-		botoes_personagem.append(b)
-	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(780, 594), Vector2(360, 58), Color(0.15, 0.75, 0.35), "_on_equipar")
-	botao(personagens_ui, "VOLTAR", Vector2(36, 640), Vector2(220, 60), Color(0.35, 0.4, 0.6), "_on_menu")
+	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(76, 606), Vector2(348, 66), Color(0.15, 0.75, 0.35), "_on_equipar")
+	btn_equipar.add_font_override("font", fonte(30))
+	# Cartoes a direita.
+	rotulo(personagens_ui, "PERSONAGENS", 46, Vector2(524, 12), Color(1, 0.85, 0.25), Label.ALIGN_CENTER).rect_size = Vector2(716, 58)
+	rotulo(personagens_ui, "Toque num cartao para ver o personagem de perto", 23, Vector2(524, 70), Color(0.8, 0.92, 1), Label.ALIGN_CENTER).rect_size = Vector2(716, 34)
+	botoes_personagem = []
+	cartoes_personagem = []
+	for slot in range(CARTOES_POR_PAGINA):
+		var col = slot % 4
+		var lin = int(slot / 4)
+		var pos = Vector2(524 + col * 186, 112 + lin * 168)
+		var cartao = botao(personagens_ui, "", pos, Vector2(176, 156), Color(0.2, 0.24, 0.5), "selecionar_personagem_slot", [slot])
+		var faixa = painel_redondo(cartao, Vector2(0, 0), Vector2(176, 16), Color(0.6, 0.65, 0.72), 8)
+		var nome = rotulo(cartao, "", 26, Vector2(6, 24), Color(1, 1, 1), Label.ALIGN_CENTER)
+		nome.rect_size = Vector2(164, 38)
+		nome.clip_text = true
+		var raridade = rotulo(cartao, "", 21, Vector2(6, 64), Color(1, 1, 1), Label.ALIGN_CENTER)
+		raridade.rect_size = Vector2(164, 32)
+		var selo_status = painel_redondo(cartao, Vector2(16, 100), Vector2(144, 38), Color(0.3, 0.35, 0.55), 19)
+		var status = rotulo(selo_status, "", 20, Vector2(0, 5), Color(1, 1, 1), Label.ALIGN_CENTER)
+		status.rect_size = Vector2(144, 32)
+		status.clip_text = true
+		var selecionado = rotulo(cartao, "", 17, Vector2(6, 139), Color(1, 0.9, 0.35), Label.ALIGN_CENTER)
+		selecionado.rect_size = Vector2(164, 24)
+		botoes_personagem.append(cartao)
+		cartoes_personagem.append({"botao": cartao, "faixa": faixa, "nome": nome, "raridade": raridade, "selo": selo_status, "status": status, "selecionado": selecionado})
+	btn_pagina_ant = botao(personagens_ui, "< ANTERIOR", Vector2(560, 618), Vector2(190, 54), Color(0.35, 0.4, 0.6), "_on_pagina_anterior")
+	lbl_pagina_personagens = rotulo(personagens_ui, "", 28, Vector2(762, 628), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_pagina_personagens.rect_size = Vector2(240, 40)
+	btn_pagina_prox = botao(personagens_ui, "PROXIMA >", Vector2(1014, 618), Vector2(190, 54), Color(0.35, 0.4, 0.6), "_on_pagina_proxima")
 	personagens_ui.visible = false
 
 func abrir_personagens():
@@ -3769,14 +4320,23 @@ func abrir_personagens():
 	estado = "personagens"
 	sel_personagem = personagem_atual
 	sel_estilo = estilo_atual
+	pagina_personagens = int(personagem_atual / CARTOES_POR_PAGINA)
 	menu_ui.visible = false
 	fim_ui.visible = false
+	if foto_ui:
+		foto_ui.visible = false
+	foto_lobby = false
 	mostrar_ui(personagens_ui)
-	if vagao_lobby: vagao_lobby.visible = false
-	if spray_no: spray_no.visible = false
+	if vagao_lobby:
+		vagao_lobby.visible = false
+	if pedestal_preview:
+		pedestal_preview.visible = true
+	if spray_no:
+		spray_no.visible = false
 	capivara.visible = false
-	jogador.translation = Vector3(-1.75, 0, 0.4)
-	jogador.scale = Vector3.ONE * 1.28
+	jogador.visible = true
+	jogador.translation = Vector3(-1.15, 0.25, 0.2)
+	jogador.scale = Vector3.ONE * 1.35
 	atualizar_tela_personagens()
 
 func _on_personagens():
@@ -3789,54 +4349,112 @@ func estilo_liberado(p, e):
 func preco_estilo(e):
 	return 0 if e == 0 else (120 if e == 1 else 250)
 
+func texto_status_personagem(i):
+	# Linha de baixo do cartao, sempre separada do nome e da raridade.
+	var d = PERSONAGENS[i]
+	if personagens_comprados[i]:
+		return "USANDO" if i == personagem_atual else "OK"
+	if d.get("presente_natal", false):
+		return "PEGAR DE GRACA" if janela_noel_aberta() else "PRESENTE 25/12"
+	if not personagem_disponivel_loja(i):
+		return "SO NO NATAL" if d.get("sazonal", "") == "natal2026" else "SO 30/12 A 01/01"
+	return formatar_numero(d["preco"]) + " moedas"
+
 func atualizar_tela_personagens():
 	var dados = PERSONAGENS[sel_personagem]
+	var cor_rar = raridade_dados(dados["raridade"])["cor"]
 	lbl_personagem_nome.text = dados["nome"]
-	lbl_personagem_nome.add_color_override("font_color", raridade_dados(dados["raridade"])["cor"])
-	var info = dados["raridade"] + "  |  Moedas: " + str(moedas_total)
-	if not personagens_comprados[sel_personagem]:
-		if dados.get("presente_natal", false):
-			info = dados["raridade"] + "  |  " + ("HOJE e 25/12: clica PEGAR DE GRACA!" if janela_noel_aberta() else "Presente de Natal: clica PEGAR DE GRACA em 25/12!")
-		elif dados.get("sazonal", "") == "natal2026":
-			info += "   ULTRA RARO: so neste Natal de 2026! Preco: " + str(dados["preco"])
+	lbl_personagem_nome.add_font_override("font", fonte(38 if dados["nome"].length() <= 20 else 32))
+	lbl_personagem_nome.add_color_override("font_color", cor_rar.lightened(0.25))
+	lbl_raridade_preview.text = dados["raridade"].to_upper()
+	painel_raridade_preview.add_stylebox_override("panel", _estilo_textura(cor_rar.darkened(0.15), 18, 18))
+	if lbl_moedas_personagens:
+		lbl_moedas_personagens.text = "Moedas: " + formatar_numero(moedas_total)
+	var info = ""
+	if personagens_comprados[sel_personagem]:
+		info = "Ja e seu!" + (" Voce esta usando este." if sel_personagem == personagem_atual and sel_estilo == estilo_atual else " Toque em EQUIPAR para usar.")
+	elif dados.get("presente_natal", false):
+		info = "HOJE e 25/12: toque em PEGAR DE GRACA!" if janela_noel_aberta() else "Presente de Natal: volte em 25/12 e pegue de graca!"
+	elif not personagem_disponivel_loja(sel_personagem):
+		info = "Ultra raro sazonal: so aparece " + ("neste Natal de 2026." if dados.get("sazonal", "") == "natal2026" else "de 30/12 a 01/01, com 2026 nas costas.")
+	else:
+		info = "Preco: " + formatar_numero(dados["preco"]) + " moedas do jogo."
+		if dados.get("sazonal", "") == "natal2026":
+			info += " So neste Natal de 2026!"
 		elif dados.get("sazonal", "") == "ano_novo2026":
-			info += "   ULTRA RARO: so de 30/12 a 01/01, 2026 nas costas! Preco: " + str(dados["preco"])
-		else:
-			info += "   Preco: " + str(dados["preco"]) + " moedas"
-	elif sel_personagem == personagem_atual and sel_estilo == estilo_atual:
-		info += "   Equipado"
-	lbl_personagem_info.add_font_override("font", fonte(21 if info.length() > 58 else 26))
+			info += " So de 30/12 a 01/01!"
+	if not estilo_liberado(sel_personagem, sel_estilo):
+		info += " Estilo: +" + formatar_numero(preco_estilo(sel_estilo)) + " moedas."
 	lbl_personagem_info.text = info
-	for i in range(min(PERSONAGENS.size(), botoes_personagem.size())):
+	# Anel do palquinho na cor da raridade.
+	for bolinha in anel_preview:
+		if is_instance_valid(bolinha):
+			bolinha.material_override = mat(cor_rar)
+	# Cartoes da pagina atual.
+	pagina_personagens = int(clamp(pagina_personagens, 0, total_paginas_personagens() - 1))
+	for slot in range(cartoes_personagem.size()):
+		var i = pagina_personagens * CARTOES_POR_PAGINA + slot
+		var c = cartoes_personagem[slot]
+		if i >= PERSONAGENS.size():
+			c["botao"].visible = false
+			continue
+		c["botao"].visible = true
 		var d = PERSONAGENS[i]
-		var texto = d.get("curto", d["nome"].split(" ")[0]) + "\n" + d["raridade"] + "\n"
-		if personagens_comprados[i]:
-			texto += "USANDO" if i == personagem_atual else "OK"
-		elif d.get("presente_natal", false):
-			texto += "PEGAR DE GRACA" if janela_noel_aberta() else "PRESENTE"
-		else:
-			texto += str(d["preco"]) + " moedas"
-		botoes_personagem[i].text = texto
-		botoes_personagem[i].visible = personagem_disponivel_loja(i)
-		botoes_personagem[i].modulate = Color(1.3, 1.3, 1.3) if i == sel_personagem else Color(0.8, 0.8, 0.9)
+		var cor_i = raridade_dados(d["raridade"])["cor"]
+		var escolhido = i == sel_personagem
+		var fora_da_janela = not personagens_comprados[i] and not personagem_disponivel_loja(i)
+		var fundo = cor_i.darkened(0.42) if escolhido else cor_i.darkened(0.62)
+		c["botao"].add_stylebox_override("normal", _estilo_textura(fundo, 18, 20))
+		c["botao"].add_stylebox_override("hover", _estilo_textura(fundo.lightened(0.18), 18, 20))
+		c["botao"].add_stylebox_override("pressed", _estilo_textura(fundo.darkened(0.12), 18, 20))
+		c["botao"].modulate = Color(0.55, 0.55, 0.62) if fora_da_janela else (Color(1.18, 1.18, 1.18) if escolhido else Color(1, 1, 1))
+		c["faixa"].add_stylebox_override("panel", _estilo_textura(cor_i, 8, 8))
+		c["nome"].text = d.get("curto", d["nome"])
+		c["raridade"].text = d["raridade"]
+		c["raridade"].add_color_override("font_color", cor_i.lightened(0.35))
+		var status = texto_status_personagem(i)
+		c["status"].text = status
+		c["status"].add_font_override("font", fonte(20 if status.length() <= 12 else (18 if status.length() <= 14 else 16)))
+		var cor_selo = Color(0.85, 0.62, 0.1)
+		if status == "USANDO":
+			cor_selo = Color(0.15, 0.7, 0.35)
+		elif status == "OK":
+			cor_selo = Color(0.18, 0.5, 0.85)
+		elif status.begins_with("PEGAR") or status.begins_with("PRESENTE"):
+			cor_selo = Color(0.85, 0.2, 0.35)
+		elif status.begins_with("SO "):
+			cor_selo = Color(0.32, 0.34, 0.45)
+		c["selo"].add_stylebox_override("panel", _estilo_textura(cor_selo, 18, 18))
+		c["selecionado"].text = "SELECIONADO" if escolhido else ""
+	if lbl_pagina_personagens:
+		lbl_pagina_personagens.text = "Pagina " + str(pagina_personagens + 1) + " de " + str(total_paginas_personagens())
+	if btn_pagina_ant:
+		btn_pagina_ant.modulate = Color(1, 1, 1) if pagina_personagens > 0 else Color(0.5, 0.5, 0.58)
+	if btn_pagina_prox:
+		btn_pagina_prox.modulate = Color(1, 1, 1) if pagina_personagens < total_paginas_personagens() - 1 else Color(0.5, 0.5, 0.58)
 	for i in range(3):
 		var nome_estilo = dados["estilos"][i]["estilo_nome"]
 		if estilo_liberado(sel_personagem, i):
-			botoes_estilo[i].text = nome_estilo
+			botoes_estilo[i].text = nome_estilo + "\nliberado"
 		else:
-			botoes_estilo[i].text = nome_estilo + " " + str(preco_estilo(i))
+			botoes_estilo[i].text = nome_estilo + "\n" + formatar_numero(preco_estilo(i)) + " moedas"
 		botoes_estilo[i].modulate = Color(1.3, 1.3, 1.3) if i == sel_estilo else Color(0.8, 0.8, 0.9)
+	# Botao principal bem claro sobre o que vai acontecer.
 	if not personagens_comprados[sel_personagem]:
 		if dados.get("presente_natal", false):
-			btn_equipar.text = "PEGAR DE GRACA" if janela_noel_aberta() else "PRESENTE DE NATAL"
+			btn_equipar.text = "PEGAR DE GRACA" if janela_noel_aberta() else "PRESENTE EM 25/12"
+		elif not personagem_disponivel_loja(sel_personagem):
+			btn_equipar.text = "FORA DA TEMPORADA"
 		else:
-			btn_equipar.text = "COMPRAR: " + str(dados["preco"]) + " MOEDAS"
+			var total = dados["preco"] + (0 if estilo_liberado(sel_personagem, sel_estilo) else preco_estilo(sel_estilo))
+			btn_equipar.text = "COMPRAR: " + formatar_numero(total) + " MOEDAS" if moedas_total >= total else "FALTAM " + formatar_numero(total - moedas_total) + " MOEDAS"
 	elif not estilo_liberado(sel_personagem, sel_estilo):
-		btn_equipar.text = "COMPRAR ESTILO: " + str(preco_estilo(sel_estilo))
+		btn_equipar.text = "COMPRAR ESTILO: " + formatar_numero(preco_estilo(sel_estilo))
 	elif sel_personagem == personagem_atual and sel_estilo == estilo_atual:
 		btn_equipar.text = "EQUIPADO"
 	else:
 		btn_equipar.text = "EQUIPAR"
+	btn_equipar.add_font_override("font", fonte(30 if btn_equipar.text.length() <= 18 else 25))
 
 func _preview_personagem():
 	# Mostra o selecionado grande, sem equipar ainda.
@@ -3852,15 +4470,36 @@ func _preview_personagem():
 func selecionar_personagem(i):
 	sel_personagem = int(clamp(int(i), 0, PERSONAGENS.size() - 1))
 	sel_estilo = estilo_atual if sel_personagem == personagem_atual else 0
+	pagina_personagens = int(sel_personagem / CARTOES_POR_PAGINA)
 	tocar("clique")
 	_preview_personagem()
+
+func selecionar_personagem_slot(slot):
+	var i = pagina_personagens * CARTOES_POR_PAGINA + int(slot)
+	if i >= 0 and i < PERSONAGENS.size():
+		selecionar_personagem(i)
+
+func mudar_pagina_personagens(dir):
+	var nova = int(clamp(pagina_personagens + dir, 0, total_paginas_personagens() - 1))
+	if nova == pagina_personagens:
+		tocar("batida")
+		return false
+	pagina_personagens = nova
+	tocar("clique")
+	atualizar_tela_personagens()
+	return true
+
+func _on_pagina_anterior():
+	mudar_pagina_personagens(-1)
+
+func _on_pagina_proxima():
+	mudar_pagina_personagens(1)
 
 func selecionar_estilo(i):
 	sel_estilo = i
 	tocar("clique")
 	_preview_personagem()
 
-# Botoes da grade 5x6 chamam selecionar_personagem(i) via binds.
 func _on_estilo_0(): selecionar_estilo(0)
 func _on_estilo_1(): selecionar_estilo(1)
 func _on_estilo_2(): selecionar_estilo(2)
@@ -3877,25 +4516,24 @@ func equipar_selecionado():
 	if not personagens_comprados[sel_personagem] and not personagem_disponivel_loja(sel_personagem):
 		tocar("batida")
 		return false
+	var total_compra = 0
 	if not personagens_comprados[sel_personagem]:
-		var preco = PERSONAGENS[sel_personagem]["preco"]
-		if moedas_total < preco:
-			tocar("batida")
-			return false
-		moedas_total -= preco
-		personagens_comprados[sel_personagem] = true
+		total_compra += PERSONAGENS[sel_personagem]["preco"]
 	if not estilo_liberado(sel_personagem, sel_estilo):
-		var preco_e = preco_estilo(sel_estilo)
-		if moedas_total < preco_e:
-			tocar("batida")
-			atualizar_tela_personagens()
-			return false
-		moedas_total -= preco_e
+		total_compra += preco_estilo(sel_estilo)
+	if moedas_total < total_compra:
+		tocar("batida")
+		atualizar_tela_personagens()
+		return false
+	moedas_total -= total_compra
+	personagens_comprados[sel_personagem] = true
+	if not estilo_liberado(sel_personagem, sel_estilo):
 		estilos_desbloqueados[str(sel_personagem) + "_" + str(sel_estilo)] = true
 	personagem_atual = sel_personagem
 	estilo_atual = sel_estilo
 	trocar_personagem()
 	tocar("powerup")
+	verificar_conquistas()
 	atualizar_tela_personagens()
 	salvar_save()
 	return true
@@ -4145,7 +4783,7 @@ func atualizar_missoes():
 		detalhe.rect_size = Vector2(320, 40)
 		selo(cartao, "RESGATADA" if resgatada else ("PRONTA!" if feita else "EM ANDAMENTO"), Vector2(82, 196), Vector2(180, 30), Color(0.15, 0.65, 0.35) if resgatada else (Color(0.9, 0.6, 0.1) if feita else Color(0.3, 0.35, 0.55)), 19)
 	atualizar_palavra()
-	lbl_missoes.text = "Palavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: recorde " + formatar_numero(recorde) + ", moedas na vida " + formatar_numero(moedas_coletadas_vida) + ", distancia na vida " + formatar_numero(int(distancia_vida)) + " m."
+	lbl_missoes.text = "Palavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size()) + ". Proxima: " + proxima_conquista() + "  |  " + texto_estatisticas()
 	btn_caixa_dia.text = "CAIXA DO DIA (pega!)" if caixa_dia_resgatada != missoes_dia else "CAIXA DO DIA: PEGOU"
 	btn_caixa_dia.modulate = Color(1, 1, 1) if caixa_dia_resgatada != missoes_dia else Color(0.6, 0.6, 0.65)
 
@@ -4195,16 +4833,43 @@ func _on_caixa_dia():
 func _on_resgatar_missoes():
 	resgatar_missoes()
 
-func verificar_conquistas():
-	var defs = [
-		["recorde_1000", recorde >= 1000, 100], ["recorde_3000", recorde >= 3000, 250],
-		["moedas_500", moedas_coletadas_vida >= 500, 150], ["moedas_2000", moedas_coletadas_vida >= 2000, 400],
-		["distancia_10000", distancia_vida >= 10000, 300],
+func conquistas_defs():
+	var comprados = 0
+	for c in personagens_comprados:
+		if c:
+			comprados += 1
+	return [
+		["recorde_1000", recorde >= 1000, 100, "Recorde de 1.000 pontos"],
+		["recorde_3000", recorde >= 3000, 250, "Recorde de 3.000 pontos"],
+		["recorde_10000", recorde >= 10000, 600, "Recorde de 10.000 pontos"],
+		["moedas_500", moedas_coletadas_vida >= 500, 150, "Coletar 500 moedas na vida"],
+		["moedas_2000", moedas_coletadas_vida >= 2000, 400, "Coletar 2.000 moedas na vida"],
+		["moedas_5000", moedas_coletadas_vida >= 5000, 800, "Coletar 5.000 moedas na vida"],
+		["distancia_10000", distancia_vida >= 10000, 300, "Correr 10.000 metros na vida"],
+		["distancia_50000", distancia_vida >= 50000, 900, "Correr 50.000 metros na vida"],
+		["partidas_10", partidas_vida >= 10, 200, "Jogar 10 partidas"],
+		["partidas_50", partidas_vida >= 50, 700, "Jogar 50 partidas"],
+		["personagens_5", comprados >= 5, 300, "Ter 5 personagens"],
+		["personagens_10", comprados >= 10, 700, "Ter 10 personagens"],
+		["nivel_5", nivel_jogador() >= 5, 350, "Chegar ao nivel 5"],
+		["palavra_1", palavras_completas >= 1, 200, "Completar a palavra da estacao"],
+		["palavra_5", palavras_completas >= 5, 600, "Completar 5 palavras da estacao"],
 	]
-	for d in defs:
+
+func verificar_conquistas():
+	var novas = 0
+	for d in conquistas_defs():
 		if d[1] and not d[0] in conquistas_resgatadas:
 			conquistas_resgatadas.append(d[0])
 			moedas_total += d[2]
+			novas += 1
+	return novas
+
+func proxima_conquista():
+	for d in conquistas_defs():
+		if not d[0] in conquistas_resgatadas:
+			return d[3] + " (+" + str(d[2]) + " moedas)"
+	return "todas completas, parabens!"
 
 func atualizar_loja():
 	lbl_loja_cabecalho.text = "Moedas: " + formatar_numero(moedas_total) + "    Chaves: " + str(chaves) + "    Estrelas: " + str(estrelas_total) + "    Multiplicador: x" + str(multiplicador_base())
@@ -4307,10 +4972,11 @@ func aplicar_qualidade():
 			env_ref.ambient_light_energy = [0.5, 0.55, 0.66][q]
 	for chave in mats_tex:
 		_aplicar_material_qualidade(mats_tex[chave])
-	if neve:
-		neve.amount = 0 if modo_seguro else [35, 110, 230][q]
-	if fogos:
-		fogos.amount = 0 if modo_seguro else [35, 75, 130][q]
+	# Detalhe extra do cenario so no Medio/Alto (Baixo continua leve).
+	for no_detalhe in detalhe_cenario:
+		if is_instance_valid(no_detalhe):
+			no_detalhe.visible = q >= 1
+	aplicar_particulas()
 
 # ---------- Sons sintetizados por codigo ----------
 # Qualidade: 16 bits (sem chiado de 8 bits), envelopes com ataque e
@@ -4321,9 +4987,9 @@ const TAXA_SOM = 22050
 func criar_sons():
 	for i in range(10):
 		var p = AudioStreamPlayer.new()
-		p.volume_db = -5.0
 		add_child(p)
 		tocadores.append(p)
+	aplicar_volumes()
 	sons["moeda"] = tom([1318.5, 1975.5], 0.16, 0.5)
 	sons["pulo"] = varredura(330, 740, 0.18, 0.5)
 	sons["rolar"] = ruido(0.26, 0.42)
@@ -4541,10 +5207,8 @@ func tocar(nome):
 	p.play()
 
 # ---------- Salvar ----------
-func salvar_save():
-	if teste or foto_modo:
-		return
-	var dados = {
+func dados_save():
+	return {
 		"recorde": recorde, "moedas_total": moedas_total, "qualidade": qualidade,
 		"personagem_atual": personagem_atual, "estilo_atual": estilo_atual,
 		"personagens_comprados": personagens_comprados,
@@ -4565,7 +5229,16 @@ func salvar_save():
 		"caixa_dia_resgatada": caixa_dia_resgatada, "conjunto_bonus_dia": conjunto_bonus_dia,
 		"noel_resgatado": noel_resgatado,
 		"tela_cheia": tela_cheia, "resolucao_idx": resolucao_idx, "mapa_atual": mapa_atual,
+		"volume_musica": volume_musica, "volume_efeitos": volume_efeitos,
+		"sensibilidade": sensibilidade, "inverter_controles": inverter_controles,
+		"particulas_ligadas": particulas_ligadas,
+		"partidas_vida": partidas_vida, "palavras_completas": palavras_completas,
 	}
+
+func salvar_save():
+	if teste or foto_modo:
+		return
+	var dados = dados_save()
 	var f = File.new()
 	if f.open(SAVE_PATH, File.WRITE) == OK:
 		f.store_string(JSON.print(dados))
@@ -4644,6 +5317,13 @@ func carregar_save():
 				mapa_atual = "cidade"
 			caixa_dia_resgatada = str(d.get("caixa_dia_resgatada", ""))
 			conjunto_bonus_dia = str(d.get("conjunto_bonus_dia", ""))
+			volume_musica = clamp(float(d.get("volume_musica", 0.8)), 0.0, 1.0)
+			volume_efeitos = clamp(float(d.get("volume_efeitos", 0.9)), 0.0, 1.0)
+			sensibilidade = clamp(float(d.get("sensibilidade", 1.0)), 0.5, 2.0)
+			inverter_controles = bool(d.get("inverter_controles", false))
+			particulas_ligadas = bool(d.get("particulas_ligadas", true))
+			partidas_vida = int(d.get("partidas_vida", 0))
+			palavras_completas = int(d.get("palavras_completas", 0))
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
 	if noel_resgatado:
 		personagens_comprados[IDX_NOEL] = true # presente de Natal fica para sempre
@@ -5017,3 +5697,62 @@ func _teste_novidades():
 	var mapas_ok = estado == "mapas" and botoes_mapa.size() == 3 and lbl_mapa_info.text != ""
 	_on_menu()
 	print("ZIM_TESTE_TELA_MAPAS: fullscreen_alterna=", fs_alternou, " resolucao=", res_ok, " graficos_diferentes=", graficos_ok, " params=", params, " natal_dez=", natal_dez, " natal_julho=", natal_jul, " ano_novo_29=", ano_29, " ano_novo_30=", ano_30, " ano_novo_01=", ano_01, " ano_novo_02=", ano_02, " cronometro=", crono, " tela_mapas=", mapas_ok, " mapa_atual=", mapa_atual)
+	# 1.4.0: tela de personagens em cartoes grandes com paginas.
+	_on_menu()
+	abrir_personagens()
+	selecionar_personagem(0)
+	var cartoes_ok = cartoes_personagem.size() == 12 and total_paginas_personagens() == 3
+	var dentro_ok = true
+	for c in cartoes_personagem:
+		var r = Rect2(c["botao"].rect_position, c["botao"].rect_size)
+		if r.position.x < 500 or r.position.y < 0 or r.position.x + r.size.x > 1280 or r.position.y + r.size.y > 720:
+			dentro_ok = false
+		if c["nome"].text == "" or c["raridade"].text == "" or c["status"].text == "":
+			dentro_ok = false
+	var pagina1 = lbl_pagina_personagens.text
+	var nome_p1 = cartoes_personagem[0]["nome"].text
+	var status_p1 = cartoes_personagem[0]["status"].text
+	mudar_pagina_personagens(1)
+	var nome_p2 = cartoes_personagem[0]["nome"].text
+	mudar_pagina_personagens(1)
+	var visiveis_p3 = 0
+	for c in cartoes_personagem:
+		if c["botao"].visible:
+			visiveis_p3 += 1
+	var pagina3 = lbl_pagina_personagens.text
+	selecionar_personagem_slot(4)
+	var ultimo_ok = sel_personagem == 28 and lbl_personagem_nome.text == PERSONAGENS[28]["nome"]
+	selecionar_personagem(0)
+	print("ZIM_TESTE_CARTOES: cartoes_por_pagina=", cartoes_personagem.size(), " paginas=", total_paginas_personagens(), " cartoes_ok=", cartoes_ok, " dentro_da_tela=", dentro_ok, " pagina1=", pagina1, " primeiro=", nome_p1, "/", status_p1, " pagina2_primeiro=", nome_p2, " pagina3=", pagina3, " visiveis_p3=", visiveis_p3, " ultimo_selecionavel=", ultimo_ok, " equipar=", btn_equipar.text, " pedestal=", pedestal_preview.visible, " anel=", anel_preview.size())
+	_on_menu()
+	# 1.4.0: configuracoes novas salvam e aplicam.
+	_on_config()
+	_on_volume_musica(35)
+	_on_volume_efeitos(60)
+	_on_sensibilidade(150)
+	inverter_controles = false
+	var dir_normal = dir_controle(-1)
+	_on_inverter()
+	var dir_invertido = dir_controle(-1)
+	particulas_ligadas = true
+	aplicar_particulas()
+	var neve_ligada = neve.amount
+	_on_particulas()
+	var neve_desligada = neve.amount
+	var dados = dados_save()
+	var save_ok = dados.get("volume_musica", -1) == 0.35 and dados.get("volume_efeitos", -1) == 0.6 and dados.get("sensibilidade", -1) == 1.5 and dados.get("inverter_controles", false) == true and dados.get("particulas_ligadas", true) == false
+	print("ZIM_TESTE_CONFIG_NOVA: sliders=", slider_musica != null and slider_efeitos != null and slider_sensibilidade != null, " vol_musica=", volume_musica, " vol_efeitos=", volume_efeitos, " sensibilidade=", sensibilidade, " dir_normal=", dir_normal, " dir_invertido=", dir_invertido, " neve_ligada=", neve_ligada, " neve_desligada=", neve_desligada, " particulas_emitting=", neve.emitting, " save_ok=", save_ok, " botoes=", btn_inverter.text, " / ", btn_particulas.text)
+	_on_particulas()
+	_on_inverter()
+	_on_menu()
+	# 1.4.0: lobby detalhado, estatisticas, emote, foto e conquistas.
+	var lobby_ok = vagao_lobby != null and vagao_lobby.get_node_or_null("PlacaEstacao") != null and vagao_lobby.get_node_or_null("BancoEstacao") != null and vagao_lobby.get_node_or_null("PosteLuz") != null and vagao_lobby.get_node_or_null("RelogioEstacao") != null and relogio_ponteiros.size() == 2
+	var capivara_visivel = capivara.visible and capivara.translation.x > 1.5
+	_on_emote()
+	var emote_ok = emote_tempo > 0
+	emote_tempo = 0.0
+	_on_foto_lobby()
+	var foto_ok = foto_lobby and foto_ui.visible and not menu_ui.visible
+	_on_sair_foto()
+	var foto_volta = not foto_lobby and menu_ui.visible
+	print("ZIM_TESTE_LOBBY_NOVO: cenario=", lobby_ok, " capivara_fora_dos_botoes=", capivara_visivel, " capivara_x=", capivara.translation.x, " stats=", lbl_lobby_stats.text, " emote=", emote_ok, " foto=", foto_ok, " foto_volta=", foto_volta, " conquistas=", conquistas_defs().size(), " proxima=", proxima_conquista())

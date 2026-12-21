@@ -477,6 +477,7 @@ def construir(cfg):
 
     # cabelo + chapeu + extras por personagem
     cfg['vestir'](M, pivos, cfg)
+    diferenciar(M, pivos, cfg)
     # gorro/cachecol de Natal (o jogo liga/desliga)
     gorro = esfera("gorro_mesh", (0,0.03,1.86), (0.30,0.29,0.24), mat("gorro",(0.85,0.10,0.12),0.5), pai=cabeca)
     torus("gorro_borda", (0,0,1.76), 0.29, 0.055, branco, escala=(1,0.92,1), pai=cabeca)
@@ -636,7 +637,6 @@ def v_nina(M,p,cfg):
     for s in (-1,1):
         curva("faixa_ponta",[(s*0.28,0.10,1.80),(s*0.42,0.30,1.66),(s*0.40,0.36,1.48)],[0.035,0.03,0.018],M['acento'],pai=p['cabeca'])
     torus("cinto",(0,0,0.68),0.30,0.035,M['acento'],escala=(1,0.78,1),pai=p['tronco'])
-    caixa("katana_cabo",(0.24,0.34,1.24),(0.025,0.025,0.14),M['preto'],rot=(0,math.radians(35),0),pai=p['tronco'])
 def v_rafa(M,p,cfg):
     cabelo_massa(M,p['cabeca'],topo=1.66,escala=(0.33,0.31,0.30))
     for i,x in enumerate([-0.18,-0.06,0.06,0.18]):  # topete skatista
@@ -644,9 +644,6 @@ def v_rafa(M,p,cfg):
     bone_virado(M,p['cabeca']); detalhes_moletom(M,p['tronco'],logo=False)
     caixa("curativo",(0.185,-0.245,1.50),(0.055,0.012,0.020),mat("curativo",(0.96,0.82,0.62),0.6),
           rot=(0,0,math.radians(-24)),sub=1,pai=p['cabeca'])  # tombo de skate
-    caixa("skate",(0.10,0.40,0.92),(0.11,0.035,0.42),M['acento'],rot=(0,math.radians(12),0),pai=p['tronco'])
-    for dz in (-0.28,0.28):
-        disco("roda_skate",(0.10,0.445,0.92+dz),0.045,0.04,M['branco'],rot=(0,math.radians(90),0),pai=p['tronco'])
 def v_capitao(M,p,cfg):
     cabelo_massa(M,p['cabeca'],topo=1.66)
     disco("bone_mesh",(0,0,1.90),0.30,0.10,M['bone'],rot=(0,0,0),pai=p['cabeca'])
@@ -675,8 +672,6 @@ def v_luna(M,p,cfg):
     for s in (-1,1):
         esfera("brinco_estrela",(s*0.30,0.0,1.46),(0.030,0.014,0.030),M['ouro'],seg=10,aneis=8,pai=p['cabeca'])
     caixa("mochila_oxigenio",(0,0.34,0.98),(0.26,0.14,0.34),M['branco'],pai=p['tronco'])
-    for s in (-1,1):
-        disco("tanque",(s*0.13,0.47,1.0),0.085,0.42,M['metal'],rot=(0,0,0),pai=p['tronco'])
     caixa("painel_peito",(0,-0.29,1.02),(0.13,0.025,0.10),M['metal'],pai=p['tronco'])
     for i,c in enumerate([(0.95,0.2,0.2),(0.2,0.9,0.4),(0.25,0.5,1.0)]):
         esfera("botao_painel",(-0.07+i*0.07,-0.315,1.04),(0.024,0.012,0.024),mat("botao%d"%i,c,0.25),pai=p['tronco'])
@@ -740,8 +735,8 @@ def v_dj(M,p,cfg):
         caixa("moicano",(0,y,z+0.10),(0.035,0.05,0.13),M['cabelo'],rot=(math.radians(-18+i*6),0,0),pai=p['cabeca'])
     torus("bone_mesh",(0,0,1.72),0.33,0.035,M['bone'],rot=(0,math.radians(90),0),pai=p['cabeca'])
     for s in (-1,1):
-        disco("fone",(s*0.34,0,1.60),0.11,0.07,M['bone'],rot=(0,math.radians(90),0),pai=p['cabeca'])
-        disco("fone_luz",(s*0.385,0,1.60),0.07,0.02,M['acento'],rot=(0,math.radians(90),0),pai=p['cabeca'])
+        disco("fone",(s*0.35,0,1.60),0.145,0.09,M['bone'],rot=(0,math.radians(90),0),pai=p['cabeca'])
+        disco("fone_luz",(s*0.40,0,1.60),0.095,0.025,M['acento'],rot=(0,math.radians(90),0),pai=p['cabeca'])
     caixa("oculos_dj",(0,-0.28,1.60),(0.24,0.025,0.065),M['preto'],pai=p['cabeca'])
     torus("brinco_dj",(-0.295,0.0,1.45),0.038,0.009,M['ouro'],rot=(0,math.radians(90),0),pai=p['cabeca'])
     disco("disco_vinil",(0,-0.29,0.94),0.11,0.02,M['preto'],pai=p['tronco'])
@@ -757,7 +752,7 @@ def v_lili(M,p,cfg):
     esfera("xuxinha_lili",(0,0.27,1.89),(0.05,)*3,M['acento'],pai=p['cabeca'])
     caixa("curativo_lili",(-0.185,-0.235,1.52),(0.05,0.012,0.018),mat("curativo",(0.96,0.82,0.62),0.6),
           rot=(0,0,math.radians(20)),sub=1,pai=p['cabeca'])
-    caixa("bone_mesh",(0,-0.22,1.80),(0.29,0.09,0.06),M['bone'],pai=p['cabeca'])
+    caixa("bone_mesh",(0,-0.22,1.80),(0.30,0.10,0.085),M['bone'],pai=p['cabeca'])
     for lado in ('esq','dir'):
         esfera("luva_"+lado,P['mao_'+lado]+Vector((0,0,-0.06)),(0.105,0.105,0.115),M['acento'],pai=p['cotovelo_'+lado])
     torus("cinturao",(0,0,0.68),0.30,0.045,M['ouro'],escala=(1,0.78,1),pai=p['tronco'])
@@ -784,8 +779,8 @@ def v_alien(M,p,cfg):
         esfera("olho_alien",(s*0.145,-0.265,1.64),(0.088,0.035,0.122),M['preto'],
                pai=p['cabeca'],rot=(0,0,s*math.radians(18)))
         esfera("brilho_alien",(s*0.11,-0.305,1.68),(0.02,0.01,0.02),M['branco'],pai=p['cabeca'])
-        curva("antena_alien",[(s*0.16,0,1.96),(s*0.26,0,2.16)],[0.018,0.014],M['pele'],pai=p['cabeca'])
-        esfera("antena_ponta",(s*0.27,0,2.19),(0.045,)*3,M['acento'],pai=p['cabeca'])
+        curva("antena_alien",[(s*0.16,0,1.96),(s*0.30,0,2.24)],[0.020,0.015],M['pele'],pai=p['cabeca'])
+        esfera("antena_ponta",(s*0.31,0,2.28),(0.058,)*3,M['acento'],pai=p['cabeca'])
     caixa("bone_mesh",(0,0,1.30),(0.20,0.16,0.05),M['bone'],pai=p['tronco'])  # gola traje
     disco("emblema_alien",(0,-0.30,1.02),0.075,0.025,M['acento'],pai=p['tronco'])
 def v_bombeira(M,p,cfg):
@@ -970,9 +965,9 @@ def v_maquinista(M,p,cfg):
     torus("lenco_pescoco",(0,0,1.285),0.188,0.050,lenco,escala=(1,0.86,1),pai=p['tronco'])
     esfera("lenco_no",(0.06,-0.225,1.245),(0.044,0.038,0.042),lenco,pai=p['tronco'])
     # chave inglesa na mao esquerda (lado da camera do render)
-    caixa("chave_cabo",(0.452,-0.05,0.47),(0.034,0.022,0.155),M['metal'],
+    caixa("chave_cabo",(0.452,-0.05,0.44),(0.042,0.026,0.19),M['metal'],
           rot=(0,0,math.radians(-6)),sub=1,pai=p['cotovelo_esq'])
-    torus("chave_cabeca",(0.472,-0.05,0.66),0.050,0.024,M['metal'],
+    torus("chave_cabeca",(0.478,-0.05,0.68),0.064,0.030,M['metal'],
           rot=(math.radians(90),0,0),pai=p['cotovelo_esq'])
     torus("chave_ponta",(0.438,-0.05,0.305),0.036,0.017,M['metal'],
           rot=(math.radians(90),0,0),pai=p['cotovelo_esq'])
@@ -1048,13 +1043,13 @@ def v_lia(M,p,cfg):
     tubo("bandeira_cabo",(0.432,-0.05,0.50),(0.52,-0.09,1.00),0.013,0.013,
          mat("madeira",(0.55,0.38,0.22),0.6),pai=p['cotovelo_esq'])
     esfera("bandeira_topo",(0.522,-0.09,1.015),(0.024,)*3,M['ouro'],pai=p['cotovelo_esq'])
-    caixa("bandeirinha",(0.585,-0.09,0.92),(0.095,0.012,0.085),
+    caixa("bandeirinha",(0.61,-0.09,0.92),(0.125,0.012,0.11),
           mat("bandeira_verde",(0.10,0.72,0.34),0.5),rot=(0,0,math.radians(-4)),sub=0,pai=p['cotovelo_esq'])
-    caixa("bandeirinha_faixa",(0.585,-0.104,0.92),(0.095,0.006,0.018),M['branco'],
+    caixa("bandeirinha_faixa",(0.61,-0.104,0.92),(0.125,0.006,0.024),M['branco'],
           rot=(0,0,math.radians(-4)),sub=0,pai=p['cotovelo_esq'])
 
 # ---------- 10 novos (1.3.0): 3 de Natal, Ano Novo 2026 e 6 variados ----------
-def _digito(M, pai, d, cx, cy, cz, tam, material):
+def _digito(M, pai, d, cx, cy, cz, tam, material, espelho=False):
     # digito estilo placar feito de tubinhos (para o ano nas costas)
     seg = {'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abfgcd'}
     w, h = tam*0.62, tam
@@ -1063,6 +1058,7 @@ def _digito(M, pai, d, cx, cy, cz, tam, material):
               'g':((-w/2,0),(w/2,0))}
     for nome in seg[d]:
         (x1,z1),(x2,z2) = linhas[nome]
+        if espelho: x1, x2 = -x1, -x2
         tubo("digito_"+d,(cx+x1,cy,cz+z1),(cx+x2,cy,cz+z2),tam*0.09,tam*0.09,material,seg=8,pai=pai)
 
 def v_elfo(M,p,cfg):
@@ -1085,8 +1081,8 @@ def v_elfo(M,p,cfg):
     caixa("fivela_elfo",(0,-0.27,0.70),(0.075,0.02,0.055),M['ouro'],sub=1,pai=p['tronco'])
     for i,z in enumerate((1.08,0.92)):
         esfera("botao_elfo",(0,-0.285,z),(0.028,0.016,0.028),M['ouro'],pai=p['tronco'])
-    caixa("presentinho",(0.47,-0.05,0.52),(0.10,0.10,0.10),mat("presente_elfo",(0.15,0.55,0.85),0.4),rot=(0,0,math.radians(14)),pai=p['cotovelo_esq'])
-    caixa("presentinho_fita",(0.47,-0.05,0.52),(0.106,0.106,0.03),M['ouro'],rot=(0,0,math.radians(14)),sub=1,pai=p['cotovelo_esq'])
+    caixa("presentinho",(0.48,-0.05,0.50),(0.13,0.13,0.13),mat("presente_elfo",(0.15,0.55,0.85),0.4),rot=(0,0,math.radians(14)),pai=p['cotovelo_esq'])
+    caixa("presentinho_fita",(0.48,-0.05,0.50),(0.138,0.138,0.04),M['ouro'],rot=(0,0,math.radians(14)),sub=1,pai=p['cotovelo_esq'])
     for lado in ('esq','dir'):  # sapatinho com ponta virada e sino
         pe=P['pe_'+lado]
         curva("sapato_ponta_"+lado,[(pe.x,pe.y-0.16,0.07),(pe.x,pe.y-0.27,0.10),(pe.x,pe.y-0.30,0.18)],[0.055,0.045,0.025],M['tenis'],pai=p['joelho_'+lado])
@@ -1108,8 +1104,8 @@ def v_boneco_neve(M,p,cfg):
     disco("bone_mesh",(0,0,1.98),0.24,0.05,M['bone'],rot=(0,0,0),pai=p['cabeca'])
     disco("cartola",(0,0,2.13),0.175,0.26,M['bone'],rot=(0,0,0),pai=p['cabeca'])
     torus("cartola_faixa",(0,0,2.03),0.178,0.026,M['acento'],pai=p['cabeca'])
-    torus("cachecol_neve",(0,0,1.33),0.24,0.065,M['acento'],escala=(1,0.88,1),pai=p['tronco'])
-    caixa("cachecol_ponta_neve",(0.18,-0.22,1.10),(0.06,0.028,0.13),M['acento'],pai=p['tronco'])
+    torus("lenco_neve",(0,0,1.33),0.24,0.065,M['acento'],escala=(1,0.88,1),pai=p['tronco'])
+    caixa("lenco_neve_ponta2",(0.18,-0.22,1.10),(0.06,0.028,0.13),M['acento'],pai=p['tronco'])
     for i,z in enumerate((1.10,0.92,0.74)):
         esfera("botao_carvao",(0,-0.345,z),(0.038,0.020,0.038),M['preto'],pai=p['tronco'])
 
@@ -1156,14 +1152,15 @@ def v_ano_novo(M,p,cfg):
     # 2026 bem grande nas costas (na mochila, que a camera ve correndo)
     caixa("placa_ano",(0.06,0.435,0.98),(0.24,0.018,0.20),mat("placa_ano",(0.08,0.08,0.22),0.4),pai=p['tronco'])
     for i,d in enumerate("2026"):
-        _digito(M,p['tronco'],d,-0.105+i*0.11,0.458,0.98,0.15,M['ouro'])
+        # espelhado: quem ve e a camera atras do personagem correndo
+        _digito(M,p['tronco'],d,0.225-i*0.11,0.458,0.98,0.15,M['ouro'],espelho=True)
     for i,d in enumerate("2026"):
         _digito(M,p['tronco'],d,-0.075+i*0.05,-0.285,1.12,0.07,M['branco'])
     for i in range(9):  # confete na camisa
         esfera("confete_camisa",(-0.20+ (i%3)*0.20,-0.285,0.78+ (i//3)*0.16),(0.026,0.010,0.014),
                mat("confete%d"%i,[(0.95,0.30,0.55),(0.20,0.85,0.95),(0.98,0.82,0.15)][i%3],0.4),seg=10,aneis=8,pai=p['tronco'])
-    tubo("corneta",(0.47,-0.05,0.55),(0.58,-0.14,0.78),0.030,0.075,M['ouro'],pai=p['cotovelo_esq'])
-    esfera("corneta_boca",(0.585,-0.145,0.80),(0.075,0.03,0.075),M['acento'],pai=p['cotovelo_esq'])
+    tubo("corneta",(0.47,-0.05,0.52),(0.62,-0.16,0.82),0.034,0.095,M['ouro'],pai=p['cotovelo_esq'])
+    esfera("corneta_boca",(0.625,-0.165,0.84),(0.095,0.035,0.095),M['acento'],pai=p['cotovelo_esq'])
 
 def v_sereia(M,p,cfg):
     cabelo_massa(M,p['cabeca'],topo=1.70,escala=(0.34,0.31,0.32))
@@ -1182,8 +1179,8 @@ def v_sereia(M,p,cfg):
         lado='esq' if i%2==0 else 'dir'; pe=P['pe_'+lado]
         esfera("escama",(pe.x+(0.05 if i%4<2 else -0.05),-0.10,0.52-(i//2)*0.07),(0.045,0.02,0.035),
                mat("escama%d"%(i%3),[(0.15,0.85,0.80),(0.25,0.65,0.95),(0.55,0.95,0.85)][i%3],0.25),seg=12,aneis=8,pai=p['joelho_'+lado])
-    curva("cauda_sereia",[(0,0.26,0.70),(0.16,0.44,0.46),(0.30,0.50,0.24)],[0.11,0.085,0.05],M['calca'],pai=p['tronco'])
-    caixa("nadadeira",(0.36,0.50,0.20),(0.16,0.025,0.10),M['acento'],rot=(0,math.radians(-24),math.radians(18)),pai=p['tronco'])
+    curva("cauda_sereia",[(0,0.26,0.70),(0.20,0.48,0.44),(0.36,0.52,0.20)],[0.13,0.10,0.06],M['calca'],pai=p['tronco'])
+    caixa("nadadeira",(0.42,0.52,0.17),(0.19,0.025,0.12),M['acento'],rot=(0,math.radians(-24),math.radians(18)),pai=p['tronco'])
 
 def v_cavaleiro(M,p,cfg):
     cabelo_massa(M,p['cabeca'],topo=1.66,escala=(0.32,0.30,0.30))
@@ -1198,10 +1195,10 @@ def v_cavaleiro(M,p,cfg):
     for s in (-1,1):
         esfera("ombreira_metal",(s*0.32,0,1.20),(0.13,0.13,0.11),M['bone'],pai=p['tronco'])
     caixa("capa_cavaleiro",(0,0.36,0.92),(0.34,0.045,0.46),M['acento'],pai=p['tronco'])
-    caixa("escudo",(-0.50,-0.08,0.78),(0.035,0.20,0.27),M['bone'],pai=p['cotovelo_dir'])
-    caixa("escudo_cruz_v",(-0.54,-0.08,0.78),(0.012,0.055,0.22),M['acento'],sub=1,pai=p['cotovelo_dir'])
-    caixa("escudo_cruz_h",(-0.54,-0.08,0.86),(0.012,0.16,0.05),M['acento'],sub=1,pai=p['cotovelo_dir'])
-    tubo("espada_lamina",(0.47,-0.05,0.55),(0.60,-0.12,1.02),0.035,0.008,M['metal'],seg=10,pai=p['cotovelo_esq'])
+    caixa("escudo",(-0.52,-0.08,0.78),(0.04,0.24,0.32),M['bone'],pai=p['cotovelo_dir'])
+    caixa("escudo_cruz_v",(-0.565,-0.08,0.78),(0.012,0.065,0.27),M['acento'],sub=1,pai=p['cotovelo_dir'])
+    caixa("escudo_cruz_h",(-0.565,-0.08,0.88),(0.012,0.19,0.06),M['acento'],sub=1,pai=p['cotovelo_dir'])
+    tubo("espada_lamina",(0.47,-0.05,0.55),(0.64,-0.14,1.14),0.042,0.008,M['metal'],seg=10,pai=p['cotovelo_esq'])
     caixa("espada_guarda",(0.465,-0.05,0.53),(0.09,0.025,0.025),M['ouro'],sub=1,pai=p['cotovelo_esq'])
     tubo("espada_cabo",(0.45,-0.05,0.42),(0.47,-0.05,0.53),0.022,0.022,mat("couro",(0.35,0.20,0.10),0.55),pai=p['cotovelo_esq'])
 
@@ -1221,8 +1218,6 @@ def v_bruxinha(M,p,cfg):
         esfera("estrela_vestido",(x,-0.29,z),(0.032,0.012,0.032),M['ouro'],seg=10,aneis=8,pai=p['tronco'])
     tubo("vassoura_cabo",(0.44,-0.02,0.38),(0.58,-0.10,1.05),0.022,0.022,mat("madeira",(0.55,0.38,0.22),0.6),pai=p['cotovelo_esq'])
     tubo("vassoura_palha",(0.44,-0.02,0.42),(0.36,-0.02,0.10),0.045,0.11,mat("palha",(0.88,0.68,0.30),0.65),seg=14,pai=p['cotovelo_esq'])
-    tubo("varinha",(-0.45,-0.05,0.55),(-0.58,-0.14,0.92),0.014,0.010,mat("madeira",(0.40,0.25,0.14),0.55),pai=p['cotovelo_dir'])
-    esfera("varinha_estrela",(-0.59,-0.15,0.96),(0.05,0.02,0.05),M['ouro'],seg=10,aneis=8,pai=p['cotovelo_dir'])
 
 def v_heroi(M,p,cfg):
     cabelo_massa(M,p['cabeca'],topo=1.70,escala=(0.33,0.31,0.31))
@@ -1258,9 +1253,11 @@ def v_panda(M,p,cfg):
     esfera("nariz_panda",(0,-0.37,1.56),(0.042,0.022,0.028),M['preto'],pai=p['cabeca'])
     tubo("boca_panda",(-0.05,-0.365,1.48),(0,-0.375,1.455),0.008,0.008,M['preto'],seg=8,pai=p['cabeca'])
     tubo("boca_panda2",(0,-0.375,1.455),(0.05,-0.365,1.48),0.008,0.008,M['preto'],seg=8,pai=p['cabeca'])
-    caixa("bone_mesh",(0.16,-0.14,1.98),(0.10,0.035,0.055),mat("bambu",(0.25,0.72,0.35),0.5),rot=(0,0,math.radians(-18)),sub=1,pai=p['cabeca'])
+    disco("bone_mesh",(0,0,1.94),0.42,0.035,mat("palha",(0.88,0.72,0.38),0.6),rot=(0,0,0),pai=p['cabeca'])
+    tubo("chapeu_palha_topo",(0,0,1.94),(0,0,2.10),0.24,0.10,mat("palha",(0.88,0.72,0.38),0.6),seg=24,pai=p['cabeca'])
+    caixa("folha_chapeu",(0.20,-0.16,2.02),(0.10,0.03,0.05),mat("bambu",(0.25,0.72,0.35),0.5),rot=(0,0,math.radians(-18)),sub=1,pai=p['cabeca'])
     esfera("barriga_panda",(0,-0.08,0.92),(0.34,0.28,0.37),M['branco'],pai=p['tronco'])
-    tubo("bambu",(0.46,-0.05,0.42),(0.54,-0.10,1.02),0.035,0.032,mat("bambu",(0.35,0.78,0.38),0.5),pai=p['cotovelo_esq'])
+    tubo("bambu",(0.46,-0.05,0.36),(0.56,-0.11,1.12),0.042,0.038,mat("bambu",(0.35,0.78,0.38),0.5),pai=p['cotovelo_esq'])
     for z in (0.58,0.78,0.96):
         torus("bambu_no",(0.46+(z-0.42)*0.13,-0.05-(z-0.42)*0.08,z),0.037,0.010,mat("bambu_escuro",(0.18,0.55,0.28),0.5),pai=p['cotovelo_esq'])
     for dx,dz in ((-0.10,0.10),(0.10,0.14),(0.02,0.20)):
@@ -1293,8 +1290,729 @@ def v_farao(M,p,cfg):
         caixa("asa_escaravelho",(s*0.13,-0.29,1.04),(0.09,0.018,0.045),M['ouro'],rot=(0,0,s*math.radians(18)),sub=1,pai=p['tronco'])
         a=P['cotovelo_'+('esq' if s>0 else 'dir')].lerp(P['mao_'+('esq' if s>0 else 'dir')],0.55)
         torus("pulseira_ouro",a,0.075,0.024,M['ouro'],rot=(math.radians(55),0,s*math.radians(-20)),pai=p['cotovelo_'+('esq' if s>0 else 'dir')])
-    tubo("cajado",(0.48,-0.05,0.35),(0.54,-0.08,1.30),0.020,0.020,M['ouro'],pai=p['cotovelo_esq'])
-    curva("cajado_curva",[(0.54,-0.08,1.30),(0.62,-0.08,1.44),(0.52,-0.08,1.52),(0.45,-0.08,1.44)],[0.022,0.020,0.016,0.012],M['ouro'],pai=p['cotovelo_esq'])
+    tubo("cajado",(0.48,-0.05,0.30),(0.55,-0.08,1.38),0.024,0.024,M['ouro'],pai=p['cotovelo_esq'])
+    curva("cajado_curva",[(0.55,-0.08,1.38),(0.65,-0.08,1.54),(0.53,-0.08,1.63),(0.44,-0.08,1.53)],[0.022,0.020,0.016,0.012],M['ouro'],pai=p['cotovelo_esq'])
+
+
+# ---------- diferenciacao v3: silhueta, item na mao e costas por personagem ----------
+# Pedido do Noob: nenhum pode parecer o mesmo com roupa trocada. Alem dos
+# rostos/cabelos proprios, cada um ganha proporcao (largura do tronco,
+# tamanho da cabeca e dos bracos), roupa com formato proprio (saia, casaco
+# longo, manto, bermuda, bufante...), item grande na mao e costas
+# reconheciveis correndo (capa, katana, saco, tanques, cauda...).
+# Nomes novos nunca comecam com bone_/gorro/cachecol (o jogo liga/desliga
+# chapeu proprio e gorro de Natal por esses prefixos) nem reusam nome de
+# pivo. Materiais de regiao (camisa/calca/bone/mochila/acento/tenis/
+# cabelo/pele e sombras) seguem os mesmos para estilos/recolorizacao.
+PROPORCAO = {  # arquivo: (largura tronco, cabeca, bracos)
+ 'zeca': (1.00, 1.00, 1.00), 'bia': (0.94, 0.97, 0.95),
+ 'robo': (1.10, 1.05, 1.12), 'nina': (0.88, 0.95, 0.92),
+ 'rafa': (0.96, 1.00, 0.98), 'capitao': (1.12, 1.02, 1.08),
+ 'luna': (1.08, 1.00, 1.05), 'zumbi': (0.90, 0.98, 1.10),
+ 'rei': (1.10, 1.02, 1.05), 'coelho': (0.92, 1.03, 0.95),
+ 'dj': (0.94, 0.98, 0.96), 'lili': (1.06, 0.97, 1.14),
+ 'vampiro': (0.90, 0.96, 1.02), 'alien': (0.88, 1.08, 1.12),
+ 'bombeira': (1.04, 1.00, 1.02), 'capivara_jogavel': (1.12, 1.06, 0.95),
+ 'papainoel': (1.14, 1.03, 1.05), 'maquinista': (0.96, 0.98, 1.00),
+ 'lia': (0.94, 0.97, 0.96), 'elfo': (0.90, 0.95, 0.92),
+ 'boneco_neve': (1.12, 1.05, 0.90), 'rena': (1.00, 1.02, 0.95),
+ 'ano_novo_2026': (0.96, 1.00, 0.98), 'sereia': (0.92, 0.98, 0.94),
+ 'cavaleiro': (1.12, 1.00, 1.10), 'bruxinha': (0.92, 0.98, 0.94),
+ 'heroi': (1.12, 1.00, 1.12), 'panda': (1.14, 1.07, 0.92),
+ 'farao': (1.02, 1.00, 1.00),
+}
+
+def _paleta():
+    return dict(
+        vermelho=mat("vermelho", (0.85, 0.12, 0.16), 0.45),
+        azul=mat("azul", (0.15, 0.40, 0.90), 0.45),
+        verde=mat("verde", (0.15, 0.65, 0.30), 0.45),
+        amarelo=mat("amarelo", (0.98, 0.80, 0.12), 0.4),
+        roxo=mat("roxo", (0.50, 0.25, 0.80), 0.45),
+        laranja=mat("laranja", (0.95, 0.50, 0.10), 0.45),
+        ciano=mat("ciano", (0.15, 0.85, 0.90), 0.35),
+        rosa_choque=mat("rosa_choque", (0.95, 0.30, 0.65), 0.4),
+        marrom=mat("marrom", (0.40, 0.25, 0.14), 0.55),
+        bege=mat("bege", (0.85, 0.75, 0.55), 0.6),
+        cinza=mat("cinza", (0.50, 0.53, 0.58), 0.5),
+        couro=mat("couro", (0.35, 0.20, 0.10), 0.5),
+        madeira=mat("madeira", (0.55, 0.38, 0.22), 0.6),
+        rosa=mat("rosa", (0.96, 0.62, 0.70), 0.5),
+    )
+
+def _saia(pai, material, z_baixo=0.52, r_baixo=0.40, z_cima=0.86, r_cima=0.30):
+    lathe("saia", [(0.01, z_baixo), (r_baixo, z_baixo), (r_baixo*0.92, z_baixo+0.10),
+                   (r_cima, z_cima), (0.01, z_cima+0.02)], material, escala_y=0.80, pai=pai)
+    torus("saia_barra", (0, 0, z_baixo+0.02), r_baixo-0.01, 0.022, material,
+          escala=(1, 0.80, 1), pai=pai)
+
+def _capa(pai, material, largura=0.38, z_topo=1.24, z_baixo=0.34, y=0.34, barra=None):
+    caixa("capa_grande", (0, y, (z_topo+z_baixo)/2), (largura, 0.045, (z_topo-z_baixo)/2),
+          material, pai=pai)
+    caixa("capa_ponta", (0, y+0.03, z_baixo+0.04), (largura*0.82, 0.04, 0.10),
+          material, rot=(math.radians(12), 0, 0), pai=pai)
+    if barra is not None:
+        caixa("capa_barra", (0, y+0.015, z_baixo+0.10), (largura*0.98, 0.05, 0.055),
+              barra, sub=1, pai=pai)
+
+def _botas(M, p, material, altura=0.34, faixa=None):
+    for lado in ('esq', 'dir'):
+        pe = P['pe_' + lado]
+        tubo("bota_cano_" + lado, (pe.x, pe.y, altura), (pe.x, pe.y, 0.14),
+             0.108, 0.102, material, pai=p['joelho_' + lado])
+        caixa("bota_pe_" + lado, (pe.x, pe.y-0.04, 0.095), (0.105, 0.195, 0.09),
+              material, pai=p['joelho_' + lado])
+        esfera("bota_bico_" + lado, (pe.x, pe.y-0.20, 0.08), (0.095, 0.06, 0.06),
+               material, pai=p['joelho_' + lado])
+        if faixa is not None:
+            torus("bota_faixa_" + lado, (pe.x, pe.y, altura-0.02), 0.104, 0.024,
+                  faixa, pai=p['joelho_' + lado])
+
+def _bermuda(M, p, material, barra=None, larga=0.145):
+    for lado in ('esq', 'dir'):
+        tubo("bermuda_" + lado, P['quadril_' + lado] + Vector((0, 0, 0.06)),
+             P['joelho_' + lado] + Vector((0, 0, 0.10)), larga, larga-0.015,
+             material, pai=p['perna_' + lado])
+        if barra is not None:
+            tubo("bermuda_barra_" + lado, P['joelho_' + lado] + Vector((0, 0, 0.14)),
+                 P['joelho_' + lado] + Vector((0, 0, 0.08)), larga-0.012, larga-0.012,
+                 barra, pai=p['perna_' + lado])
+
+def _meia_alta(M, p, material, faixa=None):
+    for lado in ('esq', 'dir'):
+        pe = P['pe_' + lado]
+        tubo("meia_" + lado, (pe.x, pe.y, 0.34), (pe.x, pe.y, 0.15),
+             0.098, 0.094, material, pai=p['joelho_' + lado])
+        if faixa is not None:
+            torus("meia_faixa_" + lado, (pe.x, pe.y, 0.32), 0.096, 0.020,
+                  faixa, pai=p['joelho_' + lado])
+
+def _cinto(M, p, material, z=0.70, r=0.315, fivela=None):
+    torus("cinto_extra", (0, 0, z), r, 0.040, material, escala=(1, 0.79, 1), pai=p['tronco'])
+    caixa("cinto_fivela_extra", (0, -r*0.79-0.01, z), (0.065, 0.02, 0.05),
+          fivela or M['ouro'], sub=1, pai=p['tronco'])
+
+def _spray(M, pai, loc, material, tam=1.0):
+    x, y, z = loc
+    disco("lata_spray", (x, y, z), 0.055*tam, 0.20*tam, material, rot=(0, 0, 0), pai=pai)
+    disco("lata_spray_faixa", (x, y, z-0.02*tam), 0.058*tam, 0.07*tam, M['branco'],
+          rot=(0, 0, 0), pai=pai)
+    disco("lata_spray_tampa", (x, y, z+0.125*tam), 0.042*tam, 0.055*tam, M['preto'],
+          rot=(0, 0, 0), pai=pai)
+    esfera("lata_spray_botao", (x, y-0.03*tam, z+0.16*tam), (0.018*tam,)*3,
+           M['preto'], seg=10, aneis=8, pai=pai)
+
+def _sino(M, pai, loc, tam=1.0):
+    x, y, z = loc
+    tubo("sino_corpo", (x, y, z+0.07*tam), (x, y, z-0.05*tam), 0.035*tam, 0.075*tam,
+         M['ouro'], seg=16, pai=pai)
+    esfera("sino_bola", (x, y, z-0.075*tam), (0.028*tam,)*3, M['ouro'], pai=pai)
+    torus("sino_alca", (x, y, z+0.10*tam), 0.032*tam, 0.011*tam, M['ouro'],
+          rot=(math.radians(90), 0, 0), pai=pai)
+
+def diferenciar(M, p, cfg):
+    arq = cfg['arquivo']
+    larg, cab, braco = PROPORCAO.get(arq, (1.0, 1.0, 1.0))
+    p['tronco'].scale = (larg, larg, 1.0)
+    p['cabeca'].scale = (cab, cab, cab)
+    for lado in ('esq', 'dir'):
+        p['ombro_' + lado].scale = (braco, braco, braco)
+    C = _paleta()
+    tr, ca = p['tronco'], p['cabeca']
+    me, md = P['mao_esq'], P['mao_dir']
+
+    if arq == 'zeca':
+        # lata na mao esquerda, 3 latas saindo da mochila, fone no pescoco, bermuda
+        _spray(M, p['cotovelo_esq'], (me.x+0.06, me.y-0.05, me.z-0.02), C['verde'], 1.3)
+        for i, (dx, m) in enumerate(((-0.13, C['vermelho']), (0.0, C['ciano']), (0.13, C['amarelo']))):
+            _spray(M, tr, (0.06+dx, 0.34, 1.30), m, 0.85)
+        torus("fone_pescoco", (0, -0.04, 1.27), 0.19, 0.028, M['preto'],
+              escala=(1, 0.85, 1), pai=tr)
+        for s in (-1, 1):
+            disco("fone_pescoco_concha", (s*0.17, -0.16, 1.20), 0.065, 0.045,
+                  C['vermelho'], rot=(math.radians(70), 0, s*math.radians(20)), pai=tr)
+        _bermuda(M, p, M['calca'], barra=M['calca_d'])
+        _meia_alta(M, p, M['branco'], faixa=C['vermelho'])
+        caixa("faixa_peito", (0, -0.27, 1.02), (0.30, 0.02, 0.055), M['acento'],
+              rot=(0, 0, math.radians(-14)), sub=1, pai=tr)
+    elif arq == 'bia':
+        # mascara de grafite (respirador), lata grande, saia rodada, estrela nas costas
+        esfera("mascara_grafite", (0, -0.24, 1.44), (0.17, 0.10, 0.115), C['ciano'], pai=ca)
+        for s in (-1, 1):
+            disco("mascara_filtro", (s*0.17, -0.24, 1.43), 0.055, 0.05, C['rosa_choque'],
+                  rot=(0, math.radians(90), 0), pai=ca)
+            curva("mascara_alca", [(s*0.16, -0.20, 1.50), (s*0.30, -0.02, 1.56)],
+                  [0.014, 0.014], M['preto'], pai=ca)
+        disco("mascara_valvula", (0, -0.335, 1.44), 0.038, 0.025, M['branco'], pai=ca)
+        _spray(M, p['cotovelo_esq'], (me.x+0.02, me.y-0.02, me.z-0.01), C['rosa_choque'], 1.2)
+        _saia(tr, M['calca'], z_baixo=0.50, r_baixo=0.42, z_cima=0.84, r_cima=0.30)
+        _cinto(M, p, M['preto'], z=0.86, r=0.315, fivela=C['ciano'])
+        caixa("faixa_grafite", (0, -0.275, 1.04), (0.30, 0.018, 0.05), C['ciano'],
+              rot=(0, 0, math.radians(18)), sub=1, pai=tr)
+        esfera("estrela_costas", (0.06, 0.45, 0.98), (0.13, 0.03, 0.13), C['amarelo'], pai=tr)
+        for i in range(5):
+            a = 2*math.pi*i/5 + 0.5
+            tubo("estrela_costas_ponta", (0.06, 0.45, 0.98),
+                 (0.06+0.17*math.cos(a), 0.45, 0.98+0.17*math.sin(a)),
+                 0.035, 0.010, C['amarelo'], seg=10, pai=tr)
+        _botas(M, p, M['tenis'], altura=0.30, faixa=C['ciano'])
+    elif arq == 'robo':
+        # ombros quadrados, bracos/pernas segmentados, bateria nas costas, painel
+        for lado in ('esq', 'dir'):
+            s = 1 if lado == 'esq' else -1
+            caixa("ombro_quadrado_" + lado, (s*0.30, 0, 1.20), (0.13, 0.14, 0.11),
+                  M['metal'], pai=p['ombro_' + lado])
+            for t in (0.35, 0.65):
+                pos = P['ombro_' + lado].lerp(P['cotovelo_' + lado], t)
+                torus("anel_braco_" + lado, pos, 0.105, 0.022, M['metal'],
+                      rot=(math.radians(58), 0, s*math.radians(-22)), pai=p['ombro_' + lado])
+            caixa("mao_garra_" + lado, P['mao_' + lado] + Vector((s*0.01, 0, -0.07)),
+                  (0.075, 0.06, 0.08), M['metal'], pai=p['cotovelo_' + lado])
+            pe = P['pe_' + lado]
+            caixa("pe_metal_" + lado, (pe.x, pe.y-0.04, 0.075), (0.12, 0.21, 0.075),
+                  M['metal'], pai=p['joelho_' + lado])
+            torus("anel_perna_" + lado, (pe.x, pe.y, 0.30), 0.10, 0.024, M['acento'],
+                  pai=p['joelho_' + lado])
+        caixa("bateria_costas", (0.06, 0.42, 0.98), (0.20, 0.09, 0.30), M['bone'], pai=tr)
+        tubo("raio_bateria", (0.06, 0.52, 1.14), (0.0, 0.52, 0.98), 0.028, 0.028,
+             C['amarelo'], seg=10, pai=tr)
+        tubo("raio_bateria2", (0.0, 0.52, 0.98), (0.12, 0.52, 0.98), 0.028, 0.028,
+             C['amarelo'], seg=10, pai=tr)
+        tubo("raio_bateria3", (0.12, 0.52, 0.98), (0.05, 0.52, 0.82), 0.028, 0.028,
+             C['amarelo'], seg=10, pai=tr)
+        for s in (-1, 1):
+            curva("cabo_bateria", [(s*0.14, 0.40, 1.18), (s*0.30, 0.30, 1.28), (s*0.28, 0.10, 1.30)],
+                  [0.020, 0.020, 0.016], C['vermelho'] if s > 0 else C['azul'], pai=tr)
+        caixa("painel_barriga", (0, -0.28, 0.80), (0.17, 0.03, 0.12), M['metal'], pai=tr)
+        for i in range(4):
+            esfera("painel_botao", (-0.11+i*0.075, -0.315, 0.84), (0.022, 0.012, 0.022),
+                   [C['vermelho'], C['verde'], C['amarelo'], C['ciano']][i], pai=tr)
+        tubo("antena2", (-0.18, 0, 1.94), (-0.30, 0, 2.14), 0.014, 0.014, M['metal'], pai=ca)
+        disco("antena_prato", (-0.32, 0, 2.17), 0.075, 0.025, M['metal'],
+              rot=(0, math.radians(50), 0), pai=ca)
+    elif arq == 'nina':
+        # katana diagonal nas costas, shuriken na mao, calca bufante, lenco
+        tubo("katana_bainha", (-0.26, 0.38, 0.62), (0.20, 0.38, 1.30), 0.045, 0.040,
+             M['preto'], pai=tr)
+        tubo("katana_cabo_grande", (0.20, 0.38, 1.30), (0.34, 0.36, 1.52), 0.030, 0.028,
+             M['acento'], pai=tr)
+        disco("katana_guarda", (0.21, 0.38, 1.32), 0.065, 0.025, M['ouro'],
+              rot=(math.radians(55), 0, math.radians(-35)), pai=tr)
+        disco("shuriken", (me.x+0.03, me.y-0.04, me.z-0.06), 0.075, 0.018, M['metal'], pai=p['cotovelo_esq'])
+        for i in range(4):
+            a = math.pi/2*i + 0.4
+            tubo("shuriken_ponta", (me.x+0.03, me.y-0.045, me.z-0.06),
+                 (me.x+0.03+0.12*math.cos(a), me.y-0.045, me.z-0.06+0.12*math.sin(a)),
+                 0.030, 0.006, M['metal'], seg=8, pai=p['cotovelo_esq'])
+        for lado in ('esq', 'dir'):
+            tubo("calca_bufante_" + lado, P['quadril_' + lado] + Vector((0, 0, 0.04)),
+                 P['joelho_' + lado] + Vector((0, 0, 0.06)), 0.155, 0.125,
+                 M['calca'], pai=p['perna_' + lado])
+            torus("calca_amarrada_" + lado, P['joelho_' + lado] + Vector((0, 0, 0.02)),
+                  0.105, 0.028, M['acento'], pai=p['joelho_' + lado])
+            pe = P['pe_' + lado]
+            caixa("sandalia_" + lado, (pe.x, pe.y-0.04, 0.045), (0.105, 0.20, 0.045),
+                  C['marrom'], pai=p['joelho_' + lado])
+        torus("lenco_ninja", (0, 0, 1.29), 0.20, 0.045, M['acento'], escala=(1, 0.85, 1), pai=tr)
+        caixa("lenco_ponta_ninja", (0.18, 0.24, 1.08), (0.055, 0.025, 0.16), M['acento'],
+              rot=(math.radians(-10), 0, math.radians(-8)), pai=tr)
+        caixa("kunai_cinto", (-0.30, -0.10, 0.66), (0.025, 0.025, 0.11), M['metal'],
+              rot=(0, 0, math.radians(18)), sub=1, pai=tr)
+    elif arq == 'rafa':
+        # skate grande na mao esquerda, joelheiras/cotoveleiras, bermuda larga
+        caixa("skate_mao", (me.x+0.10, me.y-0.02, me.z+0.02), (0.115, 0.028, 0.44),
+              M['acento'], rot=(0, math.radians(-8), 0), pai=p['cotovelo_esq'])
+        caixa("skate_mao_lixa", (me.x+0.10, me.y+0.018, me.z+0.02), (0.105, 0.012, 0.42),
+              M['preto'], rot=(0, math.radians(-8), 0), sub=1, pai=p['cotovelo_esq'])
+        tubo("skate_raio", (me.x+0.13, me.y-0.058, me.z+0.24), (me.x+0.07, me.y-0.058, me.z+0.02),
+             0.026, 0.026, C['amarelo'], seg=10, pai=p['cotovelo_esq'])
+        tubo("skate_raio2", (me.x+0.07, me.y-0.058, me.z+0.02), (me.x+0.15, me.y-0.058, me.z+0.02),
+             0.026, 0.026, C['amarelo'], seg=10, pai=p['cotovelo_esq'])
+        tubo("skate_raio3", (me.x+0.15, me.y-0.058, me.z+0.02), (me.x+0.09, me.y+0.015, me.z-0.20),
+             0.026, 0.026, C['amarelo'], seg=10, pai=p['cotovelo_esq'])
+        for dz in (-0.30, 0.30):
+            disco("skate_roda_mao", (me.x+0.10, me.y+0.03, me.z+dz), 0.048, 0.045,
+                  M['branco'], rot=(0, math.radians(90), 0), pai=p['cotovelo_esq'])
+        for lado in ('esq', 'dir'):
+            jo = P['joelho_' + lado]
+            esfera("joelheira_" + lado, (jo.x, jo.y-0.11, jo.z), (0.095, 0.05, 0.095),
+                   M['preto'], pai=p['joelho_' + lado])
+            esfera("joelheira_luz_" + lado, (jo.x, jo.y-0.15, jo.z), (0.045, 0.025, 0.045),
+                   C['ciano'], pai=p['joelho_' + lado])
+            co = P['cotovelo_' + lado]
+            esfera("cotoveleira_" + lado, (co.x, co.y+0.07, co.z), (0.085, 0.06, 0.085),
+                   M['preto'], pai=p['cotovelo_' + lado])
+        _bermuda(M, p, M['calca'], barra=C['amarelo'], larga=0.155)
+        _meia_alta(M, p, M['branco'], faixa=C['vermelho'])
+    elif arq == 'capitao':
+        # leme na mao, papagaio no ombro, casaco longo, botas, ancora no peito
+        torus("leme", (me.x+0.06, me.y-0.06, me.z+0.02), 0.17, 0.028, C['madeira'],
+              rot=(math.radians(90), 0, 0), pai=p['cotovelo_esq'])
+        for i in range(4):
+            a = math.pi/2*i + 0.4
+            tubo("leme_raio", (me.x+0.06, me.y-0.06, me.z+0.02),
+                 (me.x+0.06+0.21*math.cos(a), me.y-0.06, me.z+0.02+0.21*math.sin(a)),
+                 0.020, 0.016, C['madeira'], seg=10, pai=p['cotovelo_esq'])
+        esfera("leme_cubo", (me.x+0.06, me.y-0.06, me.z+0.02), (0.05, 0.04, 0.05),
+               M['ouro'], pai=p['cotovelo_esq'])
+        # papagaio no ombro direito
+        esfera("papagaio_corpo", (0.45, -0.10, 1.38), (0.075, 0.07, 0.11), C['verde'], pai=tr)
+        esfera("papagaio_cabeca", (0.45, -0.13, 1.54), (0.062,)*3, C['verde'], pai=tr)
+        tubo("papagaio_bico", (0.45, -0.18, 1.54), (0.45, -0.25, 1.49), 0.028, 0.008,
+             C['laranja'], seg=10, pai=tr)
+        for s in (-1, 1):
+            esfera("papagaio_olho", (0.45+s*0.045, -0.175, 1.57), (0.013,)*3,
+                   M['preto'], seg=10, aneis=8, pai=tr)
+        caixa("papagaio_asa", (0.53, -0.06, 1.38), (0.025, 0.07, 0.10), C['azul'],
+              rot=(0, 0, math.radians(14)), pai=tr)
+        curva("papagaio_rabo", [(0.45, -0.02, 1.30), (0.47, 0.08, 1.06)],
+              [0.035, 0.014], C['azul'], pai=tr)
+        _saia(tr, M['camisa'], z_baixo=0.44, r_baixo=0.42, z_cima=0.88, r_cima=0.315)
+        torus("casaco_barra_ouro", (0, 0, 0.47), 0.41, 0.024, M['ouro'],
+              escala=(1, 0.80, 1), pai=tr)
+        _cinto(M, p, C['marrom'], z=0.78)
+        tubo("ancora_haste", (0.16, -0.29, 1.14), (0.16, -0.29, 0.94), 0.018, 0.018,
+             M['ouro'], seg=10, pai=tr)
+        torus("ancora_anel", (0.16, -0.29, 1.18), 0.035, 0.012, M['ouro'],
+              rot=(math.radians(90), 0, 0), pai=tr)
+        curva("ancora_curva", [(0.08, -0.29, 0.98), (0.16, -0.29, 0.90), (0.24, -0.29, 0.98)],
+              [0.018, 0.018, 0.018], M['ouro'], pai=tr)
+        _botas(M, p, M['preto'], altura=0.36, faixa=M['ouro'])
+    elif arq == 'luna':
+        # tanques maiores, mangueira ate o peito, traje volumoso, botas lunares
+        for s in (-1, 1):
+            disco("tanque_grande", (s*0.15, 0.50, 1.02), 0.105, 0.52, M['metal'],
+                  rot=(0, 0, 0), pai=tr)
+            esfera("tanque_tampa", (s*0.15, 0.50, 1.30), (0.09, 0.09, 0.06), C['laranja'], pai=tr)
+            curva("mangueira_oxigenio", [(s*0.15, 0.44, 1.26), (s*0.34, 0.18, 1.30),
+                                         (s*0.30, -0.16, 1.16), (s*0.10, -0.30, 1.06)],
+                  [0.026, 0.026, 0.024, 0.022], C['cinza'], pai=tr)
+        for lado in ('esq', 'dir'):
+            for t in (0.3, 0.62):
+                pos = P['ombro_' + lado].lerp(P['cotovelo_' + lado], t)
+                s = 1 if lado == 'esq' else -1
+                torus("anel_traje_" + lado, pos, 0.112, 0.024, C['laranja'],
+                      rot=(math.radians(58), 0, s*math.radians(-22)), pai=p['ombro_' + lado])
+            esfera("luva_astronauta_" + lado, P['mao_' + lado] + Vector((0, 0, -0.05)),
+                   (0.095, 0.09, 0.10), M['branco'], pai=p['cotovelo_' + lado])
+            pe = P['pe_' + lado]
+            caixa("bota_lunar_" + lado, (pe.x, pe.y-0.04, 0.09), (0.125, 0.22, 0.11),
+                  C['cinza'], pai=p['joelho_' + lado])
+            tubo("bota_lunar_cano_" + lado, (pe.x, pe.y, 0.34), (pe.x, pe.y, 0.16),
+                 0.112, 0.108, M['branco'], pai=p['joelho_' + lado])
+        _cinto(M, p, C['laranja'], z=0.72, fivela=M['metal'])
+        esfera("luz_capacete", (0.30, -0.18, 1.88), (0.045,)*3, C['amarelo'], pai=ca)
+        caixa("estrela_peito", (-0.16, -0.29, 1.16), (0.045, 0.015, 0.045), C['amarelo'],
+              rot=(0, 0, math.radians(45)), sub=1, pai=tr)
+    elif arq == 'zumbi':
+        # osso na mao, remendos por todo lado, parafuso no pescoco, sapato unico
+        tubo("osso", (me.x+0.04, me.y-0.09, me.z+0.14), (me.x+0.12, me.y-0.09, me.z-0.20),
+             0.036, 0.036, M['branco'], pai=p['cotovelo_esq'])
+        for dx, dz in ((-0.02, 0.18), (0.07, 0.18), (0.06, -0.24), (0.15, -0.24)):
+            esfera("osso_ponta", (me.x+dx, me.y-0.09, me.z+dz), (0.052,)*3,
+                   M['branco'], pai=p['cotovelo_esq'])
+        for (x, z, m, a) in ((-0.16, 1.02, C['amarelo'], 12), (0.15, 0.82, C['roxo'], -16),
+                             (-0.05, 0.66, C['verde'], 24)):
+            caixa("remendo_roupa", (x, -0.285, z), (0.085, 0.018, 0.085), m,
+                  rot=(0, 0, math.radians(a)), sub=1, pai=tr)
+            for i in range(3):
+                tubo("remendo_costura", (x-0.07+i*0.07, -0.30, z+0.075),
+                     (x-0.05+i*0.07, -0.30, z+0.045), 0.006, 0.006, M['preto'],
+                     seg=6, pai=tr)
+        for lado in ('esq', 'dir'):
+            jo = P['joelho_' + lado]
+            caixa("remendo_joelho_" + lado, (jo.x, jo.y-0.115, jo.z), (0.075, 0.02, 0.075),
+                   C['bege'] if lado == 'esq' else C['roxo'],
+                   rot=(0, 0, math.radians(14)), sub=1, pai=p['joelho_' + lado])
+        for s in (-1, 1):
+            disco("parafuso_pescoco", (s*0.24, 0, 1.34), 0.045, 0.09, M['metal'],
+                  rot=(0, math.radians(90), 0), pai=tr)
+        pe = P['pe_dir']
+        _meia_alta(M, p, C['bege'])
+        caixa("sapato_unico", (pe.x, pe.y-0.04, 0.085), (0.11, 0.20, 0.09),
+              C['marrom'], pai=p['joelho_dir'])
+        caixa("rasgo_manga", (-0.40, -0.08, 0.78), (0.07, 0.05, 0.09), M['pele'],
+              pai=p['cotovelo_dir'])
+    elif arq == 'rei':
+        # cetro grande, manto longo com arminho, faixa diagonal, botas
+        tubo("cetro", (me.x+0.07, me.y-0.06, me.z-0.24), (me.x+0.07, me.y-0.06, me.z+0.50),
+             0.032, 0.032, M['ouro'], pai=p['cotovelo_esq'])
+        esfera("cetro_joia", (me.x+0.07, me.y-0.06, me.z+0.62), (0.09, 0.08, 0.11),
+               C['vermelho'], pai=p['cotovelo_esq'])
+        torus("cetro_coroa", (me.x+0.07, me.y-0.06, me.z+0.52), 0.065, 0.022, M['ouro'],
+              pai=p['cotovelo_esq'])
+        _capa(tr, M['bone'], largura=0.42, z_topo=1.26, z_baixo=0.30, y=0.40, barra=M['branco'])
+        for i in range(6):
+            esfera("arminho_pinta", (-0.32+i*0.13, 0.47, 0.40), (0.022, 0.012, 0.030),
+                   M['preto'], seg=10, aneis=8, pai=tr)
+        caixa("faixa_rei", (0, -0.275, 0.98), (0.32, 0.02, 0.075), M['acento'],
+              rot=(0, 0, math.radians(28)), sub=1, pai=tr)
+        _cinto(M, p, M['ouro'], z=0.72, fivela=C['vermelho'])
+        _botas(M, p, C['marrom'], altura=0.34, faixa=M['ouro'])
+        for s in (-1, 1):
+            esfera("ombreira_rei", (s*0.33, 0, 1.22), (0.12, 0.13, 0.09), M['ouro'], pai=tr)
+    elif arq == 'coelho':
+        # cenoura grande, monoculo, colete, relogio de bolso
+        tubo("cenoura_mao", (me.x+0.02, me.y-0.04, me.z+0.12), (me.x+0.06, me.y-0.05, me.z-0.20),
+             0.055, 0.008, C['laranja'], pai=p['cotovelo_esq'])
+        for a in (-0.5, 0.0, 0.5):
+            curva("cenoura_folha", [(me.x+0.02, me.y-0.04, me.z+0.13),
+                                    (me.x+0.02+0.09*math.sin(a), me.y-0.04, me.z+0.28)],
+                  [0.020, 0.008], C['verde'], pai=p['cotovelo_esq'])
+        torus("monoculo", (0.135, -0.31, 1.65), 0.075, 0.011, M['ouro'],
+              rot=(math.radians(90), 0, 0), pai=ca)
+        curva("monoculo_corrente", [(0.20, -0.29, 1.60), (0.28, -0.18, 1.42), (0.24, -0.20, 1.24)],
+              [0.007, 0.007, 0.007], M['ouro'], pai=ca)
+        for s in (-1, 1):
+            caixa("colete", (s*0.145, -0.265, 0.98), (0.135, 0.018, 0.23), C['roxo'],
+                  rot=(0, 0, s*math.radians(6)), sub=1, pai=tr)
+            esfera("colete_botao", (s*0.06, -0.30, 1.02), (0.022, 0.012, 0.022),
+                   M['ouro'], pai=tr)
+        disco("relogio_coelho", (-0.17, -0.29, 0.82), 0.055, 0.025, M['ouro'], pai=tr)
+        disco("relogio_coelho_mostrador", (-0.17, -0.305, 0.82), 0.040, 0.010, M['branco'], pai=tr)
+        _botas(M, p, M['preto'], altura=0.26)
+    elif arq == 'dj':
+        # vinil na mao, corrente com pingente, faixas neon, caixa de som nas costas
+        disco("vinil_mao", (me.x+0.06, me.y-0.05, me.z+0.04), 0.17, 0.018, M['preto'],
+              pai=p['cotovelo_esq'])
+        disco("vinil_mao_centro", (me.x+0.06, me.y-0.065, me.z+0.04), 0.06, 0.020,
+              C['rosa_choque'], pai=p['cotovelo_esq'])
+        torus("corrente_dj", (0, -0.06, 1.26), 0.185, 0.020, M['ouro'],
+              escala=(1, 0.85, 1), pai=tr)
+        disco("pingente_dj", (0, -0.29, 1.10), 0.055, 0.022, M['ouro'], pai=tr)
+        for lado in ('esq', 'dir'):
+            s = 1 if lado == 'esq' else -1
+            for t in (0.32, 0.60):
+                pos = P['ombro_' + lado].lerp(P['cotovelo_' + lado], t)
+                torus("faixa_neon_" + lado, pos, 0.108, 0.020,
+                      C['ciano'] if t < 0.5 else C['rosa_choque'],
+                      rot=(math.radians(58), 0, s*math.radians(-22)), pai=p['ombro_' + lado])
+            jo = P['joelho_' + lado]
+            caixa("bolso_cargo_" + lado, (jo.x+s*0.11, jo.y-0.02, jo.z+0.16),
+                  (0.045, 0.09, 0.09), M['calca_d'], pai=p['perna_' + lado])
+        caixa("caixa_som_costas", (0.06, 0.44, 0.98), (0.21, 0.09, 0.30), M['preto'], pai=tr)
+        disco("alto_falante", (0.06, 0.50, 1.06), 0.11, 0.03, C['ciano'],
+              rot=(math.radians(90), 0, 0), pai=tr)
+        disco("alto_falante2", (0.06, 0.50, 0.80), 0.07, 0.03, C['rosa_choque'],
+              rot=(math.radians(90), 0, 0), pai=tr)
+        _botas(M, p, M['tenis'], altura=0.24, faixa=C['ciano'])
+    elif arq == 'lili':
+        # luvas ainda maiores com punho, faixa com nos, shorts, meia de luta
+        for lado in ('esq', 'dir'):
+            esfera("luva_grande_" + lado, P['mao_' + lado] + Vector((0, -0.01, -0.07)),
+                   (0.14, 0.13, 0.15), M['acento'], pai=p['cotovelo_' + lado])
+            a = P['cotovelo_' + lado].lerp(P['mao_' + lado], 0.58)
+            b = P['cotovelo_' + lado].lerp(P['mao_' + lado], 0.80)
+            tubo("luva_punho_" + lado, a, b, 0.098, 0.104, M['branco'],
+                 pai=p['cotovelo_' + lado])
+        for s in (-1, 1):
+            curva("faixa_no", [(s*0.10, 0.24, 1.86), (s*0.24, 0.38, 1.66), (s*0.20, 0.42, 1.44)],
+                  [0.040, 0.036, 0.022], M['bone'], pai=ca)
+        caixa("top_luta", (0, -0.24, 1.10), (0.27, 0.07, 0.11), M['acento'], pai=tr)
+        _bermuda(M, p, C['roxo'], barra=M['ouro'], larga=0.15)
+        _meia_alta(M, p, M['branco'], faixa=C['vermelho'])
+        torus("cinturao_grande", (0, 0, 0.70), 0.325, 0.055, M['ouro'],
+              escala=(1, 0.79, 1), pai=tr)
+        disco("cinturao_placa_grande", (0, -0.29, 0.70), 0.095, 0.035, M['ouro'], pai=tr)
+        esfera("cinturao_joia", (0, -0.315, 0.70), (0.038, 0.018, 0.038), C['vermelho'], pai=tr)
+    elif arq == 'vampiro':
+        # capa enorme com forro vermelho, gola alta, morcego nas costas
+        _capa(tr, M['bone_d'], largura=0.44, z_topo=1.30, z_baixo=0.26, y=0.42, barra=C['vermelho'])
+        caixa("capa_forro", (0, 0.385, 0.78), (0.38, 0.02, 0.46), C['vermelho'], pai=tr)
+        for s in (-1, 1):
+            caixa("gola_alta", (s*0.24, 0.14, 1.48), (0.11, 0.035, 0.30), M['bone'],
+                  rot=(math.radians(-16), 0, s*math.radians(-20)), pai=tr)
+            caixa("asa_morcego", (s*0.20, 0.50, 1.12), (0.20, 0.02, 0.09), M['preto'],
+                  rot=(0, 0, s*math.radians(24)), sub=1, pai=tr)
+        esfera("morcego_corpo", (0, 0.50, 1.10), (0.07, 0.04, 0.09), M['preto'], pai=tr)
+        for s in (-1, 1):
+            tubo("morcego_orelha", (s*0.035, 0.50, 1.18), (s*0.05, 0.50, 1.28),
+                 0.018, 0.005, M['preto'], seg=8, pai=tr)
+        caixa("faixa_vampiro", (0, -0.275, 0.98), (0.30, 0.018, 0.07), C['vermelho'],
+              rot=(0, 0, math.radians(-24)), sub=1, pai=tr)
+        disco("medalhao_vampiro2", (0.10, -0.29, 1.10), 0.045, 0.022, M['ouro'], pai=tr)
+        _botas(M, p, M['preto'], altura=0.36, faixa=C['vermelho'])
+        for lado in ('esq', 'dir'):
+            esfera("luva_branca_" + lado, P['mao_' + lado] + Vector((0, 0, -0.05)),
+                   (0.082, 0.075, 0.09), M['branco'], pai=p['cotovelo_' + lado])
+    elif arq == 'alien':
+        # terceiro olho, propulsor nas costas, botas prateadas, cinto de luz
+        esfera("terceiro_olho", (0, -0.30, 1.88), (0.045, 0.025, 0.06), M['preto'], pai=ca)
+        esfera("terceiro_olho_brilho", (-0.015, -0.325, 1.91), (0.013,)*3, M['branco'],
+               seg=10, aneis=8, pai=ca)
+        caixa("propulsor_costas", (0.06, 0.44, 1.00), (0.20, 0.10, 0.30), M['metal'], pai=tr)
+        for s in (-1, 1):
+            tubo("propulsor_bocal", (0.06+s*0.11, 0.46, 0.88), (0.06+s*0.11, 0.46, 0.68),
+                 0.055, 0.085, M['metal'], seg=16, pai=tr)
+            esfera("propulsor_luz", (0.06+s*0.11, 0.46, 0.66), (0.055, 0.05, 0.04),
+                   C['ciano'], pai=tr)
+        _cinto(M, p, C['ciano'], z=0.72, fivela=C['amarelo'])
+        for lado in ('esq', 'dir'):
+            pe = P['pe_' + lado]
+            caixa("bota_prata_" + lado, (pe.x, pe.y-0.04, 0.09), (0.115, 0.21, 0.10),
+                  M['metal'], pai=p['joelho_' + lado])
+            tubo("bota_prata_cano_" + lado, (pe.x, pe.y, 0.32), (pe.x, pe.y, 0.16),
+                 0.105, 0.10, M['metal'], pai=p['joelho_' + lado])
+            esfera("luva_alien_" + lado, P['mao_' + lado] + Vector((0, 0, -0.06)),
+                   (0.085, 0.075, 0.105), M['pele'], pai=p['cotovelo_' + lado])
+        disco("emblema_planeta", (0, -0.30, 0.86), 0.065, 0.025, C['verde'], pai=tr)
+        torus("anel_planeta", (0, -0.31, 0.86), 0.095, 0.014, C['amarelo'],
+              rot=(math.radians(75), 0, math.radians(-18)), pai=tr)
+    elif arq == 'bombeira':
+        # extintor na mao, mangueira enrolada nas costas, botas com faixa
+        disco("extintor", (me.x+0.04, me.y-0.03, me.z-0.04), 0.075, 0.30, C['vermelho'],
+              rot=(0, 0, 0), pai=p['cotovelo_esq'])
+        disco("extintor_faixa", (me.x+0.04, me.y-0.03, me.z-0.04), 0.078, 0.09, M['branco'],
+              rot=(0, 0, 0), pai=p['cotovelo_esq'])
+        tubo("extintor_mangueira", (me.x+0.04, me.y-0.03, me.z+0.12),
+             (me.x+0.14, me.y-0.10, me.z+0.20), 0.018, 0.014, M['preto'],
+             pai=p['cotovelo_esq'])
+        tubo("extintor_bico", (me.x+0.14, me.y-0.10, me.z+0.20),
+             (me.x+0.20, me.y-0.13, me.z+0.16), 0.026, 0.038, M['preto'],
+             pai=p['cotovelo_esq'])
+        torus("mangueira_enrolada", (0.06, 0.46, 0.98), 0.20, 0.055, C['bege'],
+              rot=(math.radians(90), 0, 0), pai=tr)
+        torus("mangueira_enrolada2", (0.06, 0.47, 0.98), 0.125, 0.045, C['bege'],
+              rot=(math.radians(90), 0, 0), pai=tr)
+        disco("mangueira_bocal", (0.26, 0.46, 0.82), 0.045, 0.12, M['ouro'],
+              rot=(math.radians(35), 0, 0), pai=tr)
+        _botas(M, p, M['preto'], altura=0.38, faixa=C['amarelo'])
+        _cinto(M, p, C['marrom'], z=0.70)
+        for lado in ('esq', 'dir'):
+            esfera("luva_bombeira_" + lado, P['mao_' + lado] + Vector((0, 0, -0.05)),
+                   (0.09, 0.085, 0.10), C['amarelo'], pai=p['cotovelo_' + lado])
+    elif arq == 'capivara_jogavel':
+        # colete refletivo, apito no pescoco, lanterna, oculos de guarda
+        for s in (-1, 1):
+            caixa("colete_guarda", (s*0.16, -0.26, 0.98), (0.13, 0.035, 0.26),
+                  C['amarelo'], pai=tr)
+            caixa("colete_faixa_v", (s*0.16, -0.285, 0.98), (0.045, 0.015, 0.26),
+                  C['cinza'], sub=1, pai=tr)
+        caixa("colete_faixa_h", (0, -0.285, 0.84), (0.30, 0.015, 0.05), C['cinza'],
+              sub=1, pai=tr)
+        curva("cordao_apito_guarda", [(-0.10, -0.24, 1.26), (0, -0.32, 1.08), (0.10, -0.24, 1.26)],
+              [0.011, 0.011, 0.011], C['vermelho'], pai=tr)
+        caixa("apito_guarda", (0, -0.335, 1.03), (0.065, 0.03, 0.038), M['metal'],
+              rot=(0, 0, math.radians(-8)), sub=1, pai=tr)
+        disco("lanterna", (me.x+0.03, me.y-0.04, me.z-0.02), 0.05, 0.20, M['preto'],
+              rot=(math.radians(18), 0, 0), pai=p['cotovelo_esq'])
+        disco("lanterna_lente", (me.x+0.03, me.y-0.075, me.z+0.075), 0.062, 0.05,
+              C['amarelo'], rot=(math.radians(18), 0, 0), pai=p['cotovelo_esq'])
+        for s in (-1, 1):
+            disco("oculos_guarda", (s*0.175, -0.345, 1.70), 0.068, 0.025, M['preto'], pai=ca)
+        tubo("oculos_guarda_ponte", (-0.11, -0.35, 1.72), (0.11, -0.35, 1.72),
+             0.012, 0.012, M['preto'], seg=8, pai=ca)
+        _cinto(M, p, C['marrom'], z=0.68)
+        caixa("radio_cinto", (-0.32, -0.06, 0.70), (0.045, 0.07, 0.11), M['preto'], pai=tr)
+        tubo("radio_antena", (-0.32, -0.06, 0.76), (-0.34, -0.06, 0.94), 0.008, 0.006,
+             M['preto'], seg=8, pai=tr)
+        _botas(M, p, C['marrom'], altura=0.30)
+    elif arq == 'papainoel':
+        # sino na mao, oculos redondos, luvas vermelhas
+        _sino(M, p['cotovelo_esq'], (me.x+0.10, me.y-0.08, me.z-0.10), 1.45)
+        for s in (-1, 1):
+            torus("oculos_noel", (s*0.118, -0.30, 1.60), 0.082, 0.010, M['ouro'],
+                  rot=(math.radians(90), 0, 0), pai=ca)
+        tubo("oculos_noel_ponte", (-0.04, -0.305, 1.63), (0.04, -0.305, 1.63),
+             0.009, 0.009, M['ouro'], seg=8, pai=ca)
+        for lado in ('esq', 'dir'):
+            esfera("luva_noel_" + lado, P['mao_' + lado] + Vector((0, 0, -0.05)),
+                   (0.095, 0.09, 0.105), C['vermelho'], pai=p['cotovelo_' + lado])
+        esfera("saco_maior", (0.10, 0.44, 0.86), (0.38, 0.24, 0.42), M['moch'], pai=tr)
+    elif arq == 'maquinista':
+        # lampiao na mao direita, cinto de ferramentas, faixa no quepe
+        caixa("lampiao", (md.x-0.03, md.y-0.04, md.z-0.10), (0.085, 0.085, 0.12),
+              M['preto'], pai=p['cotovelo_dir'])
+        caixa("lampiao_vidro", (md.x-0.03, md.y-0.04, md.z-0.10), (0.065, 0.065, 0.09),
+              C['amarelo'], pai=p['cotovelo_dir'])
+        torus("lampiao_alca", (md.x-0.03, md.y-0.04, md.z+0.06), 0.055, 0.012,
+              M['metal'], rot=(math.radians(90), 0, 0), pai=p['cotovelo_dir'])
+        _cinto(M, p, C['marrom'], z=0.66, r=0.33)
+        caixa("bolsa_ferramentas", (-0.33, 0.02, 0.62), (0.06, 0.11, 0.13), C['marrom'], pai=tr)
+        tubo("martelo_cabo", (-0.33, 0.02, 0.70), (-0.35, 0.02, 0.88), 0.018, 0.018,
+             C['madeira'], pai=tr)
+        caixa("martelo_cabeca", (-0.35, 0.02, 0.90), (0.07, 0.045, 0.045), M['metal'],
+              sub=1, pai=tr)
+    elif arq == 'lia':
+        # bolsa carteiro transversal, faixa refletiva, relogio de pulso
+        caixa("bolsa_carteiro", (-0.34, 0.10, 0.78), (0.07, 0.16, 0.20), C['marrom'], pai=tr)
+        caixa("bolsa_tampa", (-0.36, 0.10, 0.90), (0.05, 0.17, 0.09), M['acento'], pai=tr)
+        curva("bolsa_alca", [(-0.30, 0.02, 0.94), (-0.05, -0.28, 1.10), (0.24, -0.16, 1.24)],
+              [0.024, 0.024, 0.024], C['marrom'], pai=tr)
+        torus("faixa_refletiva_lia", (0, 0, 0.94), 0.318, 0.026, C['amarelo'],
+              escala=(1, 0.79, 1), pai=tr)
+        pos = P['cotovelo_dir'].lerp(P['mao_dir'], 0.55)
+        torus("relogio_pulso", pos, 0.082, 0.020, M['ouro'],
+              rot=(math.radians(55), 0, math.radians(20)), pai=p['cotovelo_dir'])
+        _botas(M, p, C['marrom'], altura=0.28, faixa=M['ouro'])
+    elif arq == 'elfo':
+        # meias listradas, luvas, lenco listrado, sininho na mao direita
+        for lado in ('esq', 'dir'):
+            pe = P['pe_' + lado]
+            for i, z in enumerate((0.32, 0.26, 0.20)):
+                torus("meia_listrada_" + lado, (pe.x, pe.y, z), 0.096, 0.022,
+                      M['branco'] if i % 2 == 0 else C['vermelho'],
+                      pai=p['joelho_' + lado])
+            esfera("luva_elfo_" + lado, P['mao_' + lado] + Vector((0, 0, -0.05)),
+                   (0.082, 0.075, 0.09), C['verde'], pai=p['cotovelo_' + lado])
+        torus("lenco_elfo", (0, 0, 1.30), 0.20, 0.050, C['vermelho'],
+              escala=(1, 0.85, 1), pai=tr)
+        caixa("lenco_elfo_ponta", (0.17, -0.20, 1.10), (0.055, 0.025, 0.13), C['vermelho'], pai=tr)
+        caixa("lenco_elfo_listra", (0.17, -0.225, 1.06), (0.057, 0.012, 0.03), M['branco'],
+              sub=1, pai=tr)
+        _sino(M, p['cotovelo_dir'], (md.x-0.03, md.y-0.04, md.z-0.04), 1.0)
+    elif arq == 'boneco_neve':
+        # lenco maior listrado (nome sem prefixo cachecol p/ aparecer no render)
+        torus("lenco_neve_grande", (0, 0, 1.34), 0.25, 0.075, C['vermelho'],
+              escala=(1, 0.88, 1), pai=tr)
+        caixa("lenco_neve_ponta", (0.20, -0.24, 1.04), (0.07, 0.03, 0.20), C['vermelho'], pai=tr)
+        for z in (1.12, 0.98):
+            caixa("lenco_neve_listra", (0.20, -0.27, z), (0.072, 0.012, 0.035), M['branco'],
+                  sub=1, pai=tr)
+        for s in (-1, 1):
+            tubo("sobrancelha_carvao", (s*0.07, -0.325, 1.85), (s*0.19, -0.31, 1.87),
+                 0.014, 0.014, M['preto'], seg=8, pai=ca)
+    elif arq == 'rena':
+        # arreio com sinos, manta xadrez nas costas, cauda curta
+        torus("arreio", (0, 0, 1.02), 0.32, 0.038, C['vermelho'], escala=(1, 0.80, 1), pai=tr)
+        for i in range(5):
+            a = -0.8 + i*0.4
+            esfera("sino_arreio", (0.30*math.sin(a), -0.26*math.cos(a), 0.98),
+                   (0.040,)*3, M['ouro'], pai=tr)
+        caixa("manta_costas", (0.06, 0.40, 0.96), (0.28, 0.06, 0.34), C['verde'], pai=tr)
+        caixa("manta_listra", (0.06, 0.44, 0.96), (0.28, 0.02, 0.07), C['vermelho'],
+              sub=1, pai=tr)
+        caixa("manta_listra2", (0.06, 0.44, 0.96), (0.07, 0.02, 0.34), C['amarelo'],
+              sub=1, pai=tr)
+        esfera("cauda_rena", (0, 0.34, 0.68), (0.09, 0.09, 0.11), M['branco'], pai=tr)
+        _meia_alta(M, p, C['marrom'])
+    elif arq == 'ano_novo_2026':
+        # balao dourado na mao direita, oculos de festa, confete nos ombros
+        curva("balao_corda", [(md.x-0.02, md.y-0.03, md.z-0.02), (md.x-0.10, md.y-0.05, md.z+0.35),
+                              (md.x-0.06, md.y-0.04, md.z+0.62)],
+              [0.008, 0.008, 0.008], M['branco'], pai=p['cotovelo_dir'])
+        esfera("balao", (md.x-0.06, md.y-0.04, md.z+0.92), (0.20, 0.18, 0.24),
+               M['ouro'], pai=p['cotovelo_dir'])
+        tubo("balao_no", (md.x-0.06, md.y-0.04, md.z+0.68), (md.x-0.06, md.y-0.04, md.z+0.62),
+             0.030, 0.012, M['ouro'], seg=10, pai=p['cotovelo_dir'])
+        for s in (-1, 1):
+            esfera("oculos_festa", (s*0.118, -0.29, 1.62), (0.085, 0.03, 0.075),
+                   C['rosa_choque'], pai=ca)
+            esfera("oculos_festa_lente", (s*0.118, -0.315, 1.62), (0.055, 0.02, 0.048),
+                   M['preto'], pai=ca)
+            for i in range(4):
+                esfera("confete_ombro", (s*(0.24+i*0.03), -0.10+i*0.05, 1.24),
+                       (0.028, 0.02, 0.014),
+                       [C['rosa_choque'], C['ciano'], C['amarelo'], C['verde']][i],
+                       seg=10, aneis=8, pai=tr)
+        tubo("oculos_festa_ponte", (-0.05, -0.30, 1.64), (0.05, -0.30, 1.64),
+             0.012, 0.012, C['rosa_choque'], seg=8, pai=ca)
+        _cinto(M, p, M['ouro'], z=0.72)
+    elif arq == 'sereia':
+        # saia de escamas (cauda), concha na mao, pulseiras de perola, nadadeira dupla
+        _saia(tr, M['calca'], z_baixo=0.46, r_baixo=0.36, z_cima=0.86, r_cima=0.30)
+        for i in range(8):
+            a = -1.2 + i*0.34
+            esfera("escama_saia", (0.36*math.sin(a), -0.30*math.cos(a), 0.56),
+                   (0.05, 0.02, 0.04),
+                   [C['ciano'], C['azul'], C['verde']][i % 3], seg=12, aneis=8, pai=tr)
+        esfera("concha_mao", (me.x+0.03, me.y-0.05, me.z-0.02), (0.10, 0.05, 0.11),
+               C['rosa'], pai=p['cotovelo_esq'])
+        for i in range(3):
+            tubo("concha_risco", (me.x-0.04+i*0.05, me.y-0.10, me.z+0.06),
+                 (me.x-0.02+i*0.04, me.y-0.10, me.z-0.09), 0.009, 0.009,
+                 C['rosa_choque'], seg=8, pai=p['cotovelo_esq'])
+        for lado in ('esq', 'dir'):
+            pos = P['cotovelo_' + lado].lerp(P['mao_' + lado], 0.62)
+            s = 1 if lado == 'esq' else -1
+            torus("pulseira_perola_" + lado, pos, 0.078, 0.022, M['branco'],
+                  rot=(math.radians(55), 0, s*math.radians(-20)), pai=p['cotovelo_' + lado])
+        caixa("nadadeira2", (0.30, 0.52, 0.16), (0.18, 0.025, 0.11), M['acento'],
+              rot=(0, math.radians(20), math.radians(-16)), pai=tr)
+    elif arq == 'cavaleiro':
+        # tabardo com cruz, botas/luvas de metal, cinto de couro
+        caixa("tabardo", (0, -0.27, 0.88), (0.20, 0.035, 0.34), M['branco'], pai=tr)
+        caixa("tabardo_cruz_v", (0, -0.31, 0.92), (0.045, 0.015, 0.26), C['vermelho'],
+              sub=1, pai=tr)
+        caixa("tabardo_cruz_h", (0, -0.31, 1.00), (0.15, 0.015, 0.045), C['vermelho'],
+              sub=1, pai=tr)
+        _botas(M, p, M['metal'], altura=0.36, faixa=C['vermelho'])
+        _cinto(M, p, C['couro'], z=0.68, r=0.32)
+        for lado in ('esq', 'dir'):
+            esfera("luva_metal_" + lado, P['mao_' + lado] + Vector((0, 0, -0.05)),
+                   (0.09, 0.085, 0.10), M['metal'], pai=p['cotovelo_' + lado])
+            jo = P['joelho_' + lado]
+            esfera("joelheira_metal_" + lado, (jo.x, jo.y-0.11, jo.z), (0.09, 0.05, 0.09),
+                   M['metal'], pai=p['joelho_' + lado])
+    elif arq == 'bruxinha':
+        # vestido rodado, livro de magia na mao direita, meia listrada
+        _saia(tr, M['camisa'], z_baixo=0.40, r_baixo=0.44, z_cima=0.88, r_cima=0.30)
+        torus("vestido_barra", (0, 0, 0.43), 0.43, 0.024, M['ouro'],
+              escala=(1, 0.80, 1), pai=tr)
+        caixa("livro_magia", (md.x-0.04, md.y-0.05, md.z-0.04), (0.13, 0.045, 0.17),
+              C['roxo'], rot=(0, 0, math.radians(10)), pai=p['cotovelo_dir'])
+        caixa("livro_paginas", (md.x-0.04, md.y-0.085, md.z-0.04), (0.115, 0.02, 0.15),
+              M['branco'], rot=(0, 0, math.radians(10)), sub=1, pai=p['cotovelo_dir'])
+        esfera("livro_estrela", (md.x-0.04, md.y-0.10, md.z-0.04), (0.045, 0.015, 0.045),
+               M['ouro'], seg=10, aneis=8, pai=p['cotovelo_dir'])
+        for lado in ('esq', 'dir'):
+            pe = P['pe_' + lado]
+            for i, z in enumerate((0.34, 0.27, 0.20)):
+                torus("meia_bruxa_" + lado, (pe.x, pe.y, z), 0.096, 0.024,
+                      C['roxo'] if i % 2 == 0 else M['branco'], pai=p['joelho_' + lado])
+            curva("bota_ponta_" + lado, [(pe.x, pe.y-0.16, 0.07), (pe.x, pe.y-0.28, 0.10),
+                                         (pe.x, pe.y-0.30, 0.17)],
+                  [0.055, 0.042, 0.020], M['preto'], pai=p['joelho_' + lado])
+    elif arq == 'heroi':
+        # capa ainda maior, ombreiras, raios nas botas, punhos dourados
+        _capa(tr, M['bone'], largura=0.44, z_topo=1.28, z_baixo=0.24, y=0.44, barra=M['bone_d'])
+        for s in (-1, 1):
+            esfera("ombreira_heroi", (s*0.34, 0, 1.23), (0.13, 0.14, 0.10), M['bone'], pai=tr)
+            esfera("ombreira_raio", (s*0.42, -0.06, 1.23), (0.035, 0.03, 0.06), C['amarelo'], pai=tr)
+        for lado in ('esq', 'dir'):
+            a = P['cotovelo_' + lado].lerp(P['mao_' + lado], 0.40)
+            b = P['cotovelo_' + lado].lerp(P['mao_' + lado], 0.52)
+            tubo("punho_ouro_" + lado, a, b, 0.100, 0.098, M['ouro'], pai=p['cotovelo_' + lado])
+            pe = P['pe_' + lado]
+            s = 1 if lado == 'esq' else -1
+            caixa("asa_bota_" + lado, (pe.x+s*0.12, pe.y+0.02, 0.30), (0.025, 0.10, 0.07),
+                  C['amarelo'], rot=(0, 0, s*math.radians(-24)), sub=1, pai=p['joelho_' + lado])
+    elif arq == 'panda':
+        # cesta de bambu nas costas, lenco verde, sandalia
+        caixa("cesta_bambu", (0.06, 0.44, 0.92), (0.24, 0.12, 0.30), C['bege'], pai=tr)
+        for i, dx in enumerate((-0.12, 0.0, 0.12)):
+            tubo("bambu_cesta", (0.06+dx, 0.46, 1.05), (0.06+dx*1.4, 0.48, 1.42),
+                 0.032, 0.028, C['verde'], pai=tr)
+            caixa("folha_cesta", (0.06+dx*1.4+0.07, 0.48, 1.44), (0.085, 0.012, 0.028),
+                  C['verde'], rot=(0, 0, math.radians(-26)), sub=1, pai=tr)
+        torus("lenco_panda", (0, 0, 1.30), 0.21, 0.048, C['verde'],
+              escala=(1, 0.85, 1), pai=tr)
+        caixa("lenco_panda_ponta", (-0.16, -0.22, 1.12), (0.055, 0.025, 0.12), C['verde'], pai=tr)
+        for lado in ('esq', 'dir'):
+            pe = P['pe_' + lado]
+            caixa("sandalia_panda_" + lado, (pe.x, pe.y-0.04, 0.045), (0.11, 0.21, 0.045),
+                  C['bege'], pai=p['joelho_' + lado])
+    elif arq == 'farao':
+        # saia plissada branca/ouro, ankh na mao direita, sandalia dourada
+        _saia(tr, M['camisa'], z_baixo=0.50, r_baixo=0.40, z_cima=0.84, r_cima=0.31)
+        for i in range(7):
+            a = -1.1 + i*0.37
+            tubo("saia_plissado", (0.30*math.sin(a), -0.24*math.cos(a), 0.82),
+                 (0.39*math.sin(a), -0.31*math.cos(a), 0.52), 0.016, 0.016,
+                 M['ouro'], seg=8, pai=tr)
+        _cinto(M, p, M['ouro'], z=0.86, r=0.32, fivela=C['azul'])
+        torus("ankh_anel", (md.x-0.03, md.y-0.05, md.z+0.16), 0.065, 0.020, M['ouro'],
+              rot=(math.radians(90), 0, 0), pai=p['cotovelo_dir'])
+        tubo("ankh_haste", (md.x-0.03, md.y-0.05, md.z+0.10), (md.x-0.03, md.y-0.05, md.z-0.16),
+             0.020, 0.020, M['ouro'], pai=p['cotovelo_dir'])
+        tubo("ankh_bracos", (md.x-0.12, md.y-0.05, md.z+0.02), (md.x+0.06, md.y-0.05, md.z+0.02),
+             0.018, 0.018, M['ouro'], pai=p['cotovelo_dir'])
+        for lado in ('esq', 'dir'):
+            pe = P['pe_' + lado]
+            caixa("sandalia_ouro_" + lado, (pe.x, pe.y-0.04, 0.045), (0.105, 0.20, 0.045),
+                  M['ouro'], pai=p['joelho_' + lado])
+            torus("tornozeleira_ouro_" + lado, (pe.x, pe.y, 0.20), 0.098, 0.020,
+                  M['ouro'], pai=p['joelho_' + lado])
 
 
 PERSONAGENS = [
