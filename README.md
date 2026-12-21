@@ -27,9 +27,32 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   janela exata de 30/12 a 01/01; antes disso a tela mostra o
   cronômetro para liberar).
 
+## Novidades da 1.5.0
+
+- **A pista agora faz curva**: o trilho dobra de leve para os lados
+  e desce no horizonte, com neblina fechando antes do nascimento
+  dos trechos — não dá mais para ver o mapa "gerando" no fim da
+  pista reta. A jogabilidade continua nas 3 trilhas de sempre.
+- **Jetpack de verdade**: ao pegar o foguete, o personagem ganha
+  jetpack nas costas com chamas e fumacinha, voa inclinado para
+  frente (sem correr no ar) e a câmera sobe junto.
+- **Câmera mais alta**, que sobe de verdade ao correr no teto do
+  trem e volta ao descer.
+- **Celebração ao comprar**: "NOVO PERSONAGEM LIBERADO!" com
+  confetes, nome, raridade e o personagem já equipado (vale também
+  para estilo novo e para o Papai Noel de graça).
+- **Estilos arrumados**: achamos o bug (o jogo lia o material do
+  lugar errado e nenhuma cor mudava); agora cada personagem tem
+  estilos próprios que mudam de verdade.
+- **Lobby sem bagunça**: botões nas laterais, meio livre para o
+  personagem e a capivara.
+
 ## O que tem no jogo
 
-- **Lobby completo (estação detalhada)**: moedas sempre visíveis,
+- **Lobby limpo (estação detalhada)**: barra fininha com moedas,
+  estrelas/chaves e nível; título, botões nas laterais e um
+  cartãozinho com personagem/estilo, recorde e mapa — sem pilha de
+  textos no meio da tela. Moedas sempre visíveis,
   recorde, nível/XP, estatísticas (partidas, distância total e
   conquistas), botões grandes (Personagens, Passe de Natal, Missões,
   Skates/Loja, Mapas, Emote e Modo Foto) e cenário de estação:
@@ -40,14 +63,18 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   a capivara fica visível ao lado dele, fora dos botões. **Emote**
   faz a dancinha no lobby (tecla E também) e o **Modo Foto** esconde
   os botões, gira a câmera devagar e salva a foto em PNG.
-- **Tela de personagens profissional**: 29 personagens originais em
+- **Tela de personagens profissional**: 29 personagens originais
+  **ordenados por raridade** (do Comum ao Eterno, e dentro da
+  raridade do mais barato ao mais caro) em
   **cartões grandes paginados** (12 por página, 3 páginas, botões
   Anterior/Próxima e setas do teclado), cada cartão com nome,
   raridade colorida e preço/OK/USANDO em linhas separadas — nada
   grudado nem cortado em 1280x720, 1024x768 ou tela cheia. À
   esquerda, o selecionado grande num palquinho girando, com anel na
   cor da raridade, nome, selo de raridade, explicação do preço/
-  temporada, 3 estilos (Original, Noite Neon, Festa de Natal) com
+  temporada, 3 estilos próprios de cada personagem (Original, um
+  neon com nome e cores dele — ex.: "Grafite Neon" do Zeca, com
+  visor brilhante — e um de festa de Natal dele) com
   preço claro e botão EQUIPAR / COMPRAR / PEGAR DE GRAÇA /
   "FALTAM X MOEDAS" bem explícito. Sazonais fora da janela aparecem
   apagados com o aviso da temporada (Rena só no Natal de 2026, Ano
