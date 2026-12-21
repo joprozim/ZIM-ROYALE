@@ -19,13 +19,18 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
 - **Lobby completo**: moedas sempre visíveis, recorde, nível/XP,
   botões grandes (Personagens, Passe de Natal, Missões, Pranchas/Loja),
   personagem equipado em destaque e cenário natalino atrás.
-- **Tela de personagens** (original nossa): 6 personagens originais,
-  cada um com 3 estilos (Original, Noite Neon, Festa de Natal),
-  personagem grande girando/acenando, preço em moedas do jogo,
-  botão EQUIPAR/COMPRAR e voltar mantendo o equipado no lobby.
+- **Tela de personagens** (original nossa): 16 personagens originais
+  em grade 4x4 (nome curto + preço, OK ou USANDO), cada um com modelo
+  próprio e 3 estilos (Original, Noite Neon, Festa de Natal),
+  personagem grande girando/acenando à esquerda, preço em moedas do
+  jogo, botão EQUIPAR/COMPRAR e voltar mantendo o equipado no lobby.
 - **Passe de batalha da temporada "Natal nos Trilhos"**: 800 moedas
   do jogo (nunca dinheiro real), 20 níveis com moedas, estilos,
   pranchas, personagem e dancinha; progresso jogando e em missões.
+  A aba do passe é uma trilha visual em cartões (5x4) com ícone,
+  nome legível da recompensa (ex.: "Estilo Festa de Natal do Zeca"),
+  selo RESGATADO/PRONTO!/bloqueado e barra de progresso do nível,
+  sem texto cortado nem botão sobre o conteúdo.
 - **Tema de Natal**: luzinhas, guirlandas, pinheiros enfeitados,
   neve caindo e nos telhados, presentes, trenó de detalhe nos
   vagões (guirlanda/luzes/neve), gorro e cachecol no personagem,
@@ -33,33 +38,97 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   para ligar/desligar no lobby.
 - **Pranchas/skates**: 4 pranchas; equipada, dá uma segunda chance
   por corrida e aparece sob os pés com cor/efeito próprio.
+- **Tela de resultados da partida**: ao bater, personagem equipado
+  em destaque, pontuação grande, moedas da corrida, recorde (com
+  aviso de novo recorde), distância, multiplicador, missões que
+  progrediram, ranking local das 5 melhores corridas e botões
+  Continuar (com chave), Jogar de novo, Lobby e Personagens.
+- **Estrelas e multiplicador**: cada missão diária resgatada dá
+  1 estrela; completar o conjunto de 3 dá estrela bônus, caixa
+  misteriosa e +1 no multiplicador permanente de pontuação
+  (até x10), mostrado no lobby e no HUD. O power-up de pontos
+  em dobro multiplica esse valor durante a corrida.
+- **Chaves**: aparecem raramente na pista, em caixas e na loja
+  (500 moedas). Na tela de resultados, continuar a corrida custa
+  1 chave, depois 2, depois 4, e assim por diante.
+- **Caixas misteriosas**: na pista, na loja (300 moedas), na caixa
+  do dia gratuita e ao completar o conjunto de missões; prêmios
+  surpresa só do jogo (moedas, chaves, estrela).
+- **Palavra do dia Z-I-M**: letras aparecem na pista; juntar as
+  três dá 250 moedas e uma caixa misteriosa.
 - **Power-ups**: ímã, tênis de pulo alto, pontos em dobro, escudo
-  (segunda chance) e moeda grande.
-- **Missões diárias** (3 por dia) e **conquistas**, tudo com prêmio
-  em moedas do jogo.
-- **Música de fundo** original sintetizada em loop + sons, com
-  botão liga/desliga.
+  (segunda chance), moeda grande e **foguete** (voa por cima de
+  tudo por alguns segundos). Ímã, tênis, pontos x2 e foguete têm
+  **melhorias na loja** (5 níveis, duram mais a cada nível).
+- **Missões diárias** em conjunto de 3 cartões com barra de
+  progresso e estrelas, **caixa do dia** e **conquistas**, tudo
+  com prêmio em moedas do jogo.
+- **Música de fundo** original sintetizada em loop + sons em
+  16 bits com envelopes suaves (sem chiado nem clique), com botão
+  liga/desliga.
 - Obstáculos variados: cavalete, placa alta, pilha de presentes,
   boneco de neve, cone, trem parado e trem vindo de frente.
-- **Trem só pela rampa frontal**: subir no teto só vindo pela
-  rampa/escada da frente na mesma trilha; trocar de trilha para
-  cima de um vagão sem rampa bate na parede, nunca teleporta.
+- **Trem só pela rampa frontal**: do chão, subir no teto só vindo
+  pela rampa/escada da frente na mesma trilha, com a frente do trem
+  encostada no topo da rampa (sem vão para cair dentro). Trocar de
+  trilha no chão para cima de um vagão bate na lateral, sem entrar
+  dentro. Já no teto, pode trocar de trilha para o teto do trem
+  vizinho mesmo sem escada nele. A câmera sobe junto no teto e
+  volta ao descer.
+
+## Personagens (16)
+
+Todos originais nossos, comprados só com moedas ganhas jogando.
+Cada um tem 3 estilos (Original, Noite Neon, Festa de Natal; estilo
+pago com moedas, como antes) e modelo próprio em
+`modelos/personagens/`:
+
+| # | Personagem | Preço (moedas) | Modelo |
+|---|------------|----------------|--------|
+| 0 | Zeca do Trilho | 0 (grátis) | `zeca.glb` |
+| 1 | Bia Grafiteira | 300 | `bia.glb` |
+| 2 | Robô de Lata | 600 | `robo.glb` |
+| 3 | Nina Ninja | 800 | `nina.glb` |
+| 4 | Rafa Skatista | 500 | `rafa.glb` |
+| 5 | Capitão Respingo | 700 | `capitao.glb` |
+| 6 | Luna Astronauta | 1500 | `luna.glb` |
+| 7 | Zumbi do Beco | 1000 | `zumbi.glb` |
+| 8 | Rei do Trilho | 2000 | `rei.glb` |
+| 9 | Senhor Orelha | 1200 | `coelho.glb` |
+| 10 | DJ Neon | 900 | `dj.glb` |
+| 11 | Lili Lutadora | 1100 | `lili.glb` |
+| 12 | Vampiro Vini | 1300 | `vampiro.glb` |
+| 13 | Alien Zorp | 1600 | `alien.glb` |
+| 14 | Bombeira Bela | 750 | `bombeira.glb` |
+| 15 | Capivara Guarda | 2500 | `capivara_jogavel.glb` |
+
+Save antigo (6 personagens) é migrado ao carregar: os comprados
+salvos são mantidos e a lista é completada até 16 sem apagar moedas,
+recorde ou passe.
 
 ## Modelos (Blender)
 
-Personagem e capivara foram modelados no Blender (headless, na
-máquina de desenvolvimento) por script Python, com partes
-articuladas separadas para a animação procedural da Godot:
+Os 16 personagens partem de uma base corporal livre de licença
+**CC0 1.0** (Boy Base Body Mesh, de Mint), vestida e modificada por
+nós no Blender para cada personagem original; a capivara guarda que
+persegue o jogador é o modelo `modelos/capivara.glb`. As partes
+articuladas são separadas (pivôs `corpo`, `quadril`, `tronco`,
+`cabeca`, `ombro_esq`/`ombro_dir`, `cotovelo_esq`/`cotovelo_dir`,
+`perna_esq`/`perna_dir`, `joelho_esq`/`joelho_dir`) para a animação
+procedural da Godot, e os materiais nomeados (`camisa`, `calca`,
+`bone`, `mochila`, `pele`, `cabelo`, `tenis`, `acento`) são
+recoloridos pela Godot por personagem/estilo — material com outro
+nome mantém a cor própria do modelo. Gorro/cachecol são malhas
+separadas (`gorro_mesh`/`cachecol_mesh`), mostradas só no tema de
+Natal (o boné `bone_mesh` some quando o gorro aparece), quando o
+modelo tem essas malhas.
 
-- Script: `modelos/blender/modelar_personagens.py`
-- Exportados: `modelos/personagem.glb` (~8,4 mil triângulos) e
-  `modelos/capivara.glb` (~3,6 mil triângulos), simplificados com
-  `modelos/blender/simplificar_modelos.py` sem mudar a aparência, materiais nomeados
-  (`camisa`, `bone`, `mochila`...) que a Godot recolore por
-  personagem/estilo. Gorro/cachecol são malhas separadas, mostradas
-  só no tema de Natal (o boné some quando o gorro aparece).
-- Regenerar: `blender -b --factory-startup -P modelos/blender/modelar_personagens.py`
-  e depois abrir o projeto no editor da Godot 3.3 para reimportar.
+- Modelo antigo `modelos/personagem.glb` continua no projeto como
+  reserva: se o modelo de um personagem ainda não existir ou não
+  carregar, o jogo usa ele em vez de fechar.
+- Scripts dos modelos antigos: `modelos/blender/modelar_personagens.py`
+  e `modelos/blender/simplificar_modelos.py`. Depois de trocar um
+  `.glb`, abrir o projeto no editor da Godot 3.3 para reimportar.
 
 ## Trocar de temporada (atualização sazonal)
 
@@ -77,16 +146,20 @@ também funciona.
 
 ## Testes
 
-`--zim-teste` roda o teste automático headless (corrida, trem pelo
-lado bate e não sobe, rampa sobe ao teto, lobby/moedas, selecionar
+`--zim-teste` roda o teste automático headless (corrida, lateral do
+trem bate sem entrar, rampa sobe ao teto sem cair dentro, teto para
+teto trocando de trilha, câmera sobe no teto e volta, lobby/moedas,
+selecionar
 personagem/estilo/comprar/equipar, comprar e resgatar o passe,
-missões e prancha). `--zim-foto`, `--zim-foto-lobby` e
-`--zim-foto-personagens` capturam fotos reais para conferência.
+missões/estrelas/multiplicador, caixa do dia, loja/melhorias,
+tela de resultados, revive com chave e prancha). `--zim-foto`,
+`--zim-foto-lobby`, `--zim-foto-personagens`, `--zim-foto-passe`,
+`--zim-foto-resultados`, `--zim-foto-missoes` e `--zim-foto-loja`
+capturam fotos reais para conferência.
 
 ## O que fica para a próxima atualização sazonal
 
-- Modelos Blender únicos por personagem (hoje são variações
-  caprichadas de cor/cabelo/roupa sobre o mesmo modelo articulado).
+- Mais estilos/emotes por personagem e foto de cada um na grade.
 - Mais trechos de cenário (túnel, ponte, estação coberta) e
   trenó/reno como detalhe maior.
 - Emotes selecionáveis além da dancinha e trilha gratuita do passe.
