@@ -71,6 +71,26 @@ var lbl_passe
 var lbl_missoes
 var lbl_loja
 var foto_tipo = "corrida"
+var modo_seguro = false
+var _log_caminho = ""
+
+# Log de inicializacao ao lado do executavel (fallback user://), sem dados
+# pessoais: se o jogo fechar sozinho, a ultima linha diz onde parou.
+func _log(etapa):
+	if _log_caminho == "":
+		var base = OS.get_executable_path().get_base_dir()
+		_log_caminho = base + "/zim-log.txt"
+		var f0 = File.new()
+		if f0.open(_log_caminho, File.WRITE) != OK:
+			_log_caminho = "user://zim-log.txt"
+			f0.open(_log_caminho, File.WRITE)
+		f0.store_line("ZIM RUNNER log de inicializacao")
+		f0.close()
+	var f = File.new()
+	if f.open(_log_caminho, File.READ_WRITE) == OK:
+		f.seek_end()
+		f.store_line(etapa)
+		f.close()
 
 func _estilo(nome, base, mudancas):
 	var e = base.duplicate()
@@ -209,7 +229,7 @@ func capsula(pai, pos, raio, altura, cor, rot = Vector3.ZERO, escala = Vector3.O
 	cm.radius = raio
 	cm.mid_height = max(0.02, altura - raio * 2.0)
 	cm.radial_segments = 12
-	cm.rings = 6
+	cm.rings = 4
 	mi.mesh = cm
 	mi.material_override = mat(cor)
 	mi.translation = pos
@@ -233,8 +253,13 @@ func cilindro2(pai, pos, raio_topo, raio_base, altura, cor, rot = Vector3.ZERO):
 	return mi
 
 func _ready():
+	_log("inicio: _ready comecou")
 	rng.randomize()
 	var args = OS.get_cmdline_args()
+	# Modo seguro: pelo nome do executavel (ZIM-RUNNER-SEGURO) ou --zim-seguro.
+	modo_seguro = "--zim-seguro" in args or "SEGURO" in OS.get_executable_path().get_file().to_upper()
+	if modo_seguro:
+		_log("modo seguro ligado")
 	teste = "--zim-teste" in args
 	foto_modo = "--zim-foto" in args or "--zim-foto-lobby" in args or "--zim-foto-personagens" in args
 	if "--zim-foto-lobby" in args:
@@ -244,12 +269,21 @@ func _ready():
 	montar_personagens()
 	natal = OS.get_date()["month"] == 12
 	carregar_save()
+	if modo_seguro:
+		qualidade = 0
+		musica_ligada = false
+	_log("save carregado; criando mundo")
 	criar_mundo()
+	_log("mundo criado; criando sons")
 	criar_sons()
+	_log("sons criados; criando menu/lobby")
 	criar_ui()
 	aplicar_qualidade()
+	_log("menu criado; criando cenario")
 	criar_segmentos()
+	_log("cenario criado; carregando modelo do personagem")
 	jogador = criar_personagem(skin_atual_dict())
+	_log("personagem carregado; carregando capivara")
 	add_child(jogador)
 	jogador.translation = Vector3(0, 0, 0)
 	jogador.rotation_degrees.y = 0
@@ -257,8 +291,11 @@ func _ready():
 	add_child(capivara)
 	capivara.translation = Vector3(-1.6, 0, 1.7)
 	capivara.rotation_degrees.y = 0
+	_log("capivara carregada; abrindo lobby")
 	atualizar_menu()
 	aplicar_natal()
+	_log("lobby aberto: inicializacao completa")
+	call_deferred("iniciar_musica")
 	if teste or (foto_modo and foto_tipo == "corrida"):
 		iniciar_corrida()
 	elif foto_modo and foto_tipo == "personagens":
@@ -458,8 +495,8 @@ func aplicar_natal():
 		if is_instance_valid(no):
 			no.visible = natal
 	if neve:
-		neve.emitting = natal
-		neve.amount = 70 if qualidade == 0 else (140 if qualidade == 1 else 220)
+		neve.emitting = natal and not modo_seguro
+		neve.amount = 0 if modo_seguro else (70 if qualidade == 0 else (140 if qualidade == 1 else 220))
 	aplicar_natal_personagem()
 	if lbl_natal_sub:
 		lbl_natal_sub.visible = natal
@@ -1316,8 +1353,18 @@ func criar_prancha_visual():
 			cilindro(prancha_no, Vector3(px, 0.02, pz), 0.07, 0.06, Color(0.15, 0.15, 0.2), Vector3(0, 0, 90))
 	prancha_no.visible = estado == "correndo" and escudo_ativo
 
+func iniciar_musica():
+	if musica_player == null and musica_ligada and not modo_seguro and not teste:
+		_log("gerando musica depois do menu abrir")
+		musica_player = AudioStreamPlayer.new()
+		musica_player.stream = gerar_musica()
+		musica_player.volume_db = -17.0
+		add_child(musica_player)
+		musica_player.play()
+
 func _on_jogar():
 	tocar("clique")
+	iniciar_musica()
 	iniciar_corrida()
 
 func _voltar_lobby():
@@ -1378,7 +1425,9 @@ func _on_natal():
 
 func _on_musica():
 	musica_ligada = not musica_ligada
-	if musica_player:
+	if musica_ligada and musica_player == null and estado == "correndo":
+		iniciar_musica()
+	elif musica_player:
 		if musica_ligada:
 			musica_player.play()
 		else:
@@ -1748,9 +1797,9 @@ func _on_prancha_3(): escolher_prancha(3)
 func aplicar_qualidade():
 	# Presets honestos: Baixo sem sombra real, pensado para o notebook fraco.
 	if sol:
-		sol.shadow_enabled = qualidade >= 1
+		sol.shadow_enabled = qualidade >= 1 and not modo_seguro
 		sol.directional_shadow_max_distance = 70.0 if qualidade == 1 else 120.0
-	get_viewport().msaa = Viewport.MSAA_DISABLED if qualidade == 0 else (Viewport.MSAA_2X if qualidade == 1 else Viewport.MSAA_4X)
+	get_viewport().msaa = Viewport.MSAA_DISABLED if (qualidade == 0 or modo_seguro) else (Viewport.MSAA_2X if qualidade == 1 else Viewport.MSAA_4X)
 
 # ---------- Sons sintetizados por codigo ----------
 func criar_sons():
@@ -1767,13 +1816,8 @@ func criar_sons():
 	sons["clique"] = tom([880], 0.06, 0.4)
 	sons["powerup"] = tom([660, 880, 1100, 1320], 0.22, 0.5)
 	sons["trem"] = tom([392, 392, 523], 0.55, 0.65)
-	# Musica de fundo original sintetizada (loop de 12 s, clima natalino).
-	musica_player = AudioStreamPlayer.new()
-	musica_player.stream = gerar_musica()
-	musica_player.volume_db = -17.0
-	add_child(musica_player)
-	if musica_ligada and not teste:
-		musica_player.play()
+	# Musica NAO e gerada nem toca no menu (seguranca em PC antigo):
+	# ela nasce no primeiro clique em JOGAR, ver iniciar_musica().
 
 func gerar_musica():
 	# Melodia original em do maior com sininhos; nada copiado.

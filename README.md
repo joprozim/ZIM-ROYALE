@@ -52,8 +52,9 @@ máquina de desenvolvimento) por script Python, com partes
 articuladas separadas para a animação procedural da Godot:
 
 - Script: `modelos/blender/modelar_personagens.py`
-- Exportados: `modelos/personagem.glb` (~26 mil triângulos) e
-  `modelos/capivara.glb` (~13 mil triângulos), materiais nomeados
+- Exportados: `modelos/personagem.glb` (~8,4 mil triângulos) e
+  `modelos/capivara.glb` (~3,6 mil triângulos), simplificados com
+  `modelos/blender/simplificar_modelos.py` sem mudar a aparência, materiais nomeados
   (`camisa`, `bone`, `mochila`...) que a Godot recolore por
   personagem/estilo. Gorro/cachecol são malhas separadas, mostradas
   só no tema de Natal (o boné some quando o gorro aparece).
@@ -89,3 +90,11 @@ missões e prancha). `--zim-foto`, `--zim-foto-lobby` e
 - Mais trechos de cenário (túnel, ponte, estação coberta) e
   trenó/reno como detalhe maior.
 - Emotes selecionáveis além da dancinha e trilha gratuita do passe.
+
+## Se o jogo fechar sozinho ao abrir
+
+O jogo grava `zim-log.txt` ao lado do executável marcando cada etapa
+da inicialização; a última linha diz onde parou. O zip traz também
+`ZIM-RUNNER-SEGURO.exe` (mesmo jogo, gráfico Baixo forçado, sem neve
+e sem música no início) só como diagnóstico: se o normal fechar,
+abra o SEGURO e envie o `zim-log.txt`.
