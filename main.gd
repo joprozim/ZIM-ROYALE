@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.2.0"
+const VERSAO_JOGO = "1.3.0"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -20,6 +20,7 @@ var atualizacao_dados = {}
 var lbl_atualizacao = null
 var btn_baixar_atualizacao = null
 var caminho_download = ""
+var baixando_atualizacao = false
 
 var rng = RandomNumberGenerator.new()
 var mats = {}
@@ -51,7 +52,7 @@ var personagem_atual = 0
 var estilo_atual = 0
 var sel_personagem = 0
 var sel_estilo = 0
-var personagens_comprados = [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false] # 19 personagens
+var personagens_comprados = [true] + [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false] # 29 personagens
 const IDX_NOEL = 16 # Papai Noel: presente gratis na janela de Natal
 var noel_resgatado = false # pegou na janela: fica para sempre no save
 var lbl_noel_aviso = null
@@ -199,32 +200,83 @@ func _estilo(nome, base, mudancas):
 	e["estilo_nome"] = nome
 	return e
 
+
+# Raridades nossas (inspirado no genero, nomes/cores/precos nossos):
+# 10 niveis, cada um mais caro que o anterior. Quem ja comprou nao
+# perde nada; preco novo vale para quem ainda nao tem.
+var RARIDADES = [
+	{"nome": "Comum", "cor": Color(0.62, 0.66, 0.72), "min": 0, "max": 900},
+	{"nome": "Raro", "cor": Color(0.20, 0.55, 0.95), "min": 1000, "max": 1600},
+	{"nome": "Super Raro", "cor": Color(0.10, 0.80, 0.75), "min": 1800, "max": 2500},
+	{"nome": "Epico", "cor": Color(0.62, 0.30, 0.95), "min": 2800, "max": 3800},
+	{"nome": "Mitico", "cor": Color(0.95, 0.30, 0.55), "min": 4200, "max": 5500},
+	{"nome": "Lendario", "cor": Color(0.98, 0.76, 0.14), "min": 6000, "max": 8000},
+	{"nome": "Ultra Raro", "cor": Color(0.25, 0.90, 1.00), "min": 9000, "max": 11500},
+	{"nome": "Cromatico", "cor": Color(0.95, 0.35, 0.90), "min": 12000, "max": 14000},
+	{"nome": "Cosmico", "cor": Color(0.35, 0.25, 0.85), "min": 14500, "max": 16500},
+	{"nome": "Eterno", "cor": Color(1.00, 0.95, 0.75), "min": 17500, "max": 20000},
+]
+
+func raridade_dados(nome_raridade):
+	for r in RARIDADES:
+		if r["nome"] == nome_raridade:
+			return r
+	return RARIDADES[0]
+
+func personagem_disponivel_loja(i, data = null):
+	# Sazonais ultra raros: so aparecem na janela; depois somem da
+	# loja para sempre (quem comprou continua tendo e equipando).
+	if personagens_comprados.size() > i and personagens_comprados[i]:
+		return true
+	var saz = PERSONAGENS[i].get("sazonal", "")
+	if saz == "":
+		return true
+	var d = data if data != null else OS.get_date()
+	var ano = int(d.get("year", 0))
+	var mes = int(d.get("month", 0))
+	var dia = int(d.get("day", 0))
+	if saz == "natal2026":
+		return ano == 2026 and mes == 12
+	if saz == "ano_novo2026":
+		return (ano == 2026 and mes == 12 and dia >= 30) or (ano == 2027 and mes == 1 and dia == 1)
+	return true
+
 func montar_personagens():
-	# 19 personagens originais nossos, cada um com modelo proprio em
+	# 29 personagens originais nossos, cada um com modelo proprio em
 	# modelos/personagens/ e 3 estilos (Original, Noite Neon, Festa de
 	# Natal). O estilo herda o "modelo" da base (duplicate em _estilo) e
 	# muda cabelo/roupa/bone/cores pelo nome do material. "curto" e o
-	# nome que cabe no botao da grade 4x5.
+	# nome que cabe no botao da grade 5x6.
 	var bases = [
-		{"nome": "Zeca do Trilho", "curto": "Zeca", "preco": 0, "modelo": "res://modelos/personagens/zeca.glb", "camisa": Color(0.1,0.75,0.45), "calca": Color(0.15,0.25,0.65), "bone": Color(0.95,0.3,0.25), "mochila": Color(0.98,0.65,0.1), "pele": Color(0.72,0.48,0.32), "cabelo": Color(0.16,0.09,0.05), "tenis": Color(0.95,0.3,0.25), "acento": Color(1,0.85,0.2)},
-		{"nome": "Bia Grafiteira", "curto": "Bia", "preco": 300, "modelo": "res://modelos/personagens/bia.glb", "camisa": Color(0.98,0.55,0.1), "calca": Color(0.55,0.2,0.75), "bone": Color(0.1,0.85,0.75), "mochila": Color(0.95,0.35,0.65), "pele": Color(0.55,0.36,0.24), "cabelo": Color(0.85,0.2,0.55), "tenis": Color(0.2,0.9,0.5), "acento": Color(1,1,1)},
-		{"nome": "Robo de Lata", "curto": "Robo", "preco": 600, "modelo": "res://modelos/personagens/robo.glb", "camisa": Color(0.65,0.7,0.75), "calca": Color(0.4,0.45,0.5), "bone": Color(0.85,0.2,0.2), "mochila": Color(0.3,0.85,0.4), "pele": Color(0.8,0.83,0.87), "cabelo": Color(0.25,0.3,0.35), "tenis": Color(0.85,0.2,0.2), "acento": Color(0.3,0.9,1)},
-		{"nome": "Nina Ninja", "curto": "Nina", "preco": 800, "modelo": "res://modelos/personagens/nina.glb", "camisa": Color(0.12,0.12,0.28), "calca": Color(0.08,0.08,0.12), "bone": Color(0.75,0.1,0.18), "mochila": Color(0.25,0.25,0.32), "pele": Color(0.92,0.72,0.55), "cabelo": Color(0.05,0.05,0.08), "tenis": Color(0.12,0.12,0.15), "acento": Color(0.95,0.2,0.25)},
-		{"nome": "Rafa Skatista", "curto": "Rafa", "preco": 500, "modelo": "res://modelos/personagens/rafa.glb", "camisa": Color(0.98,0.8,0.15), "calca": Color(0.25,0.5,0.85), "bone": Color(0.15,0.7,0.35), "mochila": Color(0.9,0.3,0.2), "pele": Color(0.62,0.42,0.28), "cabelo": Color(0.3,0.18,0.08), "tenis": Color(0.95,0.95,0.95), "acento": Color(0.9,0.25,0.2)},
-		{"nome": "Capitao Respingo", "curto": "Capitao", "preco": 700, "modelo": "res://modelos/personagens/capitao.glb", "camisa": Color(0.15,0.45,0.95), "calca": Color(0.9,0.9,0.92), "bone": Color(0.08,0.15,0.4), "mochila": Color(0.9,0.25,0.3), "pele": Color(0.88,0.65,0.48), "cabelo": Color(0.45,0.25,0.1), "tenis": Color(0.98,0.55,0.15), "acento": Color(1,1,1)},
-		{"nome": "Luna Astronauta", "curto": "Luna", "preco": 1500, "modelo": "res://modelos/personagens/luna.glb", "camisa": Color(0.92,0.94,0.98), "calca": Color(0.75,0.78,0.85), "bone": Color(0.85,0.9,1), "mochila": Color(0.98,0.5,0.12), "pele": Color(0.78,0.55,0.4), "cabelo": Color(0.3,0.15,0.55), "tenis": Color(0.55,0.58,0.65), "acento": Color(0.25,0.85,0.95)},
-		{"nome": "Zumbi do Beco", "curto": "Zumbi", "preco": 1000, "modelo": "res://modelos/personagens/zumbi.glb", "camisa": Color(0.35,0.25,0.45), "calca": Color(0.32,0.28,0.22), "bone": Color(0.25,0.32,0.25), "mochila": Color(0.45,0.32,0.2), "pele": Color(0.55,0.7,0.5), "cabelo": Color(0.12,0.2,0.12), "tenis": Color(0.4,0.4,0.42), "acento": Color(0.65,0.95,0.3)},
-		{"nome": "Rei do Trilho", "curto": "Rei", "preco": 2000, "modelo": "res://modelos/personagens/rei.glb", "camisa": Color(0.7,0.08,0.18), "calca": Color(0.35,0.15,0.55), "bone": Color(0.99,0.8,0.2), "mochila": Color(0.45,0.2,0.65), "pele": Color(0.85,0.62,0.45), "cabelo": Color(0.25,0.15,0.08), "tenis": Color(0.15,0.12,0.15), "acento": Color(0.99,0.8,0.2)},
-		{"nome": "Senhor Orelha", "curto": "Orelha", "preco": 1200, "modelo": "res://modelos/personagens/coelho.glb", "camisa": Color(0.18,0.2,0.3), "calca": Color(0.3,0.32,0.38), "bone": Color(0.98,0.75,0.8), "mochila": Color(0.5,0.35,0.2), "pele": Color(0.85,0.85,0.88), "cabelo": Color(0.7,0.7,0.75), "tenis": Color(0.1,0.1,0.12), "acento": Color(0.85,0.15,0.25)},
-		{"nome": "DJ Neon", "curto": "DJ Neon", "preco": 900, "modelo": "res://modelos/personagens/dj.glb", "camisa": Color(0.1,0.1,0.16), "calca": Color(0.2,0.12,0.35), "bone": Color(0.95,0.2,0.85), "mochila": Color(0.15,0.8,0.9), "pele": Color(0.45,0.3,0.2), "cabelo": Color(0.15,0.5,0.98), "tenis": Color(0.95,0.2,0.85), "acento": Color(0.2,0.95,0.9)},
-		{"nome": "Lili Lutadora", "curto": "Lili", "preco": 1100, "modelo": "res://modelos/personagens/lili.glb", "camisa": Color(0.95,0.25,0.55), "calca": Color(0.4,0.15,0.6), "bone": Color(0.99,0.8,0.2), "mochila": Color(0.85,0.15,0.2), "pele": Color(0.5,0.33,0.22), "cabelo": Color(0.08,0.05,0.08), "tenis": Color(0.95,0.9,0.95), "acento": Color(0.99,0.8,0.2)},
-		{"nome": "Vampiro Vini", "curto": "Vini", "preco": 1300, "modelo": "res://modelos/personagens/vampiro.glb", "camisa": Color(0.12,0.1,0.18), "calca": Color(0.1,0.1,0.14), "bone": Color(0.55,0.08,0.15), "mochila": Color(0.3,0.15,0.45), "pele": Color(0.92,0.85,0.8), "cabelo": Color(0.05,0.05,0.08), "tenis": Color(0.08,0.08,0.1), "acento": Color(0.85,0.1,0.18)},
-		{"nome": "Alien Zorp", "curto": "Zorp", "preco": 1600, "modelo": "res://modelos/personagens/alien.glb", "camisa": Color(0.7,0.72,0.8), "calca": Color(0.35,0.2,0.6), "bone": Color(0.4,0.95,0.6), "mochila": Color(0.2,0.75,0.85), "pele": Color(0.35,0.85,0.45), "cabelo": Color(0.1,0.45,0.25), "tenis": Color(0.75,0.78,0.85), "acento": Color(0.95,0.95,0.25)},
-		{"nome": "Bombeira Bela", "curto": "Bela", "preco": 750, "modelo": "res://modelos/personagens/bombeira.glb", "camisa": Color(0.8,0.18,0.12), "calca": Color(0.22,0.18,0.16), "bone": Color(0.98,0.75,0.15), "mochila": Color(0.6,0.62,0.65), "pele": Color(0.68,0.46,0.32), "cabelo": Color(0.35,0.2,0.1), "tenis": Color(0.12,0.12,0.12), "acento": Color(0.98,0.85,0.2)},
-		{"nome": "Capivara Guarda", "curto": "Capivara", "preco": 2500, "modelo": "res://modelos/personagens/capivara_jogavel.glb", "camisa": Color(0.12,0.25,0.55), "calca": Color(0.35,0.25,0.18), "bone": Color(0.1,0.2,0.45), "mochila": Color(0.2,0.55,0.3), "pele": Color(0.55,0.38,0.25), "cabelo": Color(0.35,0.24,0.15), "tenis": Color(0.25,0.18,0.12), "acento": Color(0.99,0.8,0.2)},
-		{"nome": "Papai Noel", "curto": "Noel", "preco": 0, "presente_natal": true, "modelo": "res://modelos/personagens/papainoel.glb", "camisa": Color(0.85,0.12,0.15), "calca": Color(0.85,0.12,0.15), "bone": Color(0.85,0.12,0.15), "mochila": Color(0.12,0.55,0.3), "pele": Color(0.94,0.68,0.52), "cabelo": Color(0.97,0.97,0.98), "tenis": Color(0.1,0.1,0.12), "acento": Color(0.98,0.8,0.16)},
-		{"nome": "Otavio Maquinista", "curto": "Otavio", "preco": 1400, "modelo": "res://modelos/personagens/maquinista.glb", "camisa": Color(0.2,0.35,0.65), "calca": Color(0.2,0.35,0.65), "bone": Color(0.15,0.3,0.6), "mochila": Color(0.55,0.38,0.22), "pele": Color(0.8,0.55,0.4), "cabelo": Color(0.62,0.58,0.54), "tenis": Color(0.35,0.22,0.12), "acento": Color(0.85,0.25,0.2)},
-		{"nome": "Lia do Apito", "curto": "Lia", "preco": 650, "modelo": "res://modelos/personagens/lia.glb", "camisa": Color(0.05,0.5,0.5), "calca": Color(0.35,0.25,0.18), "bone": Color(0.05,0.45,0.45), "mochila": Color(0.98,0.8,0.15), "pele": Color(0.45,0.28,0.17), "cabelo": Color(0.1,0.06,0.05), "tenis": Color(0.98,0.8,0.15), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Zeca do Trilho", "curto": "Zeca", "preco": 0, "raridade": "Comum", "modelo": "res://modelos/personagens/zeca.glb", "camisa": Color(0.1,0.75,0.45), "calca": Color(0.15,0.25,0.65), "bone": Color(0.95,0.3,0.25), "mochila": Color(0.98,0.65,0.1), "pele": Color(0.72,0.48,0.32), "cabelo": Color(0.16,0.09,0.05), "tenis": Color(0.95,0.3,0.25), "acento": Color(1,0.85,0.2)},
+		{"nome": "Bia Grafiteira", "curto": "Bia", "preco": 600, "raridade": "Comum", "modelo": "res://modelos/personagens/bia.glb", "camisa": Color(0.98,0.55,0.1), "calca": Color(0.55,0.2,0.75), "bone": Color(0.1,0.85,0.75), "mochila": Color(0.95,0.35,0.65), "pele": Color(0.55,0.36,0.24), "cabelo": Color(0.85,0.2,0.55), "tenis": Color(0.2,0.9,0.5), "acento": Color(1,1,1)},
+		{"nome": "Robo de Lata", "curto": "Robo", "preco": 1300, "raridade": "Raro", "modelo": "res://modelos/personagens/robo.glb", "camisa": Color(0.65,0.7,0.75), "calca": Color(0.4,0.45,0.5), "bone": Color(0.85,0.2,0.2), "mochila": Color(0.3,0.85,0.4), "pele": Color(0.8,0.83,0.87), "cabelo": Color(0.25,0.3,0.35), "tenis": Color(0.85,0.2,0.2), "acento": Color(0.3,0.9,1)},
+		{"nome": "Nina Ninja", "curto": "Nina", "preco": 3200, "raridade": "Epico", "modelo": "res://modelos/personagens/nina.glb", "camisa": Color(0.12,0.12,0.28), "calca": Color(0.08,0.08,0.12), "bone": Color(0.75,0.1,0.18), "mochila": Color(0.25,0.25,0.32), "pele": Color(0.92,0.72,0.55), "cabelo": Color(0.05,0.05,0.08), "tenis": Color(0.12,0.12,0.15), "acento": Color(0.95,0.2,0.25)},
+		{"nome": "Rafa Skatista", "curto": "Rafa", "preco": 800, "raridade": "Comum", "modelo": "res://modelos/personagens/rafa.glb", "camisa": Color(0.98,0.8,0.15), "calca": Color(0.25,0.5,0.85), "bone": Color(0.15,0.7,0.35), "mochila": Color(0.9,0.3,0.2), "pele": Color(0.62,0.42,0.28), "cabelo": Color(0.3,0.18,0.08), "tenis": Color(0.95,0.95,0.95), "acento": Color(0.9,0.25,0.2)},
+		{"nome": "Capitao Respingo", "curto": "Capitao", "preco": 1500, "raridade": "Raro", "modelo": "res://modelos/personagens/capitao.glb", "camisa": Color(0.15,0.45,0.95), "calca": Color(0.9,0.9,0.92), "bone": Color(0.08,0.15,0.4), "mochila": Color(0.9,0.25,0.3), "pele": Color(0.88,0.65,0.48), "cabelo": Color(0.45,0.25,0.1), "tenis": Color(0.98,0.55,0.15), "acento": Color(1,1,1)},
+		{"nome": "Luna Astronauta", "curto": "Luna", "preco": 4800, "raridade": "Mitico", "modelo": "res://modelos/personagens/luna.glb", "camisa": Color(0.92,0.94,0.98), "calca": Color(0.75,0.78,0.85), "bone": Color(0.85,0.9,1), "mochila": Color(0.98,0.5,0.12), "pele": Color(0.78,0.55,0.4), "cabelo": Color(0.3,0.15,0.55), "tenis": Color(0.55,0.58,0.65), "acento": Color(0.25,0.85,0.95)},
+		{"nome": "Zumbi do Beco", "curto": "Zumbi", "preco": 1900, "raridade": "Super Raro", "modelo": "res://modelos/personagens/zumbi.glb", "camisa": Color(0.35,0.25,0.45), "calca": Color(0.32,0.28,0.22), "bone": Color(0.25,0.32,0.25), "mochila": Color(0.45,0.32,0.2), "pele": Color(0.55,0.7,0.5), "cabelo": Color(0.12,0.2,0.12), "tenis": Color(0.4,0.4,0.42), "acento": Color(0.65,0.95,0.3)},
+		{"nome": "Rei do Trilho", "curto": "Rei", "preco": 7000, "raridade": "Lendario", "modelo": "res://modelos/personagens/rei.glb", "camisa": Color(0.7,0.08,0.18), "calca": Color(0.35,0.15,0.55), "bone": Color(0.99,0.8,0.2), "mochila": Color(0.45,0.2,0.65), "pele": Color(0.85,0.62,0.45), "cabelo": Color(0.25,0.15,0.08), "tenis": Color(0.15,0.12,0.15), "acento": Color(0.99,0.8,0.2)},
+		{"nome": "Senhor Orelha", "curto": "Orelha", "preco": 3400, "raridade": "Epico", "modelo": "res://modelos/personagens/coelho.glb", "camisa": Color(0.18,0.2,0.3), "calca": Color(0.3,0.32,0.38), "bone": Color(0.98,0.75,0.8), "mochila": Color(0.5,0.35,0.2), "pele": Color(0.85,0.85,0.88), "cabelo": Color(0.7,0.7,0.75), "tenis": Color(0.1,0.1,0.12), "acento": Color(0.85,0.15,0.25)},
+		{"nome": "DJ Neon", "curto": "DJ Neon", "preco": 2100, "raridade": "Super Raro", "modelo": "res://modelos/personagens/dj.glb", "camisa": Color(0.1,0.1,0.16), "calca": Color(0.2,0.12,0.35), "bone": Color(0.95,0.2,0.85), "mochila": Color(0.15,0.8,0.9), "pele": Color(0.45,0.3,0.2), "cabelo": Color(0.15,0.5,0.98), "tenis": Color(0.95,0.2,0.85), "acento": Color(0.2,0.95,0.9)},
+		{"nome": "Lili Lutadora", "curto": "Lili", "preco": 3100, "raridade": "Epico", "modelo": "res://modelos/personagens/lili.glb", "camisa": Color(0.95,0.25,0.55), "calca": Color(0.4,0.15,0.6), "bone": Color(0.99,0.8,0.2), "mochila": Color(0.85,0.15,0.2), "pele": Color(0.5,0.33,0.22), "cabelo": Color(0.08,0.05,0.08), "tenis": Color(0.95,0.9,0.95), "acento": Color(0.99,0.8,0.2)},
+		{"nome": "Vampiro Vini", "curto": "Vini", "preco": 4600, "raridade": "Mitico", "modelo": "res://modelos/personagens/vampiro.glb", "camisa": Color(0.12,0.1,0.18), "calca": Color(0.1,0.1,0.14), "bone": Color(0.55,0.08,0.15), "mochila": Color(0.3,0.15,0.45), "pele": Color(0.92,0.85,0.8), "cabelo": Color(0.05,0.05,0.08), "tenis": Color(0.08,0.08,0.1), "acento": Color(0.85,0.1,0.18)},
+		{"nome": "Alien Zorp", "curto": "Zorp", "preco": 15000, "raridade": "Cosmico", "modelo": "res://modelos/personagens/alien.glb", "camisa": Color(0.7,0.72,0.8), "calca": Color(0.35,0.2,0.6), "bone": Color(0.4,0.95,0.6), "mochila": Color(0.2,0.75,0.85), "pele": Color(0.35,0.85,0.45), "cabelo": Color(0.1,0.45,0.25), "tenis": Color(0.75,0.78,0.85), "acento": Color(0.95,0.95,0.25)},
+		{"nome": "Bombeira Bela", "curto": "Bela", "preco": 1200, "raridade": "Raro", "modelo": "res://modelos/personagens/bombeira.glb", "camisa": Color(0.8,0.18,0.12), "calca": Color(0.22,0.18,0.16), "bone": Color(0.98,0.75,0.15), "mochila": Color(0.6,0.62,0.65), "pele": Color(0.68,0.46,0.32), "cabelo": Color(0.35,0.2,0.1), "tenis": Color(0.12,0.12,0.12), "acento": Color(0.98,0.85,0.2)},
+		{"nome": "Capivara Guarda", "curto": "Capivara", "preco": 18000, "raridade": "Eterno", "modelo": "res://modelos/personagens/capivara_jogavel.glb", "camisa": Color(0.12,0.25,0.55), "calca": Color(0.35,0.25,0.18), "bone": Color(0.1,0.2,0.45), "mochila": Color(0.2,0.55,0.3), "pele": Color(0.55,0.38,0.25), "cabelo": Color(0.35,0.24,0.15), "tenis": Color(0.25,0.18,0.12), "acento": Color(0.99,0.8,0.2)},
+		{"nome": "Papai Noel", "curto": "Noel", "preco": 0, "raridade": "Lendario", "presente_natal": true, "modelo": "res://modelos/personagens/papainoel.glb", "camisa": Color(0.85,0.12,0.15), "calca": Color(0.85,0.12,0.15), "bone": Color(0.85,0.12,0.15), "mochila": Color(0.12,0.55,0.3), "pele": Color(0.94,0.68,0.52), "cabelo": Color(0.97,0.97,0.98), "tenis": Color(0.1,0.1,0.12), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Otavio Maquinista", "curto": "Otavio", "preco": 2000, "raridade": "Super Raro", "modelo": "res://modelos/personagens/maquinista.glb", "camisa": Color(0.2,0.35,0.65), "calca": Color(0.2,0.35,0.65), "bone": Color(0.15,0.3,0.6), "mochila": Color(0.55,0.38,0.22), "pele": Color(0.8,0.55,0.4), "cabelo": Color(0.62,0.58,0.54), "tenis": Color(0.35,0.22,0.12), "acento": Color(0.85,0.25,0.2)},
+		{"nome": "Lia do Apito", "curto": "Lia", "preco": 900, "raridade": "Comum", "modelo": "res://modelos/personagens/lia.glb", "camisa": Color(0.05,0.5,0.5), "calca": Color(0.35,0.25,0.18), "bone": Color(0.05,0.45,0.45), "mochila": Color(0.98,0.8,0.15), "pele": Color(0.45,0.28,0.17), "cabelo": Color(0.1,0.06,0.05), "tenis": Color(0.98,0.8,0.15), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Elfo Ajudante", "curto": "Elfo", "preco": 3300, "raridade": "Epico", "modelo": "res://modelos/personagens/elfo.glb", "camisa": Color(0.1,0.62,0.3), "calca": Color(0.85,0.15,0.2), "bone": Color(0.1,0.62,0.3), "mochila": Color(0.85,0.15,0.2), "pele": Color(0.96,0.72,0.56), "cabelo": Color(0.85,0.55,0.2), "tenis": Color(0.1,0.55,0.28), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Boneco de Neve", "curto": "Boneco", "preco": 6800, "raridade": "Lendario", "modelo": "res://modelos/personagens/boneco_neve.glb", "camisa": Color(0.94,0.96,1), "calca": Color(0.88,0.92,1), "bone": Color(0.12,0.12,0.2), "mochila": Color(0.85,0.15,0.2), "pele": Color(0.96,0.97,1), "cabelo": Color(0.96,0.97,1), "tenis": Color(0.85,0.15,0.2), "acento": Color(0.85,0.15,0.2)},
+		{"nome": "Rena do Nariz Brilhante", "curto": "Rena", "preco": 10000, "raridade": "Ultra Raro", "sazonal": "natal2026", "modelo": "res://modelos/personagens/rena.glb", "camisa": Color(0.1,0.55,0.3), "calca": Color(0.55,0.36,0.2), "bone": Color(0.85,0.12,0.18), "mochila": Color(0.98,0.8,0.16), "pele": Color(0.62,0.42,0.26), "cabelo": Color(0.55,0.36,0.2), "tenis": Color(0.22,0.14,0.1), "acento": Color(0.85,0.12,0.18)},
+		{"nome": "Festa do Ano Novo 2026", "curto": "Ano Novo", "preco": 11000, "raridade": "Ultra Raro", "sazonal": "ano_novo2026", "modelo": "res://modelos/personagens/ano_novo_2026.glb", "camisa": Color(0.1,0.1,0.28), "calca": Color(0.95,0.95,0.96), "bone": Color(0.55,0.2,0.85), "mochila": Color(0.85,0.2,0.55), "pele": Color(0.72,0.46,0.3), "cabelo": Color(0.16,0.09,0.05), "tenis": Color(0.98,0.8,0.16), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Marina Sereia", "curto": "Marina", "preco": 5000, "raridade": "Mitico", "modelo": "res://modelos/personagens/sereia.glb", "camisa": Color(0.1,0.75,0.75), "calca": Color(0.1,0.65,0.7), "bone": Color(0.98,0.55,0.2), "mochila": Color(0.95,0.45,0.65), "pele": Color(0.55,0.34,0.22), "cabelo": Color(0.85,0.25,0.35), "tenis": Color(0.15,0.85,0.8), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Sir Trilho Cavaleiro", "curto": "Sir Trilho", "preco": 2400, "raridade": "Super Raro", "modelo": "res://modelos/personagens/cavaleiro.glb", "camisa": Color(0.62,0.66,0.72), "calca": Color(0.45,0.48,0.55), "bone": Color(0.72,0.76,0.82), "mochila": Color(0.85,0.15,0.2), "pele": Color(0.88,0.62,0.44), "cabelo": Color(0.3,0.18,0.08), "tenis": Color(0.4,0.43,0.5), "acento": Color(0.85,0.15,0.2)},
+		{"nome": "Violeta Bruxinha", "curto": "Violeta", "preco": 3600, "raridade": "Epico", "modelo": "res://modelos/personagens/bruxinha.glb", "camisa": Color(0.38,0.18,0.62), "calca": Color(0.2,0.12,0.35), "bone": Color(0.3,0.14,0.5), "mochila": Color(0.95,0.55,0.15), "pele": Color(0.94,0.7,0.54), "cabelo": Color(0.55,0.25,0.75), "tenis": Color(0.15,0.1,0.25), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Capitao Raio Heroi", "curto": "Raio", "preco": 7500, "raridade": "Lendario", "modelo": "res://modelos/personagens/heroi.glb", "camisa": Color(0.12,0.35,0.9), "calca": Color(0.85,0.15,0.2), "bone": Color(0.85,0.15,0.2), "mochila": Color(0.98,0.8,0.16), "pele": Color(0.78,0.5,0.32), "cabelo": Color(0.12,0.07,0.05), "tenis": Color(0.85,0.15,0.2), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Bao Panda", "curto": "Bao", "preco": 1600, "raridade": "Raro", "modelo": "res://modelos/personagens/panda.glb", "camisa": Color(0.15,0.15,0.2), "calca": Color(0.15,0.15,0.2), "bone": Color(0.35,0.78,0.38), "mochila": Color(0.35,0.78,0.38), "pele": Color(0.97,0.96,0.94), "cabelo": Color(0.1,0.1,0.12), "tenis": Color(0.15,0.15,0.2), "acento": Color(0.35,0.78,0.38)},
+		{"nome": "Farao do Trilho", "curto": "Farao", "preco": 13000, "raridade": "Cromatico", "modelo": "res://modelos/personagens/farao.glb", "camisa": Color(0.96,0.92,0.85), "calca": Color(0.15,0.35,0.85), "bone": Color(0.15,0.35,0.85), "mochila": Color(0.98,0.8,0.16), "pele": Color(0.72,0.46,0.28), "cabelo": Color(0.1,0.06,0.05), "tenis": Color(0.98,0.8,0.16), "acento": Color(0.98,0.8,0.16)},
 	]
 	PERSONAGENS = []
 	for b in bases:
@@ -233,7 +285,7 @@ func montar_personagens():
 			_estilo("Noite Neon", b, {"camisa": Color(0.12,0.12,0.3), "bone": Color(0.2,0.95,0.9), "mochila": Color(0.85,0.2,0.75), "acento": Color(0.2,0.95,0.9), "tenis": Color(0.2,0.95,0.9), "cabelo": Color(0.2,0.6,0.95)}),
 			_estilo("Festa de Natal", b, {"camisa": Color(0.1,0.55,0.3), "calca": Color(0.85,0.12,0.15), "bone": Color(0.85,0.12,0.15), "mochila": Color(0.99,0.8,0.2), "acento": Color(1,1,1), "tenis": Color(0.85,0.12,0.15)}),
 		]
-		PERSONAGENS.append({"nome": b["nome"], "curto": b["curto"], "preco": b["preco"], "presente_natal": b.get("presente_natal", false), "modelo": b["modelo"], "estilos": estilos})
+		PERSONAGENS.append({"nome": b["nome"], "curto": b["curto"], "preco": b["preco"], "raridade": b.get("raridade", "Comum"), "sazonal": b.get("sazonal", ""), "presente_natal": b.get("presente_natal", false), "modelo": b["modelo"], "estilos": estilos})
 
 func skin_atual_dict():
 	return PERSONAGENS[personagem_atual]["estilos"][estilo_atual]
@@ -241,7 +293,7 @@ func skin_atual_dict():
 # ---------- Papai Noel: presente gratis na noite de Natal ----------
 # Janela: dia 25 de dezembro inteiro no fuso local do jogador (da
 # meia-noite do dia 24 para o 25 ate o fim do dia 25). Quem abrir o
-# jogo na janela ganha o Noel para sempre (fica no save). Fora da
+# jogo na janela clica PEGAR DE GRACA e ganha o Noel para sempre. Fora da
 # janela ele NAO vende por moedas: e presente, nao mercadoria.
 func janela_noel_aberta(data = null):
 	var d = data
@@ -252,21 +304,28 @@ func janela_noel_aberta(data = null):
 	return int(d.get("month", 0)) == 12 and int(d.get("day", 0)) == 25
 
 func verificar_presente_noel(data = null):
-	# Retorna true se acabou de liberar agora.
+	# So AVISA que a janela esta aberta: o Noel NAO cai sozinho no
+	# save. Tem que ir em PERSONAGENS e clicar PEGAR DE GRACA no
+	# dia 25/12. Retorna true se da para pegar agora.
 	if personagens_comprados.size() > IDX_NOEL and personagens_comprados[IDX_NOEL]:
 		noel_resgatado = true
 		return false
-	if janela_noel_aberta(data):
-		personagens_comprados[IDX_NOEL] = true
-		noel_resgatado = true
-		salvar_save()
+	return janela_noel_aberta(data)
+
+func pegar_noel_gratis(data = null):
+	if personagens_comprados[IDX_NOEL]:
 		return true
-	return false
+	if not janela_noel_aberta(data):
+		return false
+	personagens_comprados[IDX_NOEL] = true
+	noel_resgatado = true
+	salvar_save()
+	return true
 
 func texto_aviso_noel(data = null):
 	var d = data if data != null else OS.get_date()
 	if janela_noel_aberta(d) and not noel_resgatado:
-		return "HOJE e Natal! Papai Noel liberado de graca em PERSONAGENS!"
+		return "HOJE e Natal! Vai em PERSONAGENS e clica PEGAR DE GRACA no Papai Noel!"
 	if janela_noel_aberta(d):
 		return "Feliz Natal! O Papai Noel ja e seu, veja em PERSONAGENS!"
 	if int(d.get("month", 0)) == 12 and int(d.get("day", 0)) == 24 and not noel_resgatado:
@@ -455,6 +514,7 @@ func mat(cor):
 # Todas 128x128 (ou menos), geradas uma vez e guardadas em cache: o
 # jogo inteiro ganha desenho sem pesar no PC fraco nem baixar nada.
 var texturas = {}
+var texturas_baixo = {}
 var mats_tex = {}
 
 func _img(largura, altura, cor):
@@ -865,15 +925,46 @@ func mat_tex(chave, tex, cor = Color(1, 1, 1), uv = Vector3.ONE):
 		_aplicar_material_qualidade(m)
 	return mats_tex[id]
 
+func textura_baixa(tex):
+	# Versao simples e leve da textura (no maximo 64px), com cores
+	# vivas: o grafico Baixo continua bonito e colorido, so sem os
+	# detalhes finos. Nunca fica cinza/branco sem desenho.
+	if tex == null:
+		return null
+	var id = str(tex.get_rid().get_id())
+	if texturas_baixo.has(id):
+		return texturas_baixo[id]
+	var img = tex.get_data()
+	if img == null:
+		return tex
+	img = img.duplicate()
+	var maior = max(img.get_width(), img.get_height())
+	if maior > 64:
+		var escala = 64.0 / float(maior)
+		img.resize(max(8, int(img.get_width() * escala)), max(8, int(img.get_height() * escala)), Image.INTERPOLATE_BILINEAR)
+	# Cores mais vivas na mao (Godot 3.3 nao tem adjust_bcs):
+	img.lock()
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			var c = img.get_pixel(x, y)
+			var media = (c.r + c.g + c.b) / 3.0
+			img.set_pixel(x, y, Color(clamp((media + (c.r - media) * 1.35) * 1.04, 0.0, 1.0), clamp((media + (c.g - media) * 1.35) * 1.04, 0.0, 1.0), clamp((media + (c.b - media) * 1.35) * 1.04, 0.0, 1.0), c.a))
+	img.unlock()
+	var nova = ImageTexture.new()
+	nova.create_from_image(img, 7)
+	texturas_baixo[id] = nova
+	return nova
+
 func _aplicar_material_qualidade(m):
-	# Baixo: sem textura (cor chapada, leve). Medio: textura normal.
-	# Alto: textura + brilho/reflexo em metal, vidro e moeda.
+	# Baixo: textura simples de 64px e cor viva, sem sombra (leve).
+	# Medio: textura normal. Alto: textura + brilho/reflexo.
 	var chave = str(m.get_meta("chave_tex")) if m.has_meta("chave_tex") else ""
 	if qualidade == 0:
-		m.albedo_texture = null
+		if m.has_meta("tex_original"):
+			m.albedo_texture = textura_baixa(m.get_meta("tex_original"))
 		m.metallic = 0.0
 		m.metallic_specular = 0.25
-		m.roughness = 0.95
+		m.roughness = 0.92
 	else:
 		if m.has_meta("tex_original"):
 			m.albedo_texture = m.get_meta("tex_original")
@@ -1550,6 +1641,95 @@ var cachecol_no = null
 var bone_no = null
 var bone_nos = []
 
+
+# Textura de detalhe dos personagens: desenho procedural por regiao
+# (tecido, costura, bolso, jeans, cabelo, lona...). A base livre nao
+# tem UV pintado por personagem, entao o detalhe entra como padrao
+# repetido tingido pela cor da regiao, mantendo os 19 modelos.
+func textura_personagem(regiao):
+	var chave = "pers_" + regiao
+	if texturas.has(chave):
+		return texturas[chave]
+	var img = _img(128, 128, Color(0.97, 0.97, 0.97))
+	var escuro = Color(0.78, 0.78, 0.8)
+	var claro = Color(1, 1, 1)
+	if regiao.begins_with("camisa"):
+		for y in range(0, 128, 4):
+			_ret(img, 0, y, 128, 1, escuro)
+		for x in range(8, 128, 16):
+			for y in range(0, 128, 12):
+				_ret(img, x, y, 2, 6, Color(0.62, 0.62, 0.66))
+		_ret(img, 0, 0, 128, 12, Color(0.85, 0.85, 0.88))
+		_ret(img, 38, 74, 52, 40, Color(0.9, 0.9, 0.92))
+		_ret(img, 38, 74, 52, 4, Color(0.6, 0.6, 0.64))
+		_ret(img, 38, 74, 4, 40, Color(0.6, 0.6, 0.64))
+		_ret(img, 86, 74, 4, 40, Color(0.6, 0.6, 0.64))
+	elif regiao.begins_with("calca"):
+		for i in range(-8, 24):
+			_linha(img, i * 10, 128, i * 10 + 64, 0, escuro, 2)
+		_ret(img, 0, 0, 128, 14, Color(0.82, 0.82, 0.86))
+		for x in range(0, 128, 10):
+			_ret(img, x, 16, 6, 3, Color(1, 0.82, 0.45))
+		_ret(img, 14, 24, 34, 30, Color(0.88, 0.88, 0.92))
+		_ret(img, 80, 24, 34, 30, Color(0.88, 0.88, 0.92))
+	elif regiao == "cabelo":
+		for x in range(0, 128, 7):
+			for y in range(0, 128, 8):
+				_linha(img, x + int(sin(y * 0.12 + x) * 3.0), y, x + int(sin((y + 8) * 0.12 + x) * 3.0), y + 8, escuro if (x / 7) % 2 == 0 else claro, 3)
+	elif regiao.begins_with("pele"):
+		_salpicos(img, 260, [Color(0.93, 0.9, 0.88), Color(1, 0.98, 0.95), Color(0.9, 0.85, 0.82)], 4, 123)
+		img.lock()
+		_circulo(img, 30, 82, 13, Color(1, 0.82, 0.78))
+		_circulo(img, 98, 82, 13, Color(1, 0.82, 0.78))
+		img.unlock()
+	elif regiao.begins_with("bone"):
+		for x in range(0, 129, 32):
+			_linha(img, x, 0, 64, 128, escuro, 3)
+		for y in range(0, 128, 6):
+			_ret(img, 0, y, 128, 1, Color(0.9, 0.9, 0.92))
+		img.lock()
+		_circulo(img, 64, 18, 9, Color(0.7, 0.7, 0.74))
+		img.unlock()
+	elif regiao.begins_with("mochila"):
+		for x in range(0, 128, 8):
+			_ret(img, x, 0, 1, 128, escuro)
+		for y in range(0, 128, 8):
+			_ret(img, 0, y, 128, 1, escuro)
+		_ret(img, 60, 0, 8, 128, Color(0.55, 0.55, 0.6))
+		_ret(img, 24, 70, 80, 44, Color(0.9, 0.9, 0.92))
+		_ret(img, 24, 70, 80, 5, Color(0.6, 0.6, 0.64))
+	elif regiao == "tenis":
+		for y in range(0, 128, 10):
+			for x in range(0, 128, 10):
+				_ret(img, x + 3, y + 3, 4, 4, escuro)
+		for i in range(4):
+			_linha(img, 24, 18 + i * 18, 104, 38 + i * 18, claro, 7)
+			_linha(img, 104, 18 + i * 18, 24, 38 + i * 18, claro, 7)
+		_ret(img, 0, 108, 128, 20, Color(1, 1, 1))
+		_ret(img, 0, 104, 128, 5, Color(0.65, 0.65, 0.7))
+	elif regiao == "acento":
+		for i in range(6):
+			_ret(img, 0, i * 22, 128, 10, Color(0.86, 0.86, 0.9))
+	else:
+		for y in range(0, 128, 5):
+			_ret(img, 0, y, 128, 1, Color(0.9, 0.9, 0.92))
+		for x in range(0, 128, 5):
+			_ret(img, x, 0, 1, 128, Color(0.92, 0.92, 0.94))
+		_salpicos(img, 90, [escuro, claro], 3, 321)
+	texturas[chave] = _fechar_textura(img)
+	return texturas[chave]
+
+func mat_personagem(regiao, cor):
+	var chave = "pers|" + regiao + "|" + cor.to_html()
+	if not mats.has(chave):
+		var m = SpatialMaterial.new()
+		m.albedo_color = cor
+		m.albedo_texture = textura_personagem(regiao)
+		m.uv1_scale = Vector3(2, 2, 1)
+		m.roughness = 0.78
+		mats[chave] = m
+	return mats[chave]
+
 func _recolorir(no, skin):
 	# Recolore pelo nome do material; material desconhecido (detalhe
 	# proprio do modelo novo) mantem a cor dele. Chave faltando na skin
@@ -1577,7 +1757,17 @@ func _recolorir_no(no, cores):
 		for i in range(no.get_surface_material_count()):
 			var m = no.get_surface_material(i)
 			if m != null and cores.has(m.resource_name):
-				no.set_surface_material(i, mat(cores[m.resource_name]))
+				no.set_surface_material(i, mat_personagem(m.resource_name, cores[m.resource_name]))
+			elif m is SpatialMaterial and m.albedo_texture == null and m.transparency == SpatialMaterial.TRANSPARENCY_DISABLED and not m.emission_enabled:
+				# Detalhe proprio do modelo (barba, casaco, acessorio):
+				# ganha trama suave sem trocar a cor dele.
+				var chave_det = "det|" + m.resource_name + "|" + m.albedo_color.to_html()
+				if not mats.has(chave_det):
+					var copia = m.duplicate()
+					copia.albedo_texture = textura_personagem("generico")
+					copia.uv1_scale = Vector3(2, 2, 1)
+					mats[chave_det] = copia
+				no.set_surface_material(i, mats[chave_det])
 	for filho in no.get_children():
 		_recolorir_no(filho, cores)
 
@@ -1700,6 +1890,7 @@ func criar_capivara():
 	var cena = load("res://modelos/capivara.glb")
 	var raiz = cena.instance()
 	raiz.name = "Capivara"
+	_recolorir_no(raiz, {})
 	esfera(raiz, Vector3(0, 0.03, 0), 0.62, Color(0.1, 0.15, 0.1), Vector3(1, 0.06, 1.3))
 	return raiz
 
@@ -2462,6 +2653,8 @@ func aplicar_powerup(item):
 
 func _process(delta):
 	anim_t += delta
+	if baixando_atualizacao and http_download != null and lbl_atualizacao != null:
+		lbl_atualizacao.text = texto_progresso_download(http_download.get_downloaded_bytes(), http_download.get_body_size())
 	# Nuvens andam devagar sempre.
 	for n in nuvens:
 		n.translation.x += delta * 0.7
@@ -3063,7 +3256,7 @@ func atualizar_menu():
 	if btn_musica:
 		btn_musica.text = "MUSICA: LIGADA" if musica_ligada else "MUSICA: DESLIGADA"
 	if lbl_graficos_desc:
-		lbl_graficos_desc.text = ["Baixo: sem sombra, cor chapada, pouca neve/fogos, ve menos longe. Leve!", "Medio: sombra suave, texturas normais, particulas medias, ve mais longe.", "Alto: sombra melhor, texturas com brilho/reflexo, muita particula, ve bem longe."][qualidade]
+		lbl_graficos_desc.text = ["Baixo: textura simples e colorida, sem sombra, pouca neve/fogos, ve menos longe. Leve e bonito!", "Medio: sombra suave, texturas normais, particulas medias, ve mais longe.", "Alto: sombra melhor, texturas com brilho/reflexo, muita particula, ve bem longe."][qualidade]
 	if btn_tela_cheia:
 		btn_tela_cheia.text = "TELA CHEIA: LIGADA" if tela_cheia else "TELA CHEIA: DESLIGADA"
 
@@ -3287,10 +3480,10 @@ func montar_texto_atualizacao(dados):
 		for item in novidades:
 			texto += "\n- " + str(item)
 	var tamanho = int(dados.get("tamanho_mb", 0))
-	texto += "\nAo clicar BAIXAR: baixa o zip novo"
+	texto += "\nAo clicar BAIXAR E ATUALIZAR: o jogo baixa a versao nova"
 	if tamanho > 0:
 		texto += " (uns " + str(tamanho) + " MB)"
-	texto += " para a pasta do jogo. Suas moedas, personagens e recorde NAO apagam. Depois e so fechar o jogo, extrair o zip e abrir o novo."
+	texto += ", fecha sozinho, troca os arquivos velhos pelos novos e abre o jogo novo sozinho. Voce nao precisa extrair nada. Suas moedas, personagens e recorde NAO apagam: o save fica guardado fora da pasta do jogo."
 	return texto
 
 func _on_verificar_atualizacao():
@@ -3326,26 +3519,81 @@ func _on_baixar_atualizacao():
 		lbl_atualizacao.text = "O link da atualizacao nao e do nosso GitHub. Nao vou baixar."
 		return
 	tocar("clique")
-	var pasta = OS.get_executable_path().get_base_dir()
-	caminho_download = pasta + "/ZIM-RUNNER-novo.zip"
-	http_download.download_file = caminho_download
-	lbl_atualizacao.text = "Baixando a versao nova... nao feche o jogo. Suas moedas e personagens ficam salvos."
+	caminho_download = ProjectSettings.globalize_path("user://ZIM-RUNNER-novo.zip")
+	http_download.download_file = "user://ZIM-RUNNER-novo.zip"
+	lbl_atualizacao.text = "Baixando a versao nova... 0%"
 	btn_baixar_atualizacao.visible = false
+	baixando_atualizacao = true
 	var erro = http_download.request(url)
 	if erro != OK:
-		http_download.download_file = "user://ZIM-RUNNER-novo.zip"
-		caminho_download = ProjectSettings.globalize_path("user://ZIM-RUNNER-novo.zip")
-		erro = http_download.request(url)
-	if erro != OK:
+		baixando_atualizacao = false
 		lbl_atualizacao.text = "Nao consegui comecar o download. Confira a internet e tente de novo."
 
+func texto_progresso_download(baixado, total):
+	if total > 0:
+		var pct = int(clamp(float(baixado) * 100.0 / float(total), 0.0, 100.0))
+		return "Baixando a versao nova... " + str(pct) + "% (" + str(int(baixado / 1048576.0)) + " de " + str(int(total / 1048576.0)) + " MB). Nao feche o jogo: quando terminar, ele atualiza e abre sozinho."
+	return "Baixando a versao nova... " + str(int(baixado / 1048576.0)) + " MB. Nao feche o jogo: quando terminar, ele atualiza e abre sozinho."
+
+func montar_script_atualizador(zip_caminho, pasta_jogo, exe_nome, pid):
+	# Atualizador auxiliar (Windows): espera este jogo fechar, extrai
+	# o zip numa pasta temporaria, copia os arquivos novos por cima
+	# dos velhos (o save fica em user://, fora da pasta do jogo, entao
+	# moedas/personagens/recorde nao apagam), apaga o zip e abre o
+	# jogo novo sozinho. Nada de extrair na mao.
+	var zip_w = zip_caminho.replace("/", "\\").replace("'", "''")
+	var pasta_w = pasta_jogo.replace("/", "\\")
+	var linhas = []
+	linhas.append("@echo off")
+	linhas.append("chcp 65001 >nul")
+	linhas.append("title Atualizando o ZIM RUNNER...")
+	linhas.append("echo Atualizando o ZIM RUNNER, espera um pouquinho...")
+	linhas.append("set \"ZIP=" + zip_w + "\"")
+	linhas.append("set \"PASTA=" + pasta_w + "\"")
+	linhas.append("set \"EXE=" + exe_nome + "\"")
+	linhas.append("set \"PID=" + str(pid) + "\"")
+	linhas.append(":espera")
+	linhas.append("tasklist /FI \"PID eq %PID%\" 2>nul | find \"%PID%\" >nul")
+	linhas.append("if not errorlevel 1 (timeout /t 1 /nobreak >nul & goto espera)")
+	linhas.append("set \"STAGE=%TEMP%\\zim-runner-atualizacao\"")
+	linhas.append("if exist \"%STAGE%\" rmdir /s /q \"%STAGE%\"")
+	linhas.append("mkdir \"%STAGE%\"")
+	linhas.append("powershell -NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -LiteralPath '%ZIP%' -DestinationPath '%STAGE%' -Force\"")
+	linhas.append("if errorlevel 1 goto fim")
+	linhas.append("for /r \"%STAGE%\" %%F in (ZIM-RUNNER.exe) do set \"FONTE=%%~dpF\"")
+	linhas.append("if not defined FONTE goto fim")
+	linhas.append("robocopy \"%FONTE%.\" \"%PASTA%\" /E /XF zim-log.txt /NFL /NDL /NJH /NJS /NP >nul")
+	linhas.append("del /f /q \"%ZIP%\"")
+	linhas.append("rmdir /s /q \"%STAGE%\"")
+	linhas.append("start \"\" \"%PASTA%\\%EXE%\"")
+	linhas.append(":fim")
+	linhas.append("del /f /q \"%~f0\"")
+	return PoolStringArray(linhas).join("\r\n") + "\r\n"
+
+func iniciar_atualizacao_automatica():
+	var exe_caminho = OS.get_executable_path()
+	var script = montar_script_atualizador(caminho_download, exe_caminho.get_base_dir(), exe_caminho.get_file(), OS.get_process_id())
+	var caminho_bat = ProjectSettings.globalize_path("user://zim_atualizador.bat")
+	var f = File.new()
+	if f.open(caminho_bat, File.WRITE) != OK:
+		return false
+	f.store_string(script)
+	f.close()
+	salvar_save()
+	if OS.shell_open(caminho_bat) != OK:
+		return false
+	lbl_atualizacao.text = "Baixou! Fechando para atualizar... o jogo novo abre sozinho em alguns segundos."
+	get_tree().quit()
+	return true
+
 func _on_download_pronto(resultado, codigo, _cabecalhos, _corpo):
+	baixando_atualizacao = false
 	if resultado != HTTPRequest.RESULT_SUCCESS or codigo < 200 or codigo >= 400:
 		lbl_atualizacao.text = "O download nao terminou. Confira a internet e toque em VERIFICAR de novo."
 		return
 	tocar("powerup")
-	lbl_atualizacao.text = "Baixou! Passo unico: feche o jogo, extraia o arquivo ZIM-RUNNER-novo.zip que esta na pasta do jogo e abra o ZIM-RUNNER novo. Suas moedas, personagens e recorde continuam salvos."
-	OS.shell_open(caminho_download.get_base_dir())
+	if not iniciar_atualizacao_automatica():
+		lbl_atualizacao.text = "Baixou, mas nao consegui ligar o atualizador automatico. O arquivo ZIM-RUNNER-novo.zip ficou guardado; toque em VERIFICAR para tentar de novo."
 
 func criar_config_historia(camada):
 	# CONFIGURACOES: graficos, musica, Natal e historia, fora do lobby.
@@ -3373,7 +3621,7 @@ func criar_config_historia(camada):
 	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(470, 388), Vector2(330, 54), Color(0.1, 0.5, 0.3), "_on_natal")
 	rotulo(config_ui, "Atualizacao do jogo (versao " + VERSAO_JOGO + "):", 30, Vector2(820, 388), Color(1, 0.9, 0.5))
 	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(120, 456), Vector2(430, 54), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
-	btn_baixar_atualizacao = botao(config_ui, "BAIXAR ATUALIZACAO", Vector2(640, 456), Vector2(430, 54), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
+	btn_baixar_atualizacao = botao(config_ui, "BAIXAR E ATUALIZAR", Vector2(640, 456), Vector2(430, 54), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
 	btn_baixar_atualizacao.visible = false
 	lbl_atualizacao = rotulo(config_ui, "Toque em VERIFICAR para saber se tem versao nova. Nada baixa sem voce mandar.", 23, Vector2(120, 518), Color(0.85, 0.95, 1))
 	lbl_atualizacao.rect_size = Vector2(1040, 60)
@@ -3495,7 +3743,7 @@ func criar_tela_personagens(camada):
 	fundo.rect_size = Vector2(640, 720)
 	personagens_ui.add_child(fundo)
 	# Painel direito (x 640..1280): titulo/nome/info, 3 estilos e grade
-	# 4x5 dos 19 personagens; preview grande continua a esquerda.
+	# 5x6 dos 29 personagens; preview grande continua a esquerda.
 	rotulo(personagens_ui, "PERSONAGENS", 48, Vector2(664, 14), Color(1, 0.85, 0.25), Label.ALIGN_CENTER).rect_size = Vector2(600, 60)
 	lbl_personagem_nome = rotulo(personagens_ui, "", 42, Vector2(664, 76), Color(1, 1, 1), Label.ALIGN_CENTER)
 	lbl_personagem_nome.rect_size = Vector2(600, 54)
@@ -3506,13 +3754,13 @@ func criar_tela_personagens(camada):
 		b.add_font_override("font", fonte(20))
 		b.clip_text = true
 		botoes_estilo.append(b)
-	rotulo(personagens_ui, "Escolha o personagem (19):", 26, Vector2(664, 236))
+	rotulo(personagens_ui, "Escolha o personagem (29):", 26, Vector2(664, 236))
 	for i in range(PERSONAGENS.size()):
-		var b = botao(personagens_ui, "", Vector2(664 + (i % 4) * 152, 268 + int(i / 4) * 62), Vector2(144, 56), Color(0.5, 0.3, 0.8), "selecionar_personagem", [i])
-		b.add_font_override("font", fonte(20))
-		b.clip_text = true
+		var b = botao(personagens_ui, "", Vector2(664 + (i % 5) * 122, 266 + int(i / 5) * 54), Vector2(116, 50), raridade_dados(PERSONAGENS[i]["raridade"])["cor"] * 0.5, "selecionar_personagem", [i])
+		b.add_font_override("font", fonte(15))
+		b.clip_text = false
 		botoes_personagem.append(b)
-	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(780, 588), Vector2(360, 64), Color(0.15, 0.75, 0.35), "_on_equipar")
+	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(780, 594), Vector2(360, 58), Color(0.15, 0.75, 0.35), "_on_equipar")
 	botao(personagens_ui, "VOLTAR", Vector2(36, 640), Vector2(220, 60), Color(0.35, 0.4, 0.6), "_on_menu")
 	personagens_ui.visible = false
 
@@ -3544,10 +3792,15 @@ func preco_estilo(e):
 func atualizar_tela_personagens():
 	var dados = PERSONAGENS[sel_personagem]
 	lbl_personagem_nome.text = dados["nome"]
-	var info = "Moedas: " + str(moedas_total)
+	lbl_personagem_nome.add_color_override("font_color", raridade_dados(dados["raridade"])["cor"])
+	var info = dados["raridade"] + "  |  Moedas: " + str(moedas_total)
 	if not personagens_comprados[sel_personagem]:
 		if dados.get("presente_natal", false):
-			info = "Presente de Natal: abra o jogo no dia 25/12, depois da meia-noite, e ganhe de graca!"
+			info = dados["raridade"] + "  |  " + ("HOJE e 25/12: clica PEGAR DE GRACA!" if janela_noel_aberta() else "Presente de Natal: clica PEGAR DE GRACA em 25/12!")
+		elif dados.get("sazonal", "") == "natal2026":
+			info += "   ULTRA RARO: so neste Natal de 2026! Preco: " + str(dados["preco"])
+		elif dados.get("sazonal", "") == "ano_novo2026":
+			info += "   ULTRA RARO: so de 30/12 a 01/01, 2026 nas costas! Preco: " + str(dados["preco"])
 		else:
 			info += "   Preco: " + str(dados["preco"]) + " moedas"
 	elif sel_personagem == personagem_atual and sel_estilo == estilo_atual:
@@ -3556,14 +3809,15 @@ func atualizar_tela_personagens():
 	lbl_personagem_info.text = info
 	for i in range(min(PERSONAGENS.size(), botoes_personagem.size())):
 		var d = PERSONAGENS[i]
-		var texto = d.get("curto", d["nome"].split(" ")[0]) + "\n"
+		var texto = d.get("curto", d["nome"].split(" ")[0]) + "\n" + d["raridade"] + "\n"
 		if personagens_comprados[i]:
 			texto += "USANDO" if i == personagem_atual else "OK"
 		elif d.get("presente_natal", false):
-			texto += "PRESENTE"
+			texto += "PEGAR DE GRACA" if janela_noel_aberta() else "PRESENTE"
 		else:
 			texto += str(d["preco"]) + " moedas"
 		botoes_personagem[i].text = texto
+		botoes_personagem[i].visible = personagem_disponivel_loja(i)
 		botoes_personagem[i].modulate = Color(1.3, 1.3, 1.3) if i == sel_personagem else Color(0.8, 0.8, 0.9)
 	for i in range(3):
 		var nome_estilo = dados["estilos"][i]["estilo_nome"]
@@ -3574,7 +3828,7 @@ func atualizar_tela_personagens():
 		botoes_estilo[i].modulate = Color(1.3, 1.3, 1.3) if i == sel_estilo else Color(0.8, 0.8, 0.9)
 	if not personagens_comprados[sel_personagem]:
 		if dados.get("presente_natal", false):
-			btn_equipar.text = "PRESENTE DE NATAL"
+			btn_equipar.text = "PEGAR DE GRACA" if janela_noel_aberta() else "PRESENTE DE NATAL"
 		else:
 			btn_equipar.text = "COMPRAR: " + str(dados["preco"]) + " MOEDAS"
 	elif not estilo_liberado(sel_personagem, sel_estilo):
@@ -3606,7 +3860,7 @@ func selecionar_estilo(i):
 	tocar("clique")
 	_preview_personagem()
 
-# Botoes da grade 4x4 chamam selecionar_personagem(i) via binds.
+# Botoes da grade 5x6 chamam selecionar_personagem(i) via binds.
 func _on_estilo_0(): selecionar_estilo(0)
 func _on_estilo_1(): selecionar_estilo(1)
 func _on_estilo_2(): selecionar_estilo(2)
@@ -3615,11 +3869,14 @@ func equipar_selecionado():
 	# Compra com moedas do jogo se precisar; nunca dinheiro real.
 	# Papai Noel nao vende: so entra de graca na janela de Natal.
 	if sel_personagem == IDX_NOEL and not personagens_comprados[IDX_NOEL]:
-		if verificar_presente_noel():
+		if pegar_noel_gratis():
 			atualizar_tela_personagens()
 		else:
 			tocar("batida")
 			return false
+	if not personagens_comprados[sel_personagem] and not personagem_disponivel_loja(sel_personagem):
+		tocar("batida")
+		return false
 	if not personagens_comprados[sel_personagem]:
 		var preco = PERSONAGENS[sel_personagem]["preco"]
 		if moedas_total < preco:
@@ -4031,7 +4288,7 @@ func _on_prancha_7(): escolher_prancha(7)
 
 func aplicar_qualidade():
 	# Diferencas reais por preset (nao e so sombra):
-	# Baixo: sem sombra, sem textura, pouca particula, neblina curta.
+	# Baixo: textura simples colorida, sem sombra, pouca particula.
 	# Medio: sombra suave, textura normal, particula media, ve mais.
 	# Alto: sombra longe, textura com brilho/reflexo, muita particula,
 	# distancia de visao maior e ambiente mais vivo.
@@ -4667,19 +4924,23 @@ func _teste_novidades():
 	for chave in pool_itens:
 		pool_total += pool_itens[chave].size()
 	print("ZIM_TESTE_OTIMIZACAO: nos_segmento=", nos_seg, " segmentos=", segmentos.size(), " materiais=", mats.size() + mats_tex.size(), " malhas_cache=", cache_malhas.size(), " texturas_cache=", texturas.size(), " pool_itens=", pool_total)
-	# Papai Noel: janela de Natal (25/12 depois da meia-noite) libera
-	# de graca e fica; fora da janela nao libera nem vende.
+	# Papai Noel: abrir em 25/12 NAO libera sozinho; tem que clicar
+	# PEGAR DE GRACA no dia certo. Fora da janela nao pega nem vende.
 	personagens_comprados[IDX_NOEL] = false
 	noel_resgatado = false
 	var aviso_24 = texto_aviso_noel({"year": 2026, "month": 12, "day": 24, "hour": 20})
 	var noel_23 = verificar_presente_noel({"year": 2026, "month": 12, "day": 23, "hour": 12})
 	var noel_24 = verificar_presente_noel({"year": 2026, "month": 12, "day": 24, "hour": 23})
 	var noel_25 = verificar_presente_noel({"year": 2026, "month": 12, "day": 25, "hour": 0})
+	var noel_so_abrir = personagens_comprados[IDX_NOEL]
+	var noel_clicou = pegar_noel_gratis({"year": 2026, "month": 12, "day": 25, "hour": 9})
 	var noel_ficou = personagens_comprados[IDX_NOEL] and noel_resgatado
 	var dados_novos = {"versao": "9.9.9", "titulo": "Teste", "novidades": ["Personagem novo de teste", "Bug arrumado"], "tamanho_mb": 60, "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v9.9.9/ZIM-RUNNER-Windows.zip"}
 	var texto_upd = montar_texto_atualizacao(dados_novos)
-	print("ZIM_TESTE_ATUALIZACAO: versao_atual=", VERSAO_JOGO, " compara_maior=", comparar_versoes("1.10.0", "1.9.9"), " compara_igual=", comparar_versoes(VERSAO_JOGO, VERSAO_JOGO), " compara_menor=", comparar_versoes("1.0.0", VERSAO_JOGO), " changelog_ok=", "Personagem novo de teste" in texto_upd and "NAO apagam" in texto_upd, " sem_novidade_vazio=", montar_texto_atualizacao({"versao": VERSAO_JOGO}) == "")
-	print("ZIM_TESTE_NOEL: total_personagens=", PERSONAGENS.size(), " botoes=", botoes_personagem.size(), " dia23=", noel_23, " dia24_noite=", noel_24, " dia25_meia_noite=", noel_25, " ficou_no_save=", noel_ficou, " aviso_dia24=", aviso_24 != "", " janela_26=", janela_noel_aberta({"year": 2026, "month": 12, "day": 26, "hour": 10}))
+	var script_upd = montar_script_atualizador("C:/Users/Teste/AppData/Roaming/Godot/ZIM-RUNNER-novo.zip", "C:/Jogos/ZIM RUNNER", "ZIM-RUNNER.exe", 4242)
+	var upd_auto_ok = "Expand-Archive" in script_upd and "robocopy" in script_upd and "tasklist" in script_upd and "4242" in script_upd and "del /f /q" in script_upd and "start" in script_upd and "ZIM-RUNNER.exe" in script_upd
+	print("ZIM_TESTE_ATUALIZACAO: versao_atual=", VERSAO_JOGO, " compara_maior=", comparar_versoes("1.10.0", "1.9.9"), " compara_igual=", comparar_versoes(VERSAO_JOGO, VERSAO_JOGO), " compara_menor=", comparar_versoes("1.0.0", VERSAO_JOGO), " changelog_ok=", "Personagem novo de teste" in texto_upd and "NAO apagam" in texto_upd and "abre o jogo novo sozinho" in texto_upd, " sem_novidade_vazio=", montar_texto_atualizacao({"versao": VERSAO_JOGO}) == "", " automatica_ok=", upd_auto_ok, " progresso=", texto_progresso_download(5242880, 10485760))
+	print("ZIM_TESTE_NOEL: total_personagens=", PERSONAGENS.size(), " botoes=", botoes_personagem.size(), " dia23=", noel_23, " dia24_noite=", noel_24, " dia25_pode_pegar=", noel_25, " so_abrir_nao_ganha=", not noel_so_abrir, " clicou_pegou=", noel_clicou, " ficou_no_save=", noel_ficou, " aviso_dia24=", aviso_24 != "", " janela_26=", janela_noel_aberta({"year": 2026, "month": 12, "day": 26, "hour": 10}))
 	moedas_total = 5000
 	sel_personagem = 17
 	sel_estilo = 0
@@ -4689,6 +4950,34 @@ func _teste_novidades():
 	sel_personagem = IDX_NOEL
 	var equipou_noel = equipar_selecionado()
 	print("ZIM_TESTE_NOVOS: otavio=", equipou_otavio, " lia=", equipou_lia, " noel=", equipou_noel, " personagem=", personagem_atual, " nome=", PERSONAGENS[personagem_atual]["nome"])
+	# 29 personagens, 10 raridades, precos crescentes por raridade e
+	# sazonais ultra raros que somem da loja (quem comprou mantem).
+	var rar_vistas = {}
+	var precos_ok = true
+	for d_r in PERSONAGENS:
+		rar_vistas[d_r["raridade"]] = true
+		var faixa = raridade_dados(d_r["raridade"])
+		if not d_r.get("presente_natal", false) and not (d_r["preco"] == 0 and d_r["raridade"] == "Comum"):
+			if d_r["preco"] < faixa["min"] or d_r["preco"] > faixa["max"]:
+				precos_ok = false
+	var faixas_ok = true
+	for ri in range(1, RARIDADES.size()):
+		if RARIDADES[ri]["min"] <= RARIDADES[ri - 1]["max"]:
+			faixas_ok = false
+	var idx_rena = 21
+	var idx_ano = 22
+	personagens_comprados[idx_rena] = false
+	personagens_comprados[idx_ano] = false
+	var rena_natal = personagem_disponivel_loja(idx_rena, {"year": 2026, "month": 12, "day": 20})
+	var rena_depois = personagem_disponivel_loja(idx_rena, {"year": 2027, "month": 1, "day": 5})
+	var ano_antes29 = personagem_disponivel_loja(idx_ano, {"year": 2026, "month": 12, "day": 29})
+	var ano_30d = personagem_disponivel_loja(idx_ano, {"year": 2026, "month": 12, "day": 30})
+	var ano_01d = personagem_disponivel_loja(idx_ano, {"year": 2027, "month": 1, "day": 1})
+	var ano_depois29 = personagem_disponivel_loja(idx_ano, {"year": 2027, "month": 1, "day": 2})
+	personagens_comprados[idx_rena] = true
+	personagens_comprados[idx_ano] = true
+	var comprado_fica = personagem_disponivel_loja(idx_rena, {"year": 2027, "month": 6, "day": 1}) and personagem_disponivel_loja(idx_ano, {"year": 2027, "month": 6, "day": 1})
+	print("ZIM_TESTE_RARIDADES: total=", PERSONAGENS.size(), " raridades=", rar_vistas.size(), " precos_na_faixa=", precos_ok, " faixas_crescentes=", faixas_ok, " noel_gratis=", PERSONAGENS[IDX_NOEL]["preco"] == 0, " rena_natal=", rena_natal, " rena_some_depois=", not rena_depois, " ano_29_bloqueado=", not ano_antes29, " ano_30=", ano_30d, " ano_01=", ano_01d, " ano_some_02=", not ano_depois29, " quem_comprou_mantem=", comprado_fica)
 	# Tela cheia, resolucao, graficos e mapas sazonais.
 	var fs_antes = tela_cheia
 	alternar_tela_cheia()
@@ -4703,6 +4992,18 @@ func _teste_novidades():
 		aplicar_qualidade()
 		params.append([sol.shadow_enabled, camera.far, env_ref.fog_depth_end, neve.amount, get_viewport().msaa])
 	var graficos_ok = params[0][0] == false and params[1][0] == true and params[2][1] > params[1][1] and params[1][1] > params[0][1] and params[2][3] > params[0][3]
+	# Baixo tem textura simples colorida (nunca cinza/sem desenho) e
+	# personagem tem textura de detalhe na roupa.
+	qualidade = 0
+	aplicar_qualidade()
+	var mat_baixo = null
+	for chave_m in mats_tex:
+		if mats_tex[chave_m].albedo_texture != null:
+			mat_baixo = mats_tex[chave_m]
+			break
+	var baixo_ok = mat_baixo != null and mat_baixo.albedo_texture.get_width() <= 64
+	var pers_ok = mat_personagem("camisa", Color(0.2, 0.8, 0.4)).albedo_texture != null and mat_personagem("calca", Color(0.2, 0.3, 0.8)).albedo_texture != null
+	print("ZIM_TESTE_TEXTURAS: baixo_colorido=", baixo_ok, " largura_baixo=", mat_baixo.albedo_texture.get_width() if mat_baixo else -1, " personagem_texturizado=", pers_ok)
 	qualidade = 0
 	aplicar_qualidade()
 	var natal_dez = mapa_liberado("natal", {"year": 2026, "month": 12, "day": 10})

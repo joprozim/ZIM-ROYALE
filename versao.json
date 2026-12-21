@@ -1,13 +1,16 @@
 {
-  "versao": "1.2.0",
-  "titulo": "Tela cheia, mapas de Natal e Ano Novo!",
+  "versao": "1.3.0",
+  "titulo": "10 personagens novos, raridades e grafico Baixo colorido!",
   "novidades": [
-    "Tela cheia de verdade: F11, Alt+Enter ou botao nas Configuracoes, sem barrinhas do Windows.",
-    "Resolucao da janela nas Configuracoes: 1024x768, 1280x720, 1366x768 ou 1920x1080.",
-    "Graficos Baixo/Medio/Alto com diferenca de verdade: sombra, textura, particulas e distancia de visao.",
-    "Texturas mais bonitas no trem, predios, chao e trilhos.",
-    "Botao MAPAS no lobby: Cidade sempre, Natal so em dezembro e Ano Novo 2027 de 30/12 a 01/01, com cronometro antes de liberar."
+    "10 personagens novos (total 29): Elfo, Boneco de Neve, Rena do Nariz Brilhante, Festa do Ano Novo 2026, Marina Sereia, Sir Trilho, Violeta Bruxinha, Capitao Raio, Bao Panda e Farao do Trilho!",
+    "10 raridades novas com cor propria: Comum, Raro, Super Raro, Epico, Mitico, Lendario, Ultra Raro, Cromatico, Cosmico e Eterno. Cada uma mais cara que a anterior; quem ja comprou nao perde nada.",
+    "Rena Ultra Rara so neste Natal de 2026 e Festa do Ano Novo 2026 (com 2026 nas costas) so de 30/12 a 01/01: depois somem da loja para sempre!",
+    "Papai Noel gratis em 25/12: vai em PERSONAGENS e clica PEGAR DE GRACA no dia certo.",
+    "Grafico Baixo agora tem textura simples e colorida: predios, trem e chao com desenho, sem ficar cinza, e continua rodando liso.",
+    "Personagens mais texturizados: tecido, costura, bolso, jeans e detalhes nas roupas.",
+    "Atualizacao automatica de verdade: clica em BAIXAR E ATUALIZAR e o jogo baixa, fecha sozinho, troca os arquivos e abre o novo sozinho. Nada de extrair na mao.",
+    "Suas moedas, personagens e recorde continuam salvos na atualizacao."
   ],
-  "tamanho_mb": 62,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.2.0/ZIM-RUNNER-Windows.zip"
+  "tamanho_mb": 68,
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.3.0/ZIM-RUNNER-Windows.zip"
 }

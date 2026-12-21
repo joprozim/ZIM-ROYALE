@@ -12,8 +12,8 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   Windows a expectativa vem da engine (Godot 3.3 GLES2/OpenGL 2.1),
   sem promessa de teste que não foi feito.
 - Gráficos Baixo/Médio/Alto nas Configurações, com diferenças reais:
-  Baixo sem sombra e sem textura (cor chapada), pouca partícula e
-  neblina curta; Médio com sombra suave, texturas normais e
+  Baixo com textura simples de 64px e cores vivas (nunca cinza),
+  sem sombra, pouca partícula e neblina curta; Médio com sombra suave, texturas normais e
   partículas médias; Alto com sombra mais longe, texturas com
   brilho/reflexo (metal, vidro, moeda, trem), muita partícula e
   distância de visão maior. A tela explica cada um.
@@ -32,8 +32,8 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
 - **Lobby completo**: moedas sempre visíveis, recorde, nível/XP,
   botões grandes (Personagens, Passe de Natal, Missões, Pranchas/Loja),
   personagem equipado em destaque e cenário natalino atrás.
-- **Tela de personagens** (original nossa): 19 personagens originais
-  em grade 4x5 (nome curto + preço, OK ou USANDO), cada um com modelo
+- **Tela de personagens** (original nossa): 29 personagens originais
+  em grade 5x6 (nome curto + raridade + preço, OK ou USANDO), cada um com modelo
   próprio e 3 estilos (Original, Noite Neon, Festa de Natal),
   personagem grande girando/acenando à esquerda, preço em moedas do
   jogo, botão EQUIPAR/COMPRAR e voltar mantendo o equipado no lobby.
@@ -89,49 +89,95 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   vizinho mesmo sem escada nele. A câmera sobe junto no teto e
   volta ao descer.
 
-## Personagens (19)
+## Personagens (29) e raridades
 
 Todos originais nossos, comprados só com moedas ganhas jogando.
 Cada um tem 3 estilos (Original, Noite Neon, Festa de Natal; estilo
-pago com moedas, como antes) e modelo próprio em
-`modelos/personagens/`:
+pago com moedas) e modelo próprio em `modelos/personagens/`.
+A raridade aparece na grade (cor do botão) e na informação do
+personagem selecionado (nome tingido com a cor da raridade).
 
-| # | Personagem | Preço (moedas) | Modelo |
-|---|------------|----------------|--------|
-| 0 | Zeca do Trilho | 0 (grátis) | `zeca.glb` |
-| 1 | Bia Grafiteira | 300 | `bia.glb` |
-| 2 | Robô de Lata | 600 | `robo.glb` |
-| 3 | Nina Ninja | 800 | `nina.glb` |
-| 4 | Rafa Skatista | 500 | `rafa.glb` |
-| 5 | Capitão Respingo | 700 | `capitao.glb` |
-| 6 | Luna Astronauta | 1500 | `luna.glb` |
-| 7 | Zumbi do Beco | 1000 | `zumbi.glb` |
-| 8 | Rei do Trilho | 2000 | `rei.glb` |
-| 9 | Senhor Orelha | 1200 | `coelho.glb` |
-| 10 | DJ Neon | 900 | `dj.glb` |
-| 11 | Lili Lutadora | 1100 | `lili.glb` |
-| 12 | Vampiro Vini | 1300 | `vampiro.glb` |
-| 13 | Alien Zorp | 1600 | `alien.glb` |
-| 14 | Bombeira Bela | 750 | `bombeira.glb` |
-| 15 | Capivara Guarda | 2500 | `capivara_jogavel.glb` |
-| 16 | Papai Noel | presente de Natal (ver abaixo) | `papainoel.glb` |
-| 17 | Otavio Maquinista | 1400 | `maquinista.glb` |
-| 18 | Lia do Apito | 650 | `lia.glb` |
+### As 10 raridades (nomes, cores e preços nossos)
 
-**Papai Noel de graça no Natal:** quem abrir o jogo no dia 25 de
-dezembro (da meia-noite do dia 24 para o 25 até o fim do dia 25, no
-fuso local do jogador) ganha o Papai Noel de graça, para sempre —
-fica salvo. Fora dessa janela ele não vende por moedas: na grade
-aparece como "Presente de Natal". No dia 24 o lobby avisa que ele
-chega depois da meia-noite; no dia 25 o lobby avisa que já liberou.
+Inspirado no gênero (jogos como Brawl Stars têm escada de raridade
+com preço crescente), mas nomes, cores e valores são nossos. Cada
+raridade é mais cara que a anterior; quem já comprou um personagem
+não perde nada quando o preço sobe — preço novo vale só para quem
+ainda não tem. Únicas exceções: o Zeca (inicial) e o Papai Noel
+(grátis no dia certo) custam 0.
 
-Save antigo (6/16 personagens) é migrado ao carregar: os comprados
-salvos são mantidos e a lista é completada até 19 sem apagar moedas,
-recorde ou passe.
+| Raridade | Cor | Faixa de preço (moedas) |
+|----------|-----|--------------------------|
+| Comum | cinza | 0–900 |
+| Raro | azul | 1000–1600 |
+| Super Raro | verde-água | 1800–2500 |
+| Épico | roxo | 2800–3800 |
+| Mítico | rosa-choque | 4200–5500 |
+| Lendário | dourado | 6000–8000 |
+| Ultra Raro | ciano brilhante | 9000–11500 |
+| Cromático | magenta | 12000–14000 |
+| Cósmico | violeta profundo | 14500–16500 |
+| Eterno | branco-dourado | 17500–20000 |
+
+| # | Personagem | Raridade | Preço | Modelo |
+|---|------------|----------|-------|--------|
+| 0 | Zeca do Trilho | Comum | 0 (grátis) | `zeca.glb` |
+| 1 | Bia Grafiteira | Comum | 600 | `bia.glb` |
+| 2 | Robô de Lata | Raro | 1300 | `robo.glb` |
+| 3 | Nina Ninja | Épico | 3200 | `nina.glb` |
+| 4 | Rafa Skatista | Comum | 800 | `rafa.glb` |
+| 5 | Capitão Respingo | Raro | 1500 | `capitao.glb` |
+| 6 | Luna Astronauta | Mítico | 4800 | `luna.glb` |
+| 7 | Zumbi do Beco | Super Raro | 1900 | `zumbi.glb` |
+| 8 | Rei do Trilho | Lendário | 7000 | `rei.glb` |
+| 9 | Senhor Orelha | Épico | 3400 | `coelho.glb` |
+| 10 | DJ Neon | Super Raro | 2100 | `dj.glb` |
+| 11 | Lili Lutadora | Épico | 3100 | `lili.glb` |
+| 12 | Vampiro Vini | Mítico | 4600 | `vampiro.glb` |
+| 13 | Alien Zorp | Cósmico | 15000 | `alien.glb` |
+| 14 | Bombeira Bela | Raro | 1200 | `bombeira.glb` |
+| 15 | Capivara Guarda | Eterno | 18000 | `capivara_jogavel.glb` |
+| 16 | Papai Noel | Lendário | grátis em 25/12 (ver abaixo) | `papainoel.glb` |
+| 17 | Otavio Maquinista | Super Raro | 2000 | `maquinista.glb` |
+| 18 | Lia do Apito | Comum | 900 | `lia.glb` |
+| 19 | Elfo Ajudante | Épico | 3300 | `elfo.glb` |
+| 20 | Boneco de Neve | Lendário | 6800 | `boneco_neve.glb` |
+| 21 | Rena do Nariz Brilhante | Ultra Raro sazonal | 10000 | `rena.glb` |
+| 22 | Festa do Ano Novo 2026 | Ultra Raro sazonal | 11000 | `ano_novo_2026.glb` |
+| 23 | Marina Sereia | Mítico | 5000 | `sereia.glb` |
+| 24 | Sir Trilho Cavaleiro | Super Raro | 2400 | `cavaleiro.glb` |
+| 25 | Violeta Bruxinha | Épico | 3600 | `bruxinha.glb` |
+| 26 | Capitão Raio Herói | Lendário | 7500 | `heroi.glb` |
+| 27 | Bao Panda | Raro | 1600 | `panda.glb` |
+| 28 | Faraó do Trilho | Cromático | 13000 | `farao.glb` |
+
+**Papai Noel de graça no Natal:** no dia 25 de dezembro (da
+meia-noite do dia 24 para o 25 até o fim do dia 25, fuso local), vá
+em **Personagens** e clique **PEGAR DE GRAÇA** — só abrir o jogo
+não libera; tem que clicar. Clicou, é seu para sempre (fica no
+save). Fora dessa janela ele não vende por moedas. No dia 24 o
+lobby avisa que ele chega depois da meia-noite; no dia 25 o lobby
+avisa para pegar em Personagens.
+
+**Ultra raros sazonais (somem da loja):**
+
+- **Rena do Nariz Brilhante**: só aparece para comprar neste Natal
+  (dezembro de 2026). Depois some da loja para sempre — quem
+  comprou continua tendo e equipando; quem não comprou nunca mais
+  consegue essa.
+- **Festa do Ano Novo 2026**: camisa com **"2026"** grande nas
+  costas (o ano que está acabando). Só aparece de **30/12/2026 a
+  01/01/2027**; depois de 1º de janeiro some da loja para sempre
+  para quem não comprou. A cada ano um personagem de Ano Novo
+  diferente, com o ano daquele ano nas costas.
+
+Save antigo (6/16/19 personagens) é migrado ao carregar: os
+comprados salvos são mantidos e a lista é completada até 29 sem
+apagar moedas, recorde ou passe.
 
 ## Modelos (Blender)
 
-Os 19 personagens partem de uma base corporal livre de licença
+Os 29 personagens partem de uma base corporal livre de licença
 **CC0 1.0** (Boy Base Body Mesh, de Mint), vestida e modificada por
 nós no Blender para cada personagem original; a capivara guarda que
 persegue o jogador é o modelo `modelos/capivara.glb`. As partes
@@ -232,18 +278,20 @@ arquivo `versao.json` da branch `main` deste repositório
 (`raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json`),
 compara com `VERSAO_JOGO` (constante em `main.gd`) e, se houver
 versão maior, mostra o changelog em português simples e explica o
-que vai acontecer **antes** de baixar. Ao clicar **Baixar
-atualização**, o zip é baixado para a pasta do jogo como
-`ZIM-RUNNER-novo.zip` (só aceita URL deste repositório) e a pasta é
-aberta; o jogador fecha o jogo, extrai e abre o novo. O save
-(`user://zim_runner.json`) não é tocado: moedas, personagens e
-recorde continuam.
+que vai acontecer **antes** de baixar. Ao clicar **Baixar e
+atualizar**, o zip é baixado (só aceita URL deste repositório) com
+progresso na tela; ao terminar, um atualizador auxiliar espera o
+jogo fechar, extrai o zip numa pasta temporária, copia os arquivos
+novos por cima dos velhos, apaga o zip e abre o jogo novo sozinho.
+Nada de extrair na mão. O save (`user://zim_runner.json`, fora da
+pasta do jogo) não é tocado: moedas, personagens e recorde
+continuam.
 
 ### Como publicar uma atualização nova
 
-1. Suba `VERSAO_JOGO` em `main.gd` (ex.: `1.2.0`) e exporte o zip
+1. Suba `VERSAO_JOGO` em `main.gd` (ex.: `1.3.0`) e exporte o zip
    Windows normalmente.
-2. Crie uma **Release** no GitHub com a tag `v1.2.0` e anexe o
+2. Crie uma **Release** no GitHub com a tag `v1.3.0` e anexe o
    `ZIM-RUNNER-Windows.zip`.
 3. Atualize `versao.json` na `main`: `versao` maior que a anterior,
    `titulo`, `novidades` (lista em português simples, é o texto que
