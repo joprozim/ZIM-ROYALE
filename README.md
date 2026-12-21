@@ -19,8 +19,8 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
 - **Lobby completo**: moedas sempre visíveis, recorde, nível/XP,
   botões grandes (Personagens, Passe de Natal, Missões, Pranchas/Loja),
   personagem equipado em destaque e cenário natalino atrás.
-- **Tela de personagens** (original nossa): 16 personagens originais
-  em grade 4x4 (nome curto + preço, OK ou USANDO), cada um com modelo
+- **Tela de personagens** (original nossa): 19 personagens originais
+  em grade 4x5 (nome curto + preço, OK ou USANDO), cada um com modelo
   próprio e 3 estilos (Original, Noite Neon, Festa de Natal),
   personagem grande girando/acenando à esquerda, preço em moedas do
   jogo, botão EQUIPAR/COMPRAR e voltar mantendo o equipado no lobby.
@@ -76,7 +76,7 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   vizinho mesmo sem escada nele. A câmera sobe junto no teto e
   volta ao descer.
 
-## Personagens (16)
+## Personagens (19)
 
 Todos originais nossos, comprados só com moedas ganhas jogando.
 Cada um tem 3 estilos (Original, Noite Neon, Festa de Natal; estilo
@@ -101,14 +101,24 @@ pago com moedas, como antes) e modelo próprio em
 | 13 | Alien Zorp | 1600 | `alien.glb` |
 | 14 | Bombeira Bela | 750 | `bombeira.glb` |
 | 15 | Capivara Guarda | 2500 | `capivara_jogavel.glb` |
+| 16 | Papai Noel | presente de Natal (ver abaixo) | `papainoel.glb` |
+| 17 | Otavio Maquinista | 1400 | `maquinista.glb` |
+| 18 | Lia do Apito | 650 | `lia.glb` |
 
-Save antigo (6 personagens) é migrado ao carregar: os comprados
-salvos são mantidos e a lista é completada até 16 sem apagar moedas,
+**Papai Noel de graça no Natal:** quem abrir o jogo no dia 25 de
+dezembro (da meia-noite do dia 24 para o 25 até o fim do dia 25, no
+fuso local do jogador) ganha o Papai Noel de graça, para sempre —
+fica salvo. Fora dessa janela ele não vende por moedas: na grade
+aparece como "Presente de Natal". No dia 24 o lobby avisa que ele
+chega depois da meia-noite; no dia 25 o lobby avisa que já liberou.
+
+Save antigo (6/16 personagens) é migrado ao carregar: os comprados
+salvos são mantidos e a lista é completada até 19 sem apagar moedas,
 recorde ou passe.
 
 ## Modelos (Blender)
 
-Os 16 personagens partem de uma base corporal livre de licença
+Os 19 personagens partem de uma base corporal livre de licença
 **CC0 1.0** (Boy Base Body Mesh, de Mint), vestida e modificada por
 nós no Blender para cada personagem original; a capivara guarda que
 persegue o jogador é o modelo `modelos/capivara.glb`. As partes
@@ -201,3 +211,30 @@ abra o SEGURO e envie o `zim-log.txt`.
   (moedas/barreiras/impulso/drone reaproveitam nos), menos nos por
   segmento de cenario (188 -> 153) e camera sem desenhar alem da
   neblina. Nenhum conteudo removido.
+
+## Atualização dentro do jogo
+
+Em **Configurações → Verificar atualizações**, o jogo consulta o
+arquivo `versao.json` da branch `main` deste repositório
+(`raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json`),
+compara com `VERSAO_JOGO` (constante em `main.gd`) e, se houver
+versão maior, mostra o changelog em português simples e explica o
+que vai acontecer **antes** de baixar. Ao clicar **Baixar
+atualização**, o zip é baixado para a pasta do jogo como
+`ZIM-RUNNER-novo.zip` (só aceita URL deste repositório) e a pasta é
+aberta; o jogador fecha o jogo, extrai e abre o novo. O save
+(`user://zim_runner.json`) não é tocado: moedas, personagens e
+recorde continuam.
+
+### Como publicar uma atualização nova
+
+1. Suba `VERSAO_JOGO` em `main.gd` (ex.: `1.2.0`) e exporte o zip
+   Windows normalmente.
+2. Crie uma **Release** no GitHub com a tag `v1.2.0` e anexe o
+   `ZIM-RUNNER-Windows.zip`.
+3. Atualize `versao.json` na `main`: `versao` maior que a anterior,
+   `titulo`, `novidades` (lista em português simples, é o texto que
+   o jogador lê antes de baixar), `tamanho_mb` aproximado e
+   `zip_url` apontando para o zip da Release.
+4. Pronto: quem estiver numa versão menor vê o aviso ao tocar em
+   Verificar atualizações. Nunca diminua a versão do `versao.json`.

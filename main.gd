@@ -8,6 +8,18 @@ const LANE_X = [-2.3, 0.0, 2.3]
 const SEG_LEN = 20.0
 const SEG_COUNT = 9
 const SAVE_PATH = "user://zim_runner.json"
+# Atualizacao dentro do jogo: a versao nova e anunciada no arquivo
+# versao.json do repositorio (main). Para publicar: subir o zip numa
+# Release do GitHub e atualizar versao.json (versao maior + novidades
+# em portugues simples + zip_url). Ver README "Como publicar atualizacao".
+const VERSAO_JOGO = "1.1.0"
+const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
+var http_versao = null
+var http_download = null
+var atualizacao_dados = {}
+var lbl_atualizacao = null
+var btn_baixar_atualizacao = null
+var caminho_download = ""
 
 var rng = RandomNumberGenerator.new()
 var mats = {}
@@ -19,7 +31,10 @@ var personagem_atual = 0
 var estilo_atual = 0
 var sel_personagem = 0
 var sel_estilo = 0
-var personagens_comprados = [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false] # 16 personagens
+var personagens_comprados = [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false] # 19 personagens
+const IDX_NOEL = 16 # Papai Noel: presente gratis na janela de Natal
+var noel_resgatado = false # pegou na janela: fica para sempre no save
+var lbl_noel_aviso = null
 var estilos_desbloqueados = {} # "personagem_estilo" -> true (estilo 0 sempre livre)
 var PERSONAGENS = []
 var xp_total = 0
@@ -165,11 +180,11 @@ func _estilo(nome, base, mudancas):
 	return e
 
 func montar_personagens():
-	# 16 personagens originais nossos, cada um com modelo proprio em
+	# 19 personagens originais nossos, cada um com modelo proprio em
 	# modelos/personagens/ e 3 estilos (Original, Noite Neon, Festa de
 	# Natal). O estilo herda o "modelo" da base (duplicate em _estilo) e
 	# muda cabelo/roupa/bone/cores pelo nome do material. "curto" e o
-	# nome que cabe no botao da grade 4x4.
+	# nome que cabe no botao da grade 4x5.
 	var bases = [
 		{"nome": "Zeca do Trilho", "curto": "Zeca", "preco": 0, "modelo": "res://modelos/personagens/zeca.glb", "camisa": Color(0.1,0.75,0.45), "calca": Color(0.15,0.25,0.65), "bone": Color(0.95,0.3,0.25), "mochila": Color(0.98,0.65,0.1), "pele": Color(0.72,0.48,0.32), "cabelo": Color(0.16,0.09,0.05), "tenis": Color(0.95,0.3,0.25), "acento": Color(1,0.85,0.2)},
 		{"nome": "Bia Grafiteira", "curto": "Bia", "preco": 300, "modelo": "res://modelos/personagens/bia.glb", "camisa": Color(0.98,0.55,0.1), "calca": Color(0.55,0.2,0.75), "bone": Color(0.1,0.85,0.75), "mochila": Color(0.95,0.35,0.65), "pele": Color(0.55,0.36,0.24), "cabelo": Color(0.85,0.2,0.55), "tenis": Color(0.2,0.9,0.5), "acento": Color(1,1,1)},
@@ -187,6 +202,9 @@ func montar_personagens():
 		{"nome": "Alien Zorp", "curto": "Zorp", "preco": 1600, "modelo": "res://modelos/personagens/alien.glb", "camisa": Color(0.7,0.72,0.8), "calca": Color(0.35,0.2,0.6), "bone": Color(0.4,0.95,0.6), "mochila": Color(0.2,0.75,0.85), "pele": Color(0.35,0.85,0.45), "cabelo": Color(0.1,0.45,0.25), "tenis": Color(0.75,0.78,0.85), "acento": Color(0.95,0.95,0.25)},
 		{"nome": "Bombeira Bela", "curto": "Bela", "preco": 750, "modelo": "res://modelos/personagens/bombeira.glb", "camisa": Color(0.8,0.18,0.12), "calca": Color(0.22,0.18,0.16), "bone": Color(0.98,0.75,0.15), "mochila": Color(0.6,0.62,0.65), "pele": Color(0.68,0.46,0.32), "cabelo": Color(0.35,0.2,0.1), "tenis": Color(0.12,0.12,0.12), "acento": Color(0.98,0.85,0.2)},
 		{"nome": "Capivara Guarda", "curto": "Capivara", "preco": 2500, "modelo": "res://modelos/personagens/capivara_jogavel.glb", "camisa": Color(0.12,0.25,0.55), "calca": Color(0.35,0.25,0.18), "bone": Color(0.1,0.2,0.45), "mochila": Color(0.2,0.55,0.3), "pele": Color(0.55,0.38,0.25), "cabelo": Color(0.35,0.24,0.15), "tenis": Color(0.25,0.18,0.12), "acento": Color(0.99,0.8,0.2)},
+		{"nome": "Papai Noel", "curto": "Noel", "preco": 0, "presente_natal": true, "modelo": "res://modelos/personagens/papainoel.glb", "camisa": Color(0.85,0.12,0.15), "calca": Color(0.85,0.12,0.15), "bone": Color(0.85,0.12,0.15), "mochila": Color(0.12,0.55,0.3), "pele": Color(0.94,0.68,0.52), "cabelo": Color(0.97,0.97,0.98), "tenis": Color(0.1,0.1,0.12), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Otavio Maquinista", "curto": "Otavio", "preco": 1400, "modelo": "res://modelos/personagens/maquinista.glb", "camisa": Color(0.2,0.35,0.65), "calca": Color(0.2,0.35,0.65), "bone": Color(0.15,0.3,0.6), "mochila": Color(0.55,0.38,0.22), "pele": Color(0.8,0.55,0.4), "cabelo": Color(0.62,0.58,0.54), "tenis": Color(0.35,0.22,0.12), "acento": Color(0.85,0.25,0.2)},
+		{"nome": "Lia do Apito", "curto": "Lia", "preco": 650, "modelo": "res://modelos/personagens/lia.glb", "camisa": Color(0.05,0.5,0.5), "calca": Color(0.35,0.25,0.18), "bone": Color(0.05,0.45,0.45), "mochila": Color(0.98,0.8,0.15), "pele": Color(0.45,0.28,0.17), "cabelo": Color(0.1,0.06,0.05), "tenis": Color(0.98,0.8,0.15), "acento": Color(0.98,0.8,0.16)},
 	]
 	PERSONAGENS = []
 	for b in bases:
@@ -195,10 +213,45 @@ func montar_personagens():
 			_estilo("Noite Neon", b, {"camisa": Color(0.12,0.12,0.3), "bone": Color(0.2,0.95,0.9), "mochila": Color(0.85,0.2,0.75), "acento": Color(0.2,0.95,0.9), "tenis": Color(0.2,0.95,0.9), "cabelo": Color(0.2,0.6,0.95)}),
 			_estilo("Festa de Natal", b, {"camisa": Color(0.1,0.55,0.3), "calca": Color(0.85,0.12,0.15), "bone": Color(0.85,0.12,0.15), "mochila": Color(0.99,0.8,0.2), "acento": Color(1,1,1), "tenis": Color(0.85,0.12,0.15)}),
 		]
-		PERSONAGENS.append({"nome": b["nome"], "curto": b["curto"], "preco": b["preco"], "modelo": b["modelo"], "estilos": estilos})
+		PERSONAGENS.append({"nome": b["nome"], "curto": b["curto"], "preco": b["preco"], "presente_natal": b.get("presente_natal", false), "modelo": b["modelo"], "estilos": estilos})
 
 func skin_atual_dict():
 	return PERSONAGENS[personagem_atual]["estilos"][estilo_atual]
+
+# ---------- Papai Noel: presente gratis na noite de Natal ----------
+# Janela: dia 25 de dezembro inteiro no fuso local do jogador (da
+# meia-noite do dia 24 para o 25 ate o fim do dia 25). Quem abrir o
+# jogo na janela ganha o Noel para sempre (fica no save). Fora da
+# janela ele NAO vende por moedas: e presente, nao mercadoria.
+func janela_noel_aberta(data = null):
+	var d = data
+	if d == null:
+		d = OS.get_date()
+		var t = OS.get_time()
+		d["hour"] = t["hour"]
+	return int(d.get("month", 0)) == 12 and int(d.get("day", 0)) == 25
+
+func verificar_presente_noel(data = null):
+	# Retorna true se acabou de liberar agora.
+	if personagens_comprados.size() > IDX_NOEL and personagens_comprados[IDX_NOEL]:
+		noel_resgatado = true
+		return false
+	if janela_noel_aberta(data):
+		personagens_comprados[IDX_NOEL] = true
+		noel_resgatado = true
+		salvar_save()
+		return true
+	return false
+
+func texto_aviso_noel(data = null):
+	var d = data if data != null else OS.get_date()
+	if janela_noel_aberta(d) and not noel_resgatado:
+		return "HOJE e Natal! Papai Noel liberado de graca em PERSONAGENS!"
+	if janela_noel_aberta(d):
+		return "Feliz Natal! O Papai Noel ja e seu, veja em PERSONAGENS!"
+	if int(d.get("month", 0)) == 12 and int(d.get("day", 0)) == 24 and not noel_resgatado:
+		return "Amanha, depois da meia-noite, o Papai Noel chega de graca!"
+	return ""
 
 func nivel_jogador():
 	return 1 + int(xp_total / 500)
@@ -866,6 +919,7 @@ func _ready():
 	montar_personagens()
 	natal = OS.get_date()["month"] == 12
 	carregar_save()
+	verificar_presente_noel()
 	if modo_seguro:
 		qualidade = 0
 		musica_ligada = false
@@ -1144,6 +1198,7 @@ const QUADRIL_Y = 0.84
 var gorro_no = null
 var cachecol_no = null
 var bone_no = null
+var bone_nos = []
 
 func _recolorir(no, skin):
 	# Recolore pelo nome do material; material desconhecido (detalhe
@@ -1235,6 +1290,10 @@ func criar_personagem(skin):
 	gorro_no = raiz.find_node("gorro_mesh", true, false)
 	cachecol_no = raiz.find_node("cachecol_mesh", true, false)
 	bone_no = raiz.find_node("bone_mesh", true, false)
+	# Chapeu proprio inteiro: bone_mesh + aba/listras/pompom (bone_*),
+	# senao sobra pedaco flutuando quando o gorro de Natal aparece.
+	bone_nos = []
+	_coletar_bone(raiz)
 	aplicar_natal_personagem()
 	# Sombra falsa simples (disco escuro achatado).
 	var sombra = esfera(raiz, Vector3(0, 0.03, 0), 0.52, Color(0.1, 0.15, 0.1), Vector3(1, 0.06, 1.15))
@@ -1242,13 +1301,19 @@ func criar_personagem(skin):
 	partes["sombra"] = sombra
 	return raiz
 
+func _coletar_bone(no):
+	if no.name.begins_with("bone_") and no is Spatial:
+		bone_nos.append(no)
+	for filho in no.get_children():
+		_coletar_bone(filho)
+
 func aplicar_natal_personagem():
 	if gorro_no:
 		gorro_no.visible = natal
 	if cachecol_no:
 		cachecol_no.visible = natal
-	if bone_no:
-		bone_no.visible = not natal
+	for no in bone_nos:
+		no.visible = not natal
 
 func criar_cenario_lobby():
 	# O lobby JA e a cena da historia: vagao parado ao lado, com o Z
@@ -2553,6 +2618,8 @@ func criar_ui():
 	lbl_menu_info.rect_size = Vector2(600, 38)
 	lbl_lobby_palavra = rotulo(menu_ui, "", 26, Vector2(290, 272), Color(0.75, 1, 0.85), Label.ALIGN_CENTER)
 	lbl_lobby_palavra.rect_size = Vector2(700, 36)
+	lbl_noel_aviso = rotulo(menu_ui, "", 30, Vector2(240, 308), Color(1, 0.55, 0.45), Label.ALIGN_CENTER)
+	lbl_noel_aviso.rect_size = Vector2(800, 40)
 	# Botoes grandes do lobby (graficos/musica/Natal ficam em Configuracoes).
 	botao(menu_ui, "PERSONAGENS", Vector2(36, 300), Vector2(270, 74), Color(0.6, 0.35, 0.85), "_on_personagens")
 	icone_redondo(menu_ui, "★", Vector2(18, 316), 42, Color(0.98, 0.72, 0.12), 26)
@@ -2609,6 +2676,9 @@ func criar_ui():
 	pausa_ui.visible = false
 
 func atualizar_menu():
+	verificar_presente_noel()
+	if lbl_noel_aviso:
+		lbl_noel_aviso.text = texto_aviso_noel()
 	lbl_menu_info.text = "Recorde: " + formatar_numero(recorde)
 	atualizar_hud_palavra()
 	lbl_lobby_moedas.text = "Moedas: " + formatar_numero(moedas_total)
@@ -2813,20 +2883,122 @@ func criar_intro_ui(camada):
 	pular.mouse_filter = Control.MOUSE_FILTER_STOP
 	intro_ui.visible = false
 
+# ---------- Atualizacao dentro do jogo ----------
+func comparar_versoes(a, b):
+	# Retorna 1 se a > b, -1 se a < b, 0 se iguais. "1.10.0" > "1.9.9".
+	var pa = str(a).split(".")
+	var pb = str(b).split(".")
+	for i in range(max(pa.size(), pb.size())):
+		var va = int(pa[i]) if i < pa.size() else 0
+		var vb = int(pb[i]) if i < pb.size() else 0
+		if va != vb:
+			return 1 if va > vb else -1
+	return 0
+
+func montar_texto_atualizacao(dados):
+	# Changelog em portugues simples + explicacao do que vai acontecer
+	# ANTES de baixar (regra do Noob). Retorna "" se nao ha novidade.
+	if typeof(dados) != TYPE_DICTIONARY:
+		return ""
+	var versao_nova = str(dados.get("versao", ""))
+	if versao_nova == "" or comparar_versoes(versao_nova, VERSAO_JOGO) <= 0:
+		return ""
+	var texto = "Tem versao nova: " + versao_nova + " (a sua e " + VERSAO_JOGO + ")."
+	var titulo = str(dados.get("titulo", ""))
+	if titulo != "":
+		texto += " " + titulo
+	var novidades = dados.get("novidades", [])
+	if typeof(novidades) == TYPE_ARRAY and novidades.size() > 0:
+		texto += "\nO que tem de novo:"
+		for item in novidades:
+			texto += "\n- " + str(item)
+	var tamanho = int(dados.get("tamanho_mb", 0))
+	texto += "\nAo clicar BAIXAR: baixa o zip novo"
+	if tamanho > 0:
+		texto += " (uns " + str(tamanho) + " MB)"
+	texto += " para a pasta do jogo. Suas moedas, personagens e recorde NAO apagam. Depois e so fechar o jogo, extrair o zip e abrir o novo."
+	return texto
+
+func _on_verificar_atualizacao():
+	tocar("clique")
+	lbl_atualizacao.text = "Procurando versao nova na internet..."
+	btn_baixar_atualizacao.visible = false
+	var erro = http_versao.request(URL_VERSAO)
+	if erro != OK:
+		lbl_atualizacao.text = "Nao consegui procurar agora. Confira a internet e tente de novo."
+
+func _on_versao_recebida(resultado, codigo, _cabecalhos, corpo):
+	if resultado != HTTPRequest.RESULT_SUCCESS or codigo != 200:
+		lbl_atualizacao.text = "Nao consegui falar com o GitHub agora. Confira a internet e tente de novo."
+		return
+	var json = JSON.parse(corpo.get_string_from_utf8())
+	if json.error != OK or typeof(json.result) != TYPE_DICTIONARY:
+		lbl_atualizacao.text = "A resposta da atualizacao veio estranha. Tente de novo depois."
+		return
+	atualizacao_dados = json.result
+	var texto = montar_texto_atualizacao(atualizacao_dados)
+	if texto == "":
+		lbl_atualizacao.text = "Seu jogo ja esta na versao mais nova (" + VERSAO_JOGO + "). Nada para baixar."
+		btn_baixar_atualizacao.visible = false
+	else:
+		lbl_atualizacao.text = texto
+		btn_baixar_atualizacao.visible = true
+		tocar("powerup")
+
+func _on_baixar_atualizacao():
+	# So baixa do nosso repositorio oficial, nunca de outro lugar.
+	var url = str(atualizacao_dados.get("zip_url", ""))
+	if not url.begins_with("https://github.com/joprozim/ZIM-ROYALE/"):
+		lbl_atualizacao.text = "O link da atualizacao nao e do nosso GitHub. Nao vou baixar."
+		return
+	tocar("clique")
+	var pasta = OS.get_executable_path().get_base_dir()
+	caminho_download = pasta + "/ZIM-RUNNER-novo.zip"
+	http_download.download_file = caminho_download
+	lbl_atualizacao.text = "Baixando a versao nova... nao feche o jogo. Suas moedas e personagens ficam salvos."
+	btn_baixar_atualizacao.visible = false
+	var erro = http_download.request(url)
+	if erro != OK:
+		http_download.download_file = "user://ZIM-RUNNER-novo.zip"
+		caminho_download = ProjectSettings.globalize_path("user://ZIM-RUNNER-novo.zip")
+		erro = http_download.request(url)
+	if erro != OK:
+		lbl_atualizacao.text = "Nao consegui comecar o download. Confira a internet e tente de novo."
+
+func _on_download_pronto(resultado, codigo, _cabecalhos, _corpo):
+	if resultado != HTTPRequest.RESULT_SUCCESS or codigo < 200 or codigo >= 400:
+		lbl_atualizacao.text = "O download nao terminou. Confira a internet e toque em VERIFICAR de novo."
+		return
+	tocar("powerup")
+	lbl_atualizacao.text = "Baixou! Passo unico: feche o jogo, extraia o arquivo ZIM-RUNNER-novo.zip que esta na pasta do jogo e abra o ZIM-RUNNER novo. Suas moedas, personagens e recorde continuam salvos."
+	OS.shell_open(caminho_download.get_base_dir())
+
 func criar_config_historia(camada):
 	# CONFIGURACOES: graficos, musica, Natal e historia, fora do lobby.
 	config_ui = _criar_painel(camada, "CONFIGURACOES", Color(0.75, 0.9, 1))
-	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 32, Vector2(160, 140), Color(1, 0.9, 0.5))
+	rotulo(config_ui, "Graficos (Baixo e o melhor para PC fraco):", 32, Vector2(160, 124), Color(1, 0.9, 0.5))
 	var nomes_q = ["Baixo", "Medio", "Alto"]
 	for i in range(3):
-		var b = botao(config_ui, nomes_q[i], Vector2(160 + i * 230, 192), Vector2(210, 64), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
+		var b = botao(config_ui, nomes_q[i], Vector2(160 + i * 230, 168), Vector2(210, 58), Color(0.35, 0.4, 0.6), "_on_qualidade_" + str(i))
 		botoes_qualidade.append(b)
-	rotulo(config_ui, "Som e tema:", 32, Vector2(160, 292), Color(1, 0.9, 0.5))
-	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(160, 344), Vector2(430, 64), Color(0.45, 0.3, 0.7), "_on_musica")
-	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(640, 344), Vector2(430, 64), Color(0.1, 0.5, 0.3), "_on_natal")
-	rotulo(config_ui, "Conheca o motivo da fuga:", 32, Vector2(160, 444), Color(1, 0.9, 0.5))
-	botao(config_ui, "HISTORIA DO ZIM", Vector2(160, 496), Vector2(430, 64), Color(0.15, 0.6, 0.55), "_on_historia")
-	botao(config_ui, "VOLTAR", Vector2(640, 496), Vector2(430, 64), Color(0.35, 0.4, 0.6), "_on_menu")
+	rotulo(config_ui, "Som e tema:", 32, Vector2(160, 246), Color(1, 0.9, 0.5))
+	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(160, 288), Vector2(430, 58), Color(0.45, 0.3, 0.7), "_on_musica")
+	btn_natal = botao(config_ui, "NATAL: LIGADO", Vector2(640, 288), Vector2(430, 58), Color(0.1, 0.5, 0.3), "_on_natal")
+	rotulo(config_ui, "Atualizacao do jogo (versao " + VERSAO_JOGO + "):", 32, Vector2(160, 364), Color(1, 0.9, 0.5))
+	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(160, 406), Vector2(430, 58), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+	btn_baixar_atualizacao = botao(config_ui, "BAIXAR ATUALIZACAO", Vector2(640, 406), Vector2(430, 58), Color(0.15, 0.75, 0.35), "_on_baixar_atualizacao")
+	btn_baixar_atualizacao.visible = false
+	lbl_atualizacao = rotulo(config_ui, "Toque em VERIFICAR para saber se tem versao nova. Nada baixa sem voce mandar.", 24, Vector2(160, 472), Color(0.85, 0.95, 1))
+	lbl_atualizacao.rect_size = Vector2(960, 92)
+	lbl_atualizacao.autowrap = true
+	http_versao = HTTPRequest.new()
+	config_ui.add_child(http_versao)
+	http_versao.connect("request_completed", self, "_on_versao_recebida")
+	http_download = HTTPRequest.new()
+	config_ui.add_child(http_download)
+	http_download.connect("request_completed", self, "_on_download_pronto")
+	botao(config_ui, "HISTORIA DO ZIM", Vector2(160, 576), Vector2(430, 58), Color(0.15, 0.6, 0.55), "_on_historia")
+	botao(config_ui, "VOLTAR", Vector2(640, 576), Vector2(430, 58), Color(0.35, 0.4, 0.6), "_on_menu")
 	# HISTORIA em portugues simples.
 	historia_ui = _criar_painel(camada, "A HISTORIA DO ZIM", Color(0.55, 0.95, 0.75))
 	var texto = rotulo(historia_ui, "Um dia, na estacao, o personagem pichou um Z bem grande no vagao do trem.\n\nA Capivara Guarda e a zeladora dos trilhos: ela cuida da estacao e quer que ele limpe o vagao.\n\nPor isso, a cada corrida, ele foge dela pelos trilhos, pulando barreiras, subindo nos trens e coletando moedas.\n\nSe ela pegar, ele vai ter que limpar tudo. Corre!", 32, Vector2(170, 150), Color(1, 1, 1))
@@ -2927,7 +3099,7 @@ func criar_tela_personagens(camada):
 	fundo.rect_size = Vector2(640, 720)
 	personagens_ui.add_child(fundo)
 	# Painel direito (x 640..1280): titulo/nome/info, 3 estilos e grade
-	# 4x4 dos 16 personagens; preview grande continua a esquerda.
+	# 4x5 dos 19 personagens; preview grande continua a esquerda.
 	rotulo(personagens_ui, "PERSONAGENS", 48, Vector2(664, 14), Color(1, 0.85, 0.25), Label.ALIGN_CENTER).rect_size = Vector2(600, 60)
 	lbl_personagem_nome = rotulo(personagens_ui, "", 42, Vector2(664, 76), Color(1, 1, 1), Label.ALIGN_CENTER)
 	lbl_personagem_nome.rect_size = Vector2(600, 54)
@@ -2938,17 +3110,18 @@ func criar_tela_personagens(camada):
 		b.add_font_override("font", fonte(20))
 		b.clip_text = true
 		botoes_estilo.append(b)
-	rotulo(personagens_ui, "Escolha o personagem:", 26, Vector2(664, 240))
+	rotulo(personagens_ui, "Escolha o personagem (19):", 26, Vector2(664, 236))
 	for i in range(PERSONAGENS.size()):
-		var b = botao(personagens_ui, "", Vector2(664 + (i % 4) * 152, 282 + int(i / 4) * 78), Vector2(144, 70), Color(0.5, 0.3, 0.8), "selecionar_personagem", [i])
+		var b = botao(personagens_ui, "", Vector2(664 + (i % 4) * 152, 268 + int(i / 4) * 62), Vector2(144, 56), Color(0.5, 0.3, 0.8), "selecionar_personagem", [i])
 		b.add_font_override("font", fonte(20))
 		b.clip_text = true
 		botoes_personagem.append(b)
-	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(780, 600), Vector2(360, 68), Color(0.15, 0.75, 0.35), "_on_equipar")
+	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(780, 588), Vector2(360, 64), Color(0.15, 0.75, 0.35), "_on_equipar")
 	botao(personagens_ui, "VOLTAR", Vector2(36, 640), Vector2(220, 60), Color(0.35, 0.4, 0.6), "_on_menu")
 	personagens_ui.visible = false
 
 func abrir_personagens():
+	verificar_presente_noel()
 	estado = "personagens"
 	sel_personagem = personagem_atual
 	sel_estilo = estilo_atual
@@ -2977,15 +3150,21 @@ func atualizar_tela_personagens():
 	lbl_personagem_nome.text = dados["nome"]
 	var info = "Moedas: " + str(moedas_total)
 	if not personagens_comprados[sel_personagem]:
-		info += "   Preco: " + str(dados["preco"]) + " moedas"
+		if dados.get("presente_natal", false):
+			info = "Presente de Natal: abra o jogo no dia 25/12, depois da meia-noite, e ganhe de graca!"
+		else:
+			info += "   Preco: " + str(dados["preco"]) + " moedas"
 	elif sel_personagem == personagem_atual and sel_estilo == estilo_atual:
 		info += "   Equipado"
+	lbl_personagem_info.add_font_override("font", fonte(21 if info.length() > 58 else 26))
 	lbl_personagem_info.text = info
 	for i in range(min(PERSONAGENS.size(), botoes_personagem.size())):
 		var d = PERSONAGENS[i]
 		var texto = d.get("curto", d["nome"].split(" ")[0]) + "\n"
 		if personagens_comprados[i]:
 			texto += "USANDO" if i == personagem_atual else "OK"
+		elif d.get("presente_natal", false):
+			texto += "PRESENTE"
 		else:
 			texto += str(d["preco"]) + " moedas"
 		botoes_personagem[i].text = texto
@@ -2998,7 +3177,10 @@ func atualizar_tela_personagens():
 			botoes_estilo[i].text = nome_estilo + " " + str(preco_estilo(i))
 		botoes_estilo[i].modulate = Color(1.3, 1.3, 1.3) if i == sel_estilo else Color(0.8, 0.8, 0.9)
 	if not personagens_comprados[sel_personagem]:
-		btn_equipar.text = "COMPRAR: " + str(dados["preco"]) + " MOEDAS"
+		if dados.get("presente_natal", false):
+			btn_equipar.text = "PRESENTE DE NATAL"
+		else:
+			btn_equipar.text = "COMPRAR: " + str(dados["preco"]) + " MOEDAS"
 	elif not estilo_liberado(sel_personagem, sel_estilo):
 		btn_equipar.text = "COMPRAR ESTILO: " + str(preco_estilo(sel_estilo))
 	elif sel_personagem == personagem_atual and sel_estilo == estilo_atual:
@@ -3035,6 +3217,13 @@ func _on_estilo_2(): selecionar_estilo(2)
 
 func equipar_selecionado():
 	# Compra com moedas do jogo se precisar; nunca dinheiro real.
+	# Papai Noel nao vende: so entra de graca na janela de Natal.
+	if sel_personagem == IDX_NOEL and not personagens_comprados[IDX_NOEL]:
+		if verificar_presente_noel():
+			atualizar_tela_personagens()
+		else:
+			tocar("batida")
+			return false
 	if not personagens_comprados[sel_personagem]:
 		var preco = PERSONAGENS[sel_personagem]["preco"]
 		if moedas_total < preco:
@@ -3702,6 +3891,7 @@ func salvar_save():
 			"ranking_local": ranking_local, "letras_palavra": letras_palavra,
 			"palavra_periodo": palavra_periodo, "palavra_completa_periodo": palavra_completa_periodo,
 		"caixa_dia_resgatada": caixa_dia_resgatada, "conjunto_bonus_dia": conjunto_bonus_dia,
+		"noel_resgatado": noel_resgatado,
 	}
 	var f = File.new()
 	if f.open(SAVE_PATH, File.WRITE) == OK:
@@ -3709,9 +3899,9 @@ func salvar_save():
 		f.close()
 
 func carregar_save():
-	# Save antigo tinha 6 personagens; completa ate o total atual (16)
+	# Save antigo tinha 6/16 personagens; completa ate o total atual (19)
 	# com false, mantendo os comprados ja salvos nas posicoes deles.
-	var total_personagens = PERSONAGENS.size() if PERSONAGENS.size() > 0 else 16
+	var total_personagens = PERSONAGENS.size() if PERSONAGENS.size() > 0 else 19
 	personagens_comprados.resize(total_personagens)
 	for i in range(total_personagens):
 		personagens_comprados[i] = personagens_comprados[i] == true # null do resize vira false
@@ -3773,9 +3963,12 @@ func carregar_save():
 				letras_palavra = []
 				for idx in d["letras_palavra"]:
 					letras_palavra.append(int(idx))
+			noel_resgatado = bool(d.get("noel_resgatado", false))
 			caixa_dia_resgatada = str(d.get("caixa_dia_resgatada", ""))
 			conjunto_bonus_dia = str(d.get("conjunto_bonus_dia", ""))
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
+	if noel_resgatado:
+		personagens_comprados[IDX_NOEL] = true # presente de Natal fica para sempre
 	personagem_atual = int(clamp(int(personagem_atual), 0, personagens_comprados.size() - 1))
 	if not personagens_comprados[personagem_atual]:
 		personagem_atual = 0
@@ -4053,3 +4246,25 @@ func _teste_novidades():
 	for chave in pool_itens:
 		pool_total += pool_itens[chave].size()
 	print("ZIM_TESTE_OTIMIZACAO: nos_segmento=", nos_seg, " segmentos=", segmentos.size(), " materiais=", mats.size() + mats_tex.size(), " malhas_cache=", cache_malhas.size(), " texturas_cache=", texturas.size(), " pool_itens=", pool_total)
+	# Papai Noel: janela de Natal (25/12 depois da meia-noite) libera
+	# de graca e fica; fora da janela nao libera nem vende.
+	personagens_comprados[IDX_NOEL] = false
+	noel_resgatado = false
+	var aviso_24 = texto_aviso_noel({"year": 2026, "month": 12, "day": 24, "hour": 20})
+	var noel_23 = verificar_presente_noel({"year": 2026, "month": 12, "day": 23, "hour": 12})
+	var noel_24 = verificar_presente_noel({"year": 2026, "month": 12, "day": 24, "hour": 23})
+	var noel_25 = verificar_presente_noel({"year": 2026, "month": 12, "day": 25, "hour": 0})
+	var noel_ficou = personagens_comprados[IDX_NOEL] and noel_resgatado
+	var dados_novos = {"versao": "9.9.9", "titulo": "Teste", "novidades": ["Personagem novo de teste", "Bug arrumado"], "tamanho_mb": 60, "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v9.9.9/ZIM-RUNNER-Windows.zip"}
+	var texto_upd = montar_texto_atualizacao(dados_novos)
+	print("ZIM_TESTE_ATUALIZACAO: versao_atual=", VERSAO_JOGO, " compara_maior=", comparar_versoes("1.10.0", "1.9.9"), " compara_igual=", comparar_versoes(VERSAO_JOGO, VERSAO_JOGO), " compara_menor=", comparar_versoes("1.0.0", VERSAO_JOGO), " changelog_ok=", "Personagem novo de teste" in texto_upd and "NAO apagam" in texto_upd, " sem_novidade_vazio=", montar_texto_atualizacao({"versao": VERSAO_JOGO}) == "")
+	print("ZIM_TESTE_NOEL: total_personagens=", PERSONAGENS.size(), " botoes=", botoes_personagem.size(), " dia23=", noel_23, " dia24_noite=", noel_24, " dia25_meia_noite=", noel_25, " ficou_no_save=", noel_ficou, " aviso_dia24=", aviso_24 != "", " janela_26=", janela_noel_aberta({"year": 2026, "month": 12, "day": 26, "hour": 10}))
+	moedas_total = 5000
+	sel_personagem = 17
+	sel_estilo = 0
+	var equipou_otavio = equipar_selecionado()
+	sel_personagem = 18
+	var equipou_lia = equipar_selecionado()
+	sel_personagem = IDX_NOEL
+	var equipou_noel = equipar_selecionado()
+	print("ZIM_TESTE_NOVOS: otavio=", equipou_otavio, " lia=", equipou_lia, " noel=", equipou_noel, " personagem=", personagem_atual, " nome=", PERSONAGENS[personagem_atual]["nome"])

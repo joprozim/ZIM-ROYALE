@@ -1,4 +1,5 @@
-# ZIM RUNNER - 16 personagens originais sobre base CC0 (Boy Base Body Mesh, Mint).
+# ZIM RUNNER - 19 personagens originais sobre base CC0 (Boy Base Body Mesh, Mint).
+# (16 da grade original + Papai Noel, Otavio Maquinista e Lia do Apito.)
 # Frente = -Y, Z para cima. Gera GLB por personagem + renders individuais.
 import bpy, math, os, sys
 from mathutils import Vector, Matrix
@@ -163,6 +164,23 @@ ROSTOS = {
  'bombeira':dict(larg=1.00, alt=0.99, queixo=0.86, olho=(0.114,0.059,0.068), cilios=1.15,
                  sobr=(0.078,0.015,-15), nariz=(0.027,0.031), boca='labios', boca_l=0.072,
                  labio=(0.86,0.42,0.40), sardas=1.2, blush=1.15, orelha=0.048),
+ # velhinho redondo: cabeca larga e baixa, olho gentil com palpebra,
+ # sobrancelha branca grossa, nariz grande vermelho, boca escondida na barba
+ 'papainoel':dict(larg=1.12, alt=0.97, queixo=1.05, mandibula=1.10, olho=(0.118,0.052,0.058),
+                 palpebra=0.30, sobr=(0.090,0.034,-6), sobr_cor=(0.86,0.88,0.92),
+                 nariz=(0.050,0.046), nariz_vermelho=True, boca='escondida',
+                 blush=0.85, rugas=True, orelha=0.060, barba='cheia'),
+ # velho magro e comprido: cabeca estreita, olho cansado, sobrancelha
+ # grisalha grossa, nariz grande, orelha grande, boca escondida no bigode
+ 'maquinista':dict(larg=0.92, alt=1.04, queixo=0.92, mandibula=0.98, olho=(0.112,0.050,0.048),
+                 palpebra=0.45, sobr=(0.086,0.032,-12), sobr_cor=(0.65,0.63,0.60),
+                 nariz=(0.040,0.048), boca='escondida', blush=0.30, rugas=True, orelha=0.066),
+ # menina de rosto fino: olho grande com cilios, nariz largo achatado
+ # com narinas, labios marcados
+ 'lia':     dict(larg=0.95, alt=1.03, queixo=0.82, olho=(0.114,0.062,0.070), cilios=1.3,
+                 sobr=(0.080,0.015,-16), sobr_cor=(0.08,0.05,0.04),
+                 nariz=(0.046,0.028), narinas=True, boca='labios', boca_l=0.074,
+                 labio=(0.72,0.28,0.30), blush=0.55, orelha=0.048),
 }
 CFG = {}
 def rosto_cfg(cfg):
@@ -799,6 +817,221 @@ def v_capivara(M,p,cfg):
     torus("colete_faixa",(0,0,0.94),0.32,0.04,M['acento'],escala=(1,0.78,1),pai=p['tronco'])
     curva("rabo_capivara",[(0,0.28,0.66),(0.08,0.44,0.52)],[0.05,0.03],M['pele'],pai=p['tronco'])
 
+def v_papainoel(M,p,cfg):
+    # cabelo branco + laterais longas descendo ate os ombros
+    cabelo_massa(M,p['cabeca'],topo=1.66,escala=(0.30,0.29,0.30))
+    for s in (-1,1):
+        curva("cabelo_lateral_branco",[(s*0.30,0.04,1.80),(s*0.33,0.02,1.56),(s*0.31,-0.02,1.32)],
+              [0.072,0.066,0.042],M['cabelo'],pai=p['cabeca'])
+    # barba cheia vem de desenhar_rosto; aqui ela ganha comprimento e fios
+    sombra = mat("barba_sombra",(0.87,0.89,0.93),0.5)
+    esfera("barba_longa",(0,-0.15,1.30),(0.26,0.18,0.24),M['cabelo'],pai=p['cabeca'])
+    tubo("barba_ponta",(0,-0.22,1.24),(0,-0.27,1.00),0.165,0.055,M['cabelo'],pai=p['cabeca'])
+    for s in (-1,1):  # bigode por cima da barba, caindo dos lados da boca
+        esfera("bigode_noel",(s*0.082,-0.318,1.452),(0.092,0.033,0.040),M['cabelo'],
+               pai=p['cabeca'],rot=(0,0,s*math.radians(-16)))
+    for x in (-0.15,-0.08,0.0,0.08,0.15):  # fios da barba (sombra leve)
+        curva("fio_barba",[(x,-0.300,1.40),(x*0.85,-0.335,1.20),(x*0.55,-0.300,1.05)],
+              [0.016,0.014,0.009],sombra,pai=p['cabeca'])
+    # gorro proprio: peca principal "bone_mesh" (o jogo esconde quando o
+    # gorro de Natal generico liga); borda de pelo e pompom sao bone_*
+    gorro = lathe("bone_mesh",[(0.35,1.74),(0.345,1.83),(0.30,1.94),(0.21,2.04),(0.10,2.11),(0.01,2.15)],
+                  M['bone'],escala_y=0.92,pai=p['cabeca'])
+    for v in gorro.data.vertices:  # dobra a ponta do gorro para o lado
+        if v.co.z > 1.88:
+            d = v.co.z - 1.88
+            v.co.x += d*d*1.8; v.co.z -= d*d*0.7
+    gorro.data.update()
+    torus("bone_borda",(0,0,1.78),0.325,0.062,M['branco'],escala=(1,0.92,1),pai=p['cabeca'])
+    esfera("bone_pompom",(0.16,0,2.08),(0.078,)*3,M['branco'],pai=p['cabeca'])
+    # barriga de velhinho por cima do casaco + faixa de pelo na frente
+    esfera("barriga",(0,-0.06,0.88),(0.36,0.30,0.38),M['camisa'],pai=p['tronco'])
+    curva("pelo_frente",[(0,-0.255,1.26),(0,-0.345,1.08),(0,-0.375,0.88),(0,-0.345,0.70),(0,-0.285,0.60)],
+          [0.042,0.046,0.048,0.046,0.040],M['branco'],pai=p['tronco'])
+    torus("pelo_barra",(0,-0.03,0.60),0.335,0.052,M['branco'],escala=(1,0.86,1),pai=p['tronco'])
+    torus("pelo_gola",(0,0,1.28),0.215,0.060,M['branco'],escala=(1,0.86,1),pai=p['tronco'])
+    # cinto preto largo com fivela dourada sobre a barriga
+    torus("cinto_noel",(0,-0.03,0.80),0.365,0.058,M['preto'],escala=(1,0.90,1),pai=p['tronco'])
+    caixa("fivela_dourada",(0,-0.398,0.80),(0.095,0.026,0.075),M['ouro'],sub=1,pai=p['tronco'])
+    caixa("fivela_meio",(0,-0.416,0.80),(0.058,0.014,0.042),M['preto'],sub=1,pai=p['tronco'])
+    for lado in ('esq','dir'):  # punhos de pelo + botas pretas
+        a = P['cotovelo_'+lado].lerp(P['mao_'+lado],0.52)
+        b = P['cotovelo_'+lado].lerp(P['mao_'+lado],0.78)
+        tubo("punho_pelo_"+lado,a,b,0.098,0.092,M['branco'],pai=p['cotovelo_'+lado])
+        pe = P['pe_'+lado]
+        tubo("bota_cano_"+lado,(pe.x,pe.y,0.37),(pe.x,pe.y,0.15),0.110,0.104,M['tenis'],pai=p['joelho_'+lado])
+        torus("bota_pelo_"+lado,(pe.x,pe.y,0.37),0.106,0.034,M['branco'],pai=p['joelho_'+lado])
+        caixa("bota_pe_"+lado,(pe.x,pe.y-0.04,0.10),(0.106,0.196,0.095),M['tenis'],pai=p['joelho_'+lado])
+        esfera("bota_bico_"+lado,(pe.x,pe.y-0.20,0.085),(0.096,0.062,0.064),M['tenis'],pai=p['joelho_'+lado])
+        caixa("bota_sola_"+lado,(pe.x,pe.y-0.04,0.028),(0.112,0.206,0.034),
+              mat("sola_escura",(0.14,0.10,0.08),0.6),pai=p['joelho_'+lado])
+    # saco verde de presentes nas costas (cobre a mochila generica),
+    # amarrado com corda e com presentes espiando por cima do ombro
+    esfera("saco_presentes",(0.08,0.38,0.90),(0.35,0.25,0.41),M['moch'],pai=p['tronco'])
+    esfera("saco_remendo",(0.40,0.32,0.82),(0.055,0.13,0.15),M['moch_d'],pai=p['tronco'])
+    tubo("saco_boca",(0.06,0.36,1.22),(0.04,0.34,1.40),0.165,0.095,M['moch'],pai=p['tronco'])
+    torus("saco_corda",(0.055,0.355,1.30),0.145,0.032,mat("corda",(0.62,0.45,0.25),0.65),
+          escala=(1,0.85,1),pai=p['tronco'])
+    esfera("saco_no",(0.20,0.30,1.31),(0.045,)*3,mat("corda",(0.62,0.45,0.25),0.65),pai=p['tronco'])
+    caixa("presente",(0.30,0.34,1.42),(0.105,0.105,0.105),
+          mat("presente_rosa",(0.88,0.20,0.42),0.4),rot=(0,0,math.radians(20)),pai=p['tronco'])
+    caixa("presente_fita",(0.30,0.34,1.42),(0.112,0.112,0.032),M['ouro'],
+          rot=(0,0,math.radians(20)),sub=1,pai=p['tronco'])
+    caixa("presente_fita2",(0.30,0.34,1.42),(0.032,0.112,0.112),M['ouro'],
+          rot=(0,0,math.radians(20)),sub=1,pai=p['tronco'])
+    caixa("presente2",(-0.25,0.37,1.38),(0.082,0.082,0.082),
+          mat("presente_azul",(0.15,0.55,0.85),0.4),rot=(0,0,math.radians(-16)),pai=p['tronco'])
+    caixa("presente2_fita",(-0.25,0.37,1.38),(0.088,0.088,0.026),M['branco'],
+          rot=(0,0,math.radians(-16)),sub=1,pai=p['tronco'])
+    esfera("bola_dourada",(0.02,0.30,1.46),(0.055,)*3,M['ouro'],pai=p['tronco'])
+def v_maquinista(M,p,cfg):
+    grisalho = mat("grisalho",(0.65,0.63,0.60),0.5)
+    cabelo_massa(M,p['cabeca'],topo=1.66,escala=(0.32,0.30,0.30))
+    for s in (-1,1):  # cabelo grisalho dos lados + costeletas
+        curva("cabelo_lateral_grisalho",[(s*0.28,0.05,1.78),(s*0.30,0.02,1.60),(s*0.28,-0.02,1.46)],
+              [0.058,0.054,0.036],grisalho,pai=p['cabeca'])
+    # bigode grisalho grande, caindo dos lados (boca escondida)
+    for s in (-1,1):
+        esfera("bigode_maquinista",(s*0.088,-0.305,1.452),(0.098,0.036,0.046),grisalho,
+               pai=p['cabeca'],rot=(0,0,s*math.radians(-18)))
+        curva("bigode_ponta",[(s*0.13,-0.305,1.44),(s*0.19,-0.275,1.39),(s*0.21,-0.23,1.32)],
+              [0.040,0.034,0.018],grisalho,pai=p['cabeca'])
+    # mancha de fuligem na bochecha e na testa
+    fuligem = mat("fuligem",(0.44,0.40,0.36),0.7)
+    esfera("fuligem_bochecha",(0.205,-0.215,1.49),(0.048,0.016,0.058),fuligem,pai=p['cabeca'])
+    esfera("fuligem_bochecha2",(0.16,-0.245,1.44),(0.032,0.012,0.036),fuligem,pai=p['cabeca'])
+    # oculos redondos de metal
+    for s in (-1,1):
+        torus("oculos_lente",(s*0.112,-0.298,1.588),0.086,0.011,M['metal'],
+              rot=(math.radians(90),0,0),pai=p['cabeca'])
+        tubo("oculos_haste",(s*0.196,-0.285,1.605),(s*0.285,-0.04,1.585),0.009,0.009,
+             M['metal'],seg=8,pai=p['cabeca'])
+    tubo("oculos_ponte",(-0.030,-0.305,1.615),(0.030,-0.305,1.615),0.009,0.009,M['metal'],seg=8,pai=p['cabeca'])
+    # quepe de maquinista azul listrado (peca principal "bone_mesh")
+    lathe("bone_mesh",[(0.315,1.79),(0.332,1.88),(0.320,1.96),(0.240,2.02),(0.01,2.05)],
+          M['bone'],escala_y=0.92,pai=p['cabeca'])
+    listra = mat("listra_quepe",(0.85,0.90,0.98),0.5)
+    torus("bone_listra",(0,0,1.905),0.326,0.011,listra,escala=(1,0.92,1),pai=p['cabeca'])
+    torus("bone_listra2",(0,0,1.965),0.308,0.011,listra,escala=(1,0.92,1),pai=p['cabeca'])
+    torus("bone_faixa",(0,0,1.805),0.313,0.034,M['bone_d'],escala=(1,0.92,1),pai=p['cabeca'])
+    caixa("bone_aba",(0,-0.345,1.795),(0.195,0.140,0.018),M['bone_d'],
+          rot=(math.radians(-7),0,0),pai=p['cabeca'])
+    esfera("bone_botao_topo",(0,0,2.05),(0.036,0.036,0.022),M['bone_d'],pai=p['cabeca'])
+    # camisa xadrez vermelha: listras escuras/claras nas mangas
+    xadrez = mat("xadrez_escuro",(0.42,0.07,0.08),0.55)
+    for lado in ('esq','dir'):
+        o_, c_, m_ = P['ombro_'+lado], P['cotovelo_'+lado], P['mao_'+lado]
+        for t, r in ((0.28,0.117),(0.58,0.110)):
+            tubo("xadrez_manga_"+lado,o_.lerp(c_,t),o_.lerp(c_,t+0.09),r,r-0.003,xadrez,pai=p['ombro_'+lado])
+            tubo("xadrez_claro_"+lado,o_.lerp(c_,t+0.11),o_.lerp(c_,t+0.15),r-0.005,r-0.007,M['branco'],pai=p['ombro_'+lado])
+        tubo("xadrez_antebraco_"+lado,c_.lerp(m_,0.14),c_.lerp(m_,0.24),0.095,0.092,xadrez,pai=p['cotovelo_'+lado])
+    # macacao jeans: parte de baixo do tronco, peitoral, alcas e botoes dourados
+    lathe("macacao_baixo",[(0.01,0.55),(0.315,0.55),(0.338,0.67),(0.338,0.86),(0.312,0.94),(0.01,0.95)],
+          M['calca'],pai=p['tronco'])
+    torus("macacao_cintura",(0,0,0.915),0.326,0.030,M['calca_d'],escala=(1,0.78,1),pai=p['tronco'])
+    caixa("macacao_peitoral",(0,-0.242,1.03),(0.170,0.045,0.205),M['calca'],pai=p['tronco'])
+    caixa("macacao_bolso",(0,-0.282,1.02),(0.095,0.022,0.095),M['calca_d'],pai=p['tronco'])
+    for s in (-1,1):
+        caixa("macacao_alca",(s*0.132,-0.205,1.25),(0.046,0.030,0.105),M['calca'],
+              rot=(math.radians(10),0,0),pai=p['tronco'])
+        esfera("botao_dourado",(s*0.132,-0.292,1.185),(0.030,0.017,0.030),M['ouro'],pai=p['tronco'])
+        esfera("botao_quadril",(s*0.315,-0.10,0.90),(0.028,0.020,0.028),M['ouro'],pai=p['tronco'])
+        for i in range(3):  # costura amarela do bolso do peitoral
+            tubo("costura_bolso",(s*0.098,-0.298,0.96+i*0.055),(s*0.098,-0.298,0.985+i*0.055),
+                 0.006,0.006,mat("costura",(0.95,0.62,0.15),0.55),seg=6,pai=p['tronco'])
+    # relogio de bolso dourado com correntinha no peitoral
+    curva("corrente_relogio",[(-0.09,-0.30,1.12),(-0.03,-0.325,1.05),(0.0,-0.315,1.045)],
+          [0.006,0.006,0.006],M['ouro'],pai=p['tronco'])
+    disco("relogio_bolso",(0.0,-0.305,1.02),0.038,0.022,M['ouro'],pai=p['tronco'])
+    disco("relogio_mostrador",(0.0,-0.320,1.02),0.027,0.008,M['branco'],pai=p['tronco'])
+    # lenco amarelo no pescoco, com no e ponta sobre o peitoral
+    lenco = mat("lenco",(0.96,0.72,0.14),0.55)
+    torus("lenco_pescoco",(0,0,1.285),0.188,0.050,lenco,escala=(1,0.86,1),pai=p['tronco'])
+    esfera("lenco_no",(0.06,-0.225,1.245),(0.044,0.038,0.042),lenco,pai=p['tronco'])
+    # chave inglesa na mao esquerda (lado da camera do render)
+    caixa("chave_cabo",(0.452,-0.05,0.47),(0.034,0.022,0.155),M['metal'],
+          rot=(0,0,math.radians(-6)),sub=1,pai=p['cotovelo_esq'])
+    torus("chave_cabeca",(0.472,-0.05,0.66),0.050,0.024,M['metal'],
+          rot=(math.radians(90),0,0),pai=p['cotovelo_esq'])
+    torus("chave_ponta",(0.438,-0.05,0.305),0.036,0.017,M['metal'],
+          rot=(math.radians(90),0,0),pai=p['cotovelo_esq'])
+    for lado in ('esq','dir'):  # botas marrons com barra da calca dobrada
+        pe = P['pe_'+lado]
+        tubo("bota_cano_"+lado,(pe.x,pe.y,0.35),(pe.x,pe.y,0.15),0.108,0.102,M['tenis'],pai=p['joelho_'+lado])
+        torus("calca_dobrada_"+lado,(pe.x,pe.y,0.395),0.100,0.032,M['calca'],pai=p['joelho_'+lado])
+        caixa("bota_pe_"+lado,(pe.x,pe.y-0.04,0.098),(0.105,0.195,0.090),M['tenis'],pai=p['joelho_'+lado])
+        esfera("bota_bico_"+lado,(pe.x,pe.y-0.20,0.082),(0.095,0.060,0.062),M['tenis'],pai=p['joelho_'+lado])
+        caixa("bota_sola_"+lado,(pe.x,pe.y-0.04,0.028),(0.111,0.205,0.034),
+              mat("sola_escura",(0.16,0.10,0.07),0.6),pai=p['joelho_'+lado])
+def v_lia(M,p,cfg):
+    cabelo_massa(M,p['cabeca'],topo=1.68,escala=(0.32,0.30,0.31))
+    # coque alto cacheado atras/acima do quepe, com mecha dourada
+    mecha = mat("mecha_dourada",(0.88,0.60,0.14),0.35)
+    for i,(x,y,z,rr) in enumerate([(0,0.18,2.00,0.130),(-0.095,0.20,1.95,0.100),
+            (0.095,0.20,1.95,0.100),(0,0.24,2.08,0.100),(-0.055,0.12,2.08,0.090),
+            (0.065,0.13,2.07,0.085)]):
+        esfera("coque_cacheado",(x,y,z),(rr,rr*0.92,rr),
+               M['cabelo_l'] if i%2 else M['cabelo'],seg=18,aneis=12,pai=p['cabeca'])
+    curva("mecha_coque",[(-0.11,0.10,2.00),(0.0,0.05,2.12),(0.11,0.12,2.01)],
+          [0.020,0.018,0.013],mecha,pai=p['cabeca'])
+    for i,x in enumerate([-0.17,-0.085,0.0,0.085,0.17]):  # franjinha cacheada
+        esfera("franja_cacheada_lia",(x,-0.252,1.80),(0.048,0.038,0.048),
+               M['cabelo_l'] if i%2 else M['cabelo'],seg=16,aneis=12,pai=p['cabeca'])
+    for s in (-1,1):  # cachos dos lados + mecha dourada na frente + brinco
+        for z,rr in ((1.68,0.068),(1.56,0.060)):
+            esfera("cacho_lateral",(s*0.295,-0.08,z),(rr,rr*0.9,rr),
+                   M['cabelo'],seg=16,aneis=12,pai=p['cabeca'])
+        curva("mecha_frente",[(s*0.255,-0.185,1.78),(s*0.305,-0.165,1.62),(s*0.29,-0.12,1.48)],
+              [0.019,0.017,0.011],mecha,pai=p['cabeca'])
+        torus("brinco_argola_lia",(s*0.29,0.0,1.44),0.040,0.009,M['ouro'],
+              rot=(0,math.radians(90),0),pai=p['cabeca'])
+    # quepe de condutora verde-petroleo (peca principal "bone_mesh")
+    lathe("bone_mesh",[(0.310,1.81),(0.326,1.90),(0.305,1.98),(0.205,2.03),(0.01,2.055)],
+          M['bone'],escala_y=0.92,pai=p['cabeca'])
+    torus("bone_faixa",(0,0,1.835),0.310,0.038,M['bone_d'],escala=(1,0.92,1),pai=p['cabeca'])
+    caixa("bone_aba",(0,-0.335,1.82),(0.188,0.135,0.018),M['bone_d'],
+          rot=(math.radians(-7),0,0),pai=p['cabeca'])
+    disco("distintivo_lia",(0,-0.318,1.925),0.052,0.022,M['ouro'],pai=p['cabeca'])
+    esfera("distintivo_meio",(0,-0.335,1.925),(0.021,0.012,0.021),M['bone'],pai=p['cabeca'])
+    # jaqueta verde-petroleo: gola, lapelas, ombreiras, botoes, bolsos, cinto
+    torus("jaqueta_gola",(0,0,1.275),0.202,0.042,M['camisa_d'],escala=(1,0.86,1),pai=p['tronco'])
+    for s in (-1,1):
+        caixa("lapela",(s*0.112,-0.248,1.20),(0.076,0.026,0.092),M['camisa_d'],
+              rot=(0,0,s*math.radians(20)),pai=p['tronco'])
+        caixa("ombreira_lia",(s*0.27,0,1.235),(0.102,0.122,0.036),M['camisa_d'],pai=p['tronco'])
+        esfera("ombreira_botao",(s*0.27,-0.105,1.252),(0.026,0.016,0.026),M['ouro'],pai=p['tronco'])
+        caixa("bolso_jaqueta",(s*0.172,-0.242,0.83),(0.086,0.032,0.078),M['camisa_d'],pai=p['tronco'])
+        esfera("bolso_botao",(s*0.172,-0.278,0.865),(0.023,0.013,0.023),M['ouro'],pai=p['tronco'])
+    for i in range(4):
+        esfera("botao_jaqueta",(0,-0.288,1.14-i*0.145),(0.027,0.016,0.027),M['ouro'],pai=p['tronco'])
+    caixa("cracha",(-0.165,-0.268,1.10),(0.062,0.015,0.026),M['branco'],sub=1,pai=p['tronco'])
+    torus("cinto_lia",(0,0,0.685),0.306,0.038,mat("cinto_marrom",(0.30,0.18,0.10),0.5),
+          escala=(1,0.78,1),pai=p['tronco'])
+    caixa("cinto_fivela",(0,-0.272,0.685),(0.062,0.020,0.047),M['ouro'],sub=1,pai=p['tronco'])
+    for lado in ('esq','dir'):  # punhos da jaqueta com faixa dourada
+        a = P['cotovelo_'+lado].lerp(P['mao_'+lado],0.46)
+        b = P['cotovelo_'+lado].lerp(P['mao_'+lado],0.66)
+        c_ = P['cotovelo_'+lado].lerp(P['mao_'+lado],0.74)
+        tubo("punho_jaqueta_"+lado,a,b,0.092,0.088,M['camisa_d'],pai=p['cotovelo_'+lado])
+        tubo("punho_faixa_"+lado,b,c_,0.088,0.086,M['ouro'],pai=p['cotovelo_'+lado])
+    # apito dourado no cordao vermelho, pendurado no peito
+    cordao = mat("cordao_apito",(0.82,0.12,0.16),0.5)
+    for s in (-1,1):
+        curva("cordao_apito",[(s*0.105,-0.235,1.25),(s*0.07,-0.295,1.13),(0.0,-0.305,1.035)],
+              [0.011,0.011,0.011],cordao,pai=p['tronco'])
+    caixa("apito",(0.0,-0.318,0.985),(0.070,0.033,0.039),M['ouro'],
+          rot=(0,0,math.radians(-8)),sub=1,pai=p['tronco'])
+    tubo("apito_bocal",(-0.048,-0.318,1.005),(-0.095,-0.302,1.045),0.014,0.012,M['ouro'],pai=p['tronco'])
+    disco("apito_furo",(0.02,-0.352,0.995),0.014,0.012,M['preto'],pai=p['tronco'])
+    # bandeirinha verde de sinalizacao na mao esquerda
+    tubo("bandeira_cabo",(0.432,-0.05,0.50),(0.52,-0.09,1.00),0.013,0.013,
+         mat("madeira",(0.55,0.38,0.22),0.6),pai=p['cotovelo_esq'])
+    esfera("bandeira_topo",(0.522,-0.09,1.015),(0.024,)*3,M['ouro'],pai=p['cotovelo_esq'])
+    caixa("bandeirinha",(0.585,-0.09,0.92),(0.095,0.012,0.085),
+          mat("bandeira_verde",(0.10,0.72,0.34),0.5),rot=(0,0,math.radians(-4)),sub=0,pai=p['cotovelo_esq'])
+    caixa("bandeirinha_faixa",(0.585,-0.104,0.92),(0.095,0.006,0.018),M['branco'],
+          rot=(0,0,math.radians(-4)),sub=0,pai=p['cotovelo_esq'])
+
 PERSONAGENS = [
  dict(arquivo="zeca", vestir=v_zeca, cores=dict(pele=(0.78,0.45,0.26),camisa=(0.15,0.76,0.09),calca=(0.06,0.18,0.40),bone=(0.92,0.09,0.08),mochila=(0.96,0.47,0.04),cabelo=(0.20,0.09,0.04),tenis=(0.92,0.10,0.09),acento=(0.98,0.80,0.10))),
  dict(arquivo="bia", vestir=v_bia, cores=dict(pele=(0.40,0.23,0.14),camisa=(0.98,0.55,0.10),calca=(0.55,0.20,0.75),bone=(0.10,0.85,0.75),mochila=(0.95,0.35,0.65),cabelo=(0.85,0.20,0.55),tenis=(0.20,0.90,0.50),acento=(0.10,0.85,0.75),iris=(0.78,0.48,0.12))),
@@ -816,6 +1049,9 @@ PERSONAGENS = [
  dict(arquivo="alien", vestir=v_alien, olhos='visor', cores=dict(pele=(0.45,0.85,0.45),camisa=(0.55,0.58,0.65),calca=(0.40,0.43,0.50),bone=(0.55,0.58,0.65),mochila=(0.30,0.90,1.00),cabelo=(0.45,0.85,0.45),tenis=(0.85,0.88,0.92),acento=(0.30,0.90,1.00))),
  dict(arquivo="bombeira", vestir=v_bombeira, cores=dict(pele=(0.94,0.70,0.54),camisa=(0.85,0.45,0.10),calca=(0.25,0.25,0.30),bone=(0.92,0.15,0.10),mochila=(0.85,0.75,0.55),cabelo=(0.72,0.30,0.10),tenis=(0.15,0.15,0.18),acento=(0.98,0.85,0.20),iris=(0.15,0.55,0.65))),
  dict(arquivo="capivara_jogavel", vestir=v_capivara, olhos='especial', cores=dict(pele=(0.62,0.42,0.26),camisa=(0.98,0.80,0.10),calca=(0.15,0.35,0.65),bone=(0.12,0.35,0.90),mochila=(0.20,0.70,0.35),cabelo=(0.62,0.42,0.26),tenis=(0.35,0.22,0.12),acento=(0.98,0.85,0.20))),
+ dict(arquivo="papainoel", vestir=v_papainoel, cores=dict(pele=(0.96,0.72,0.58),camisa=(0.82,0.10,0.12),calca=(0.82,0.10,0.12),bone=(0.82,0.10,0.12),mochila=(0.12,0.55,0.25),cabelo=(0.96,0.96,0.98),tenis=(0.08,0.08,0.10),acento=(0.98,0.76,0.16),iris=(0.25,0.50,0.90))),
+ dict(arquivo="maquinista", vestir=v_maquinista, cores=dict(pele=(0.90,0.64,0.48),camisa=(0.78,0.16,0.14),calca=(0.18,0.34,0.62),bone=(0.16,0.32,0.62),mochila=(0.45,0.28,0.16),cabelo=(0.68,0.66,0.62),tenis=(0.38,0.23,0.13),acento=(0.98,0.76,0.16),iris=(0.35,0.20,0.10))),
+ dict(arquivo="lia", vestir=v_lia, cores=dict(pele=(0.42,0.25,0.16),camisa=(0.05,0.42,0.45),calca=(0.42,0.26,0.16),bone=(0.05,0.42,0.45),mochila=(0.78,0.50,0.16),cabelo=(0.10,0.06,0.05),tenis=(0.98,0.80,0.10),acento=(0.98,0.76,0.16),iris=(0.20,0.10,0.06))),
 ]
 
 if __name__ == "__main__":
@@ -825,4 +1061,4 @@ if __name__ == "__main__":
         construir(cfg)
         cena_render(os.path.join(REN, cfg['arquivo']+".png"))
         exportar(cfg)
-    print("FIM16")
+    print("FIM19")

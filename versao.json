@@ -1,0 +1,12 @@
+{
+  "versao": "1.1.0",
+  "titulo": "19 personagens e Papai Noel de presente!",
+  "novidades": [
+    "3 personagens novos: Papai Noel, Otavio Maquinista e Lia do Apito (19 no total).",
+    "Papai Noel de graca para quem abrir o jogo no dia 25 de dezembro, depois da meia-noite.",
+    "Botao Verificar atualizacoes nas Configuracoes, explicando tudo antes de baixar.",
+    "Grade de personagens maior (4x5) e aviso do presente de Natal no lobby."
+  ],
+  "tamanho_mb": 62,
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.1.0/ZIM-RUNNER-Windows.zip"
+}
