@@ -1,16 +1,14 @@
 {
-  "versao": "1.5.0",
-  "titulo": "Pista com curva, jetpack, lobby limpo e estilos funcionando!",
+  "versao": "1.5.1",
+  "titulo": "Camera arrumada: mais baixa, perto e suave!",
   "novidades": [
-    "A pista agora faz curva de leve e desce no horizonte: nao da mais para ver o mapa gerando no fim da reta.",
-    "Jetpack de verdade: pegou o foguete, aparece o jetpack nas costas com chamas, o personagem voa inclinado para frente e a camera sobe junto.",
-    "Camera mais alta na corrida e subindo de verdade quando voce corre no teto do trem.",
-    "Lobby limpo: sem pilha de textos no meio, botoes nas laterais e o personagem em destaque no centro.",
-    "Personagens ordenados por raridade, do Comum ao Eterno, do mais barato ao mais caro.",
-    "Estilos arrumados: cada personagem tem estilos proprios (ex.: Grafite Neon do Zeca, com visor) e agora mudam de verdade.",
-    "Ao comprar personagem ou estilo, aparece a celebracao NOVO PERSONAGEM LIBERADO com confetes.",
+    "A camera da 1.5.0 tinha subido demais e ficou estranha. Agora ela fica mais baixa e perto do personagem, do jeito certo.",
+    "Personagem maior na parte de baixo da tela, com o horizonte aparecendo no fundo da pista.",
+    "Ao subir no teto do trem, a camera sobe so um pouquinho junto, suave, sem afastar.",
+    "Ao trocar de trilha, a camera acompanha atrasada e macia, sem grudar nem balancar.",
+    "A curva da pista ficou mais de leve para nao balancar a tela.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos na atualizacao."
   ],
   "tamanho_mb": 75,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.5.0/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.5.1/ZIM-RUNNER-Windows.zip"
 }

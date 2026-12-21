@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.5.0"
+const VERSAO_JOGO = "1.5.1"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -544,7 +544,8 @@ func formatar_numero(n):
 	return saida
 
 var camera
-var camera_y = 5.1 # altura suave da camera (sobe no teto do trem)
+var camera_y = 4.35 # altura suave da camera (sobe so um pouco no teto)
+var camera_x = 0.0 # acompanhamento lateral atrasado e macio
 var altura_atual = 0.0 # altura do chao/teto sob o jogador neste frame
 var sol
 var jogador
@@ -1360,9 +1361,9 @@ func _ready():
 func criar_mundo():
 	# Camera simples e fixa atras do jogador (sem efeitos avancados).
 	camera = Camera.new()
-	camera.translation = Vector3(0, 5.1, 8.0)
-	camera.rotation_degrees = Vector3(-20, 0, 0)
-	camera.fov = 62
+	camera.translation = Vector3(0, 4.35, 6.9)
+	camera.rotation_degrees = Vector3(-16, 0, 0)
+	camera.fov = 66
 	camera.far = 165 # neblina termina em 150: alem disso nao desenha
 	add_child(camera)
 	camera.current = true
@@ -1436,10 +1437,10 @@ func criar_segmentos():
 func curva_x(z):
 	if curva_forca <= 0.001:
 		return 0.0
-	return curva_forca * 16.0 * (sin((distancia - z) * 0.014) - sin(distancia * 0.014))
+	return curva_forca * 12.0 * (sin((distancia - z) * 0.011) - sin(distancia * 0.011))
 
 func curva_inclinacao(z):
-	return curva_forca * 16.0 * 0.014 * cos((distancia - z) * 0.014)
+	return curva_forca * 12.0 * 0.011 * cos((distancia - z) * 0.011)
 
 func curva_y(z):
 	var d = max(0.0, -z - 35.0)
@@ -2762,7 +2763,8 @@ func iniciar_corrida():
 	revives_corrida = 0
 	invuln_tempo = 0.0
 	no_teto = false
-	camera_y = 5.1
+	camera_y = 4.35
+	camera_x = pos_x * 0.35
 	curva_forca = 0.0
 	if celebracao_ui:
 		celebracao_ui.visible = false
@@ -2799,7 +2801,7 @@ func iniciar_corrida():
 	foto_lobby = false
 	emote_tempo = 0.0
 	if spray_no: spray_no.visible = false
-	camera.fov = 62
+	camera.fov = 66
 	hud.visible = true
 	atualizar_hud_palavra()
 	for i in range(8):
@@ -3233,7 +3235,7 @@ func _process(delta):
 	if impulso_tempo > 0:
 		impulso_tempo -= delta
 	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0) + (7.0 if impulso_tempo > 0 else 0.0)
-	camera.fov = lerp(camera.fov, 70.0 if impulso_tempo > 0 else 62.0, min(1.0, delta * 5.0))
+	camera.fov = lerp(camera.fov, 74.0 if impulso_tempo > 0 else 66.0, min(1.0, delta * 5.0))
 	if rampa_graca > 0:
 		rampa_graca -= delta
 		if no_chao and pos_y > 2.9:
@@ -3314,10 +3316,11 @@ func _process(delta):
 	# sobe quando o jogador esta no teto do trem e volta ao descer,
 	# sem pular junto a cada pulinho.
 	var altura_ref = clamp(max(chao, min(pos_y, 3.4)), 0.0, 3.4)
-	var camera_alvo_y = 5.1 + altura_ref * 0.82
-	camera_y = lerp(camera_y, camera_alvo_y, min(1.0, delta * 4.2))
-	camera.translation = Vector3(pos_x * 0.45 + curva_x(-14.0) * 0.15, camera_y, 8.0)
-	camera.rotation_degrees = Vector3(-20.0 - (camera_y - 5.1) * 1.5, curva_yaw(-30.0) * 0.4, 0)
+	var camera_alvo_y = 4.35 + altura_ref * 0.5
+	camera_y = lerp(camera_y, camera_alvo_y, min(1.0, delta * 2.6))
+	camera_x = lerp(camera_x, pos_x * 0.35 + curva_x(-14.0) * 0.1, min(1.0, delta * 3.0))
+	camera.translation = Vector3(camera_x, camera_y, 6.9)
+	camera.rotation_degrees = Vector3(-16.0 - (camera_y - 4.35) * 1.0, curva_yaw(-30.0) * 0.4, 0)
 	# A curva entra suave nos primeiros 60 m (lobby e reto).
 	var cf = clamp(distancia / 60.0, 0.0, 1.0)
 	curva_forca = cf * cf * (3.0 - 2.0 * cf)
@@ -4033,8 +4036,8 @@ func iniciar_intro():
 func atualizar_intro(delta):
 	intro_tempo += delta
 	var t = intro_tempo
-	camera.translation = Vector3(lerp(0.0, 0.0, 0.0), lerp(2.35, 4.5, clamp((t - 0.75) / 0.85, 0.0, 1.0)), lerp(6.9, 7.4, clamp(t / 1.6, 0.0, 1.0)))
-	camera.rotation_degrees = Vector3(lerp(-8.0, -18.0, clamp((t - 0.75) / 0.85, 0.0, 1.0)), 0, 0)
+	camera.translation = Vector3(lerp(0.0, 0.0, 0.0), lerp(2.35, 4.35, clamp((t - 0.75) / 0.85, 0.0, 1.0)), 6.9)
+	camera.rotation_degrees = Vector3(lerp(-8.0, -16.0, clamp((t - 0.75) / 0.85, 0.0, 1.0)), 0, 0)
 	if t < 0.45:
 		# Capivara Guarda entra apitando.
 		animar_personagem(delta, false)

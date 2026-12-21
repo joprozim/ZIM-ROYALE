@@ -27,6 +27,15 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   janela exata de 30/12 a 01/01; antes disso a tela mostra o
   cronômetro para liberar).
 
+## Novidades da 1.5.1
+
+- **Câmera refeita depois do teste do Noob**: a 1.5.0 subiu a
+  câmera demais (alta, longe, olhando de cima, personagem pequeno).
+  Agora ela fica mais baixa e perto, personagem maior na parte de
+  baixo da tela, horizonte visível, subida no teto do trem suave e
+  pouca, e acompanhamento lateral atrasado e macio ao trocar de
+  trilha. A curva da pista ficou mais de leve para não balançar.
+
 ## Novidades da 1.5.0
 
 - **A pista agora faz curva**: o trilho dobra de leve para os lados
