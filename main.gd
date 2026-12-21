@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.5.1"
+const VERSAO_JOGO = "1.6.0"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -546,6 +546,15 @@ func formatar_numero(n):
 var camera
 var camera_y = 4.35 # altura suave da camera (sobe so um pouco no teto)
 var camera_x = 0.0 # acompanhamento lateral atrasado e macio
+var tutorial_feito = false # primeira corrida tem tutorialzinho
+var tutorial_ativo = false
+var tutorial_passo = 0
+var tutorial_tempo_passo = 0.0
+var painel_tutorial = null
+var lbl_tutorial = null
+var painel_aviso = null
+var lbl_aviso_corrida = null
+var aviso_tempo = 0.0
 var altura_atual = 0.0 # altura do chao/teto sob o jogador neste frame
 var sol
 var jogador
@@ -1245,7 +1254,7 @@ func _ready():
 	if modo_seguro:
 		_log("modo seguro ligado")
 	teste = "--zim-teste" in args
-	foto_modo = "--zim-foto" in args or "--zim-foto-lobby" in args or "--zim-foto-personagens" in args or "--zim-foto-passe" in args or "--zim-foto-resultados" in args or "--zim-foto-missoes" in args or "--zim-foto-loja" in args or "--zim-foto-config" in args or "--zim-foto-historia" in args or "--zim-foto-curva" in args or "--zim-foto-jetpack" in args or "--zim-foto-celebracao" in args
+	foto_modo = "--zim-foto" in args or "--zim-foto-lobby" in args or "--zim-foto-personagens" in args or "--zim-foto-passe" in args or "--zim-foto-resultados" in args or "--zim-foto-missoes" in args or "--zim-foto-loja" in args or "--zim-foto-config" in args or "--zim-foto-historia" in args or "--zim-foto-curva" in args or "--zim-foto-jetpack" in args or "--zim-foto-celebracao" in args or "--zim-foto-tutorial" in args
 	if "--zim-foto-lobby" in args:
 		foto_tipo = "lobby"
 	elif "--zim-foto-personagens" in args:
@@ -1268,6 +1277,8 @@ func _ready():
 		foto_tipo = "jetpack"
 	elif "--zim-foto-celebracao" in args:
 		foto_tipo = "celebracao"
+	elif "--zim-foto-tutorial" in args:
+		foto_tipo = "tutorial"
 	montar_personagens()
 	natal = OS.get_date()["month"] == 12
 	carregar_save()
@@ -1326,6 +1337,10 @@ func _ready():
 		pos_y = 4.4
 		gerar_trecho(-70.0)
 		aplicar_curva_cenario()
+	elif foto_modo and foto_tipo == "tutorial":
+		tutorial_feito = false
+		iniciar_corrida()
+		distancia = 30.0
 	elif foto_modo and foto_tipo == "celebracao":
 		abrir_personagens()
 		selecionar_personagem(8)
@@ -2765,6 +2780,13 @@ func iniciar_corrida():
 	no_teto = false
 	camera_y = 4.35
 	camera_x = pos_x * 0.35
+	tutorial_ativo = not tutorial_feito
+	tutorial_passo = 0
+	tutorial_tempo_passo = 0.0
+	if painel_tutorial:
+		painel_tutorial.visible = false
+	if painel_aviso:
+		painel_aviso.visible = false
 	curva_forca = 0.0
 	if celebracao_ui:
 		celebracao_ui.visible = false
@@ -2942,10 +2964,59 @@ func trocar_trilha(dir):
 	var nova = clamp(trilha + dir, 0, 2)
 	if nova != trilha:
 		trilha = nova
+		tutorial_acao("trilha")
 		# No teto, trocar de trilha NAO derruba: se houver outro trem ao
 		# lado, o jogador passa de teto para teto; se nao houver, ele cai
 		# ao lado do trem (nunca dentro do vagao). Ver altura_chao().
 		tocar("deslize")
+
+# ---------- Tutorial da primeira corrida + avisos na corrida ----------
+const TUTORIAL_PASSOS = [
+	["trilha", "Setas esquerda/direita ou A/D: trocar de trilha"],
+	["pulo", "Seta pra cima ou Espaco: pular"],
+	["rolar", "Seta pra baixo ou S: rolar por baixo"],
+	["fim", "Pegue as moedas, desvie dos trens e boa corrida!"],
+]
+
+func mostrar_aviso_corrida(texto):
+	if painel_aviso == null:
+		return
+	lbl_aviso_corrida.text = texto
+	painel_aviso.visible = true
+	aviso_tempo = 2.6
+
+func tutorial_acao(acao):
+	if tutorial_ativo and tutorial_passo < TUTORIAL_PASSOS.size():
+		if TUTORIAL_PASSOS[tutorial_passo][0] == acao:
+			tutorial_passo += 1
+			tutorial_tempo_passo = 0.0
+			tocar("moeda")
+
+func atualizar_tutorial(delta):
+	if aviso_tempo > 0.0:
+		aviso_tempo -= delta
+		if aviso_tempo <= 0.0 and painel_aviso:
+			painel_aviso.visible = false
+	if not tutorial_ativo:
+		if painel_tutorial:
+			painel_tutorial.visible = false
+		return
+	tutorial_tempo_passo += delta
+	# Avanca sozinho se a pessoa nao fizer a acao (nao trava ninguem).
+	if tutorial_passo < 3 and tutorial_tempo_passo > 7.0:
+		tutorial_passo += 1
+		tutorial_tempo_passo = 0.0
+	if tutorial_passo >= TUTORIAL_PASSOS.size() or (tutorial_passo == 3 and tutorial_tempo_passo > 4.0):
+		tutorial_ativo = false
+		tutorial_feito = true
+		painel_tutorial.visible = false
+		salvar_save()
+		return
+	lbl_tutorial.text = TUTORIAL_PASSOS[tutorial_passo][1]
+	painel_tutorial.visible = distancia > 6.0
+	var pulso = 1.0 + sin(anim_t * 5.0) * 0.02
+	painel_tutorial.rect_scale = Vector2(pulso, pulso)
+	painel_tutorial.rect_pivot_offset = Vector2(325, 33)
 
 func pular():
 	if estado != "correndo":
@@ -2963,6 +3034,7 @@ func pular():
 				no_teto = true
 		no_chao = false
 		pulos_corrida += 1
+		tutorial_acao("pulo")
 		rolando = 0.0
 		tocar("pulo")
 	elif rolando <= 0:
@@ -2975,6 +3047,7 @@ func rolar():
 		vel_y = -16.0
 	rolando = 0.65
 	rolamentos_corrida += 1
+	tutorial_acao("rolar")
 	tocar("rolar")
 
 func _input(event):
@@ -3235,6 +3308,8 @@ func _process(delta):
 	if impulso_tempo > 0:
 		impulso_tempo -= delta
 	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0) + (7.0 if impulso_tempo > 0 else 0.0)
+	if tutorial_ativo:
+		velocidade = min(velocidade, 12.5) # primeira corrida mais calma
 	camera.fov = lerp(camera.fov, 74.0 if impulso_tempo > 0 else 66.0, min(1.0, delta * 5.0))
 	if rampa_graca > 0:
 		rampa_graca -= delta
@@ -3304,6 +3379,7 @@ func _process(delta):
 			if fumaca_jetpack:
 				fumaca_jetpack.emitting = particulas_ligadas
 	animar_personagem(delta, true)
+	atualizar_tutorial(delta)
 	# Capivara persegue no comeco e depois fica para tras.
 	if tempo_corrida < 3.2:
 		capivara.translation = Vector3(pos_x + 0.9, abs(sin(anim_t * 13.0)) * 0.14, 2.6)
@@ -3718,6 +3794,14 @@ func criar_ui():
 	lbl_f3.visible = false
 	lbl_power = rotulo(hud, "", 28, Vector2(730, 18), Color(0.65, 0.95, 1), Label.ALIGN_CENTER)
 	lbl_power.rect_size = Vector2(520, 40)
+	painel_aviso = painel_redondo(hud, Vector2(390, 86), Vector2(500, 52), Color(0.08, 0.1, 0.28, 0.88), 24)
+	lbl_aviso_corrida = rotulo(painel_aviso, "", 26, Vector2(10, 9), Color(1, 0.9, 0.4), Label.ALIGN_CENTER)
+	lbl_aviso_corrida.rect_size = Vector2(480, 38)
+	painel_aviso.visible = false
+	painel_tutorial = painel_redondo(hud, Vector2(315, 596), Vector2(650, 66), Color(0.08, 0.1, 0.28, 0.88), 26)
+	lbl_tutorial = rotulo(painel_tutorial, "", 30, Vector2(15, 14), Color(1, 1, 1), Label.ALIGN_CENTER)
+	lbl_tutorial.rect_size = Vector2(620, 42)
+	painel_tutorial.visible = false
 	hud_palavra = Control.new()
 	hud_palavra.set_anchors_preset(Control.PRESET_WIDE)
 	hud_palavra.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5121,7 +5205,13 @@ func missoes_de_hoje():
 
 func registrar_missao(id, quanto):
 	missoes_de_hoje()
-	missoes_progresso[id] = int(missoes_progresso.get(id, 0)) + quanto
+	var antes = int(missoes_progresso.get(id, 0))
+	missoes_progresso[id] = antes + quanto
+	if estado == "correndo":
+		for m in missoes_de_hoje():
+			if m["id"] == id and antes < m["meta"] and missoes_progresso[id] >= m["meta"]:
+				mostrar_aviso_corrida("Missao completada: " + m["texto"])
+				tocar("powerup")
 
 func atualizar_missoes():
 	var missoes = missoes_de_hoje()
@@ -5591,6 +5681,7 @@ func dados_save():
 		"sensibilidade": sensibilidade, "inverter_controles": inverter_controles,
 		"particulas_ligadas": particulas_ligadas,
 		"partidas_vida": partidas_vida, "palavras_completas": palavras_completas,
+		"tutorial_feito": tutorial_feito,
 	}
 
 func salvar_save():
@@ -5681,6 +5772,7 @@ func carregar_save():
 			inverter_controles = bool(d.get("inverter_controles", false))
 			particulas_ligadas = bool(d.get("particulas_ligadas", true))
 			partidas_vida = int(d.get("partidas_vida", 0))
+			tutorial_feito = bool(d.get("tutorial_feito", partidas_vida > 0))
 			palavras_completas = int(d.get("palavras_completas", 0))
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
 	if noel_resgatado:
@@ -6172,5 +6264,25 @@ func _teste_novidades():
 	animar_personagem(0.016, true)
 	var jetpack_ok = voo_tempo > 0.0 and jetpack_no != null and partes["corpo"].rotation_degrees.x == 50.0
 	voo_tempo = 0.0
+	tutorial_feito = false
+	iniciar_corrida()
+	distancia = 30.0
+	atualizar_tutorial(0.016)
+	var tut_passo0 = tutorial_ativo and painel_tutorial.visible and lbl_tutorial.text.find("trilha") >= 0
+	tutorial_acao("trilha")
+	var tut_passo1 = tutorial_passo == 1
+	tutorial_acao("pulo")
+	tutorial_acao("rolar")
+	atualizar_tutorial(0.016)
+	var tut_fim = tutorial_passo == 3
+	tutorial_tempo_passo = 4.1
+	atualizar_tutorial(0.016)
+	var tut_concluiu = tutorial_feito and not tutorial_ativo and not painel_tutorial.visible
+	var missao_teste = missoes_de_hoje()[0]
+	missoes_progresso[missao_teste["id"]] = 0
+	registrar_missao(missao_teste["id"], missao_teste["meta"])
+	var aviso_missao_ok = painel_aviso.visible and lbl_aviso_corrida.text.find("Missao completada") >= 0
+	print("ZIM_TESTE_TUTORIAL: passo0=", tut_passo0, " avancou=", tut_passo1, " chegou_fim=", tut_fim, " concluiu_e_salva=", tut_concluiu, " aviso_missao=", aviso_missao_ok)
+	_on_menu()
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[28]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()

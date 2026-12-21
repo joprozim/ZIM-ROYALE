@@ -1,14 +1,14 @@
 {
-  "versao": "1.5.1",
-  "titulo": "Camera arrumada: mais baixa, perto e suave!",
+  "versao": "1.6.0",
+  "titulo": "Tutorial na primeira corrida!",
   "novidades": [
-    "A camera da 1.5.0 tinha subido demais e ficou estranha. Agora ela fica mais baixa e perto do personagem, do jeito certo.",
-    "Personagem maior na parte de baixo da tela, com o horizonte aparecendo no fundo da pista.",
-    "Ao subir no teto do trem, a camera sobe so um pouquinho junto, suave, sem afastar.",
-    "Ao trocar de trilha, a camera acompanha atrasada e macia, sem grudar nem balancar.",
-    "A curva da pista ficou mais de leve para nao balancar a tela.",
+    "Quem joga a primeira vez agora aprende jogando: dicas na tela ensinam trocar de trilha, pular e rolar durante a primeira corrida.",
+    "A primeira corrida comeca mais calma e as dicas avancam quando voce faz a acao. Depois do tutorial, elas somem para sempre.",
+    "Quem ja jogava nao ve o tutorial.",
+    "Missao completada agora avisa na hora, rapidinho no topo da tela, sem pausar a corrida.",
+    "Camera nova da 1.5.1 continua: mais baixa, perto e suave.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos na atualizacao."
   ],
   "tamanho_mb": 75,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.5.1/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.6.0/ZIM-RUNNER-Windows.zip"
 }

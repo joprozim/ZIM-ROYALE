@@ -27,6 +27,16 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   janela exata de 30/12 a 01/01; antes disso a tela mostra o
   cronômetro para liberar).
 
+## Novidades da 1.6.0
+
+- **Tutorial na primeira corrida**: quem baixa o jogo e joga a
+  primeira vez aprende jogando — dicas na parte de baixo da tela
+  (trocar de trilha, pular, rolar) que avancam quando a pessoa faz
+  a acao, corrida mais calma no comeco e nada de tela separada.
+  Quem ja jogava nao ve o tutorial.
+- **Aviso de missao completada** durante a corrida, rapidinho no
+  topo, sem pausar o jogo.
+
 ## Novidades da 1.5.1
 
 - **Câmera refeita depois do teste do Noob**: a 1.5.0 subiu a
