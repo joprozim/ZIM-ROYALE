@@ -1,48 +1,91 @@
-# ZIM RUNNER: Fuga nos Trilhos
+# ZIM RUNNER — Fuga nos Trilhos
 
-Runner 3D leve e **original** feito na **Godot 3.3** (GLES2), pensado para rodar liso em PC fraco com Windows 7 ou 10. Corra em 3 trilhas, desvie de trens e barreiras, pule, role, suba no teto do vagão e colete moedas — fugindo da capivara guarda da estação!
+Jogo de corrida infinita em 3 trilhas, original, feito na Godot 3.3
+(GLES2) para rodar liso em PC fraco. A capivara guarda persegue o
+personagem, que corre **de costas para a câmera** (mochila e parte de
+trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
 
-> Jogo original, criado do zero. Só o gênero (runner de 3 trilhas) é referência: personagem, nomes, cores, sons e arte são nossos, sem copiar nenhum jogo conhecido.
+## Compatibilidade
 
-## Nota sobre este repositório
-
-Este repositório antes guardava o **ZIM ROYALE** (Battle Royale). No teste no notebook do dono, o mundo 3D não renderizou (só céu azul e HUD), e ele decidiu apagar tudo e fazer este runner no mesmo repositório. O histórico do jogo antigo continua nos commits anteriores.
-
-### O bug da tela azul — causa encontrada
-
-Reproduzimos o problema aqui e isolamos a causa: o `project.godot` antigo tinha a linha `quality/intended_usage/framebuffer_allocation=0`, que configura o framebuffer para **2D** e impede o mundo 3D de desenhar (o HUD 2D continuava aparecendo, igual ao print). Removendo essa linha, o 3D volta. Este jogo não usa essa configuração. Além disso, por segurança em PC antigo, usamos câmera simples e fixa atrás do jogador, céu por cor sólida, névoa leve, uma luz só e nada de resolução dinâmica.
-
-## Como jogar
-
-Baixe o zip do executável, extraia e clique duas vezes em `ZIM-RUNNER.exe`. Não precisa instalar nada. No notebook fraco, use o gráfico **Baixo**.
-
-Para abrir o projeto: Godot 3.3, **Importar**, escolha `project.godot`, aperte F5.
-
-## Controles
-
-- **← →** ou **A/D**: trocar de trilha
-- **Espaço / W / ↑**: pular
-- **S / ↓**: rolar por baixo da placa
-- **Esc / P**: pausar
-- **F3**: mostra FPS
-- Celular: deslize para os lados/cima/baixo, toque para pular
+- Windows 7, 8, 8.1, 10 e 11 (64 bits; 32 bits de reserva no zip).
+- Testado de verdade, até agora, no Windows 7 do Noob. Nos outros
+  Windows a expectativa vem da engine (Godot 3.3 GLES2/OpenGL 2.1),
+  sem promessa de teste que não foi feito.
+- Gráficos Baixo/Médio/Alto no lobby; o Baixo é pensado para notebook
+  antigo (sem sombra real, neve reduzida).
 
 ## O que tem no jogo
 
-- Menu com personagem visível acenando, JOGAR gigante, recorde, moedas e gráficos Baixo/Médio/Alto salvos
-- Personagem original modelado por código (cabeça, boné, mochila, braços e pernas articulados) com corrida, pulo e rolamento animados por código
-- Capivara guarda da estação perseguindo no começo
-- Trens parados (suba pela rampa e corra no teto) e trens vindo de frente com aviso
-- Cavalete para pular, placa alta para rolar, moedas em fileira e arco
-- Ímã de moedas e tênis de pulo alto temporários
-- Velocidade aumenta com o tempo; pontos, moedas e recorde salvos
-- 4 skins originais compráveis só com moedas ganhas jogando (nada de dinheiro real)
-- Cenário com trilhos, dormentes, postes, prédios coloridos, árvores e nuvens, reciclado em segmentos para rodar liso
-- Sons sintetizados por código (moeda, pulo, rolamento, batida, trem chegando)
+- **Lobby completo**: moedas sempre visíveis, recorde, nível/XP,
+  botões grandes (Personagens, Passe de Natal, Missões, Pranchas/Loja),
+  personagem equipado em destaque e cenário natalino atrás.
+- **Tela de personagens** (original nossa): 6 personagens originais,
+  cada um com 3 estilos (Original, Noite Neon, Festa de Natal),
+  personagem grande girando/acenando, preço em moedas do jogo,
+  botão EQUIPAR/COMPRAR e voltar mantendo o equipado no lobby.
+- **Passe de batalha da temporada "Natal nos Trilhos"**: 800 moedas
+  do jogo (nunca dinheiro real), 20 níveis com moedas, estilos,
+  pranchas, personagem e dancinha; progresso jogando e em missões.
+- **Tema de Natal**: luzinhas, guirlandas, pinheiros enfeitados,
+  neve caindo e nos telhados, presentes, trenó de detalhe nos
+  vagões (guirlanda/luzes/neve), gorro e cachecol no personagem,
+  moedas viram enfeites dourados. Liga sozinho em dezembro e dá
+  para ligar/desligar no lobby.
+- **Pranchas/skates**: 4 pranchas; equipada, dá uma segunda chance
+  por corrida e aparece sob os pés com cor/efeito próprio.
+- **Power-ups**: ímã, tênis de pulo alto, pontos em dobro, escudo
+  (segunda chance) e moeda grande.
+- **Missões diárias** (3 por dia) e **conquistas**, tudo com prêmio
+  em moedas do jogo.
+- **Música de fundo** original sintetizada em loop + sons, com
+  botão liga/desliga.
+- Obstáculos variados: cavalete, placa alta, pilha de presentes,
+  boneco de neve, cone, trem parado e trem vindo de frente.
+- **Trem só pela rampa frontal**: subir no teto só vindo pela
+  rampa/escada da frente na mesma trilha; trocar de trilha para
+  cima de um vagão sem rampa bate na parede, nunca teleporta.
 
-## Créditos
+## Modelos (Blender)
 
-- Fonte Lilita One (SIL Open Font License 1.1), em `fontes/` com a licença.
-- Todo o resto (código, personagem, cenário e sons) é original deste projeto.
+Personagem e capivara foram modelados no Blender (headless, na
+máquina de desenvolvimento) por script Python, com partes
+articuladas separadas para a animação procedural da Godot:
 
-Feito com ajuda de IA, com as ideias, testes e cobranças do dono do projeto.
+- Script: `modelos/blender/modelar_personagens.py`
+- Exportados: `modelos/personagem.glb` (~26 mil triângulos) e
+  `modelos/capivara.glb` (~13 mil triângulos), materiais nomeados
+  (`camisa`, `bone`, `mochila`...) que a Godot recolore por
+  personagem/estilo. Gorro/cachecol são malhas separadas, mostradas
+  só no tema de Natal (o boné some quando o gorro aparece).
+- Regenerar: `blender -b --factory-startup -P modelos/blender/modelar_personagens.py`
+  e depois abrir o projeto no editor da Godot 3.3 para reimportar.
+
+## Trocar de temporada (atualização sazonal)
+
+1. Em `main.gd`, mude `TEMPORADA` (id novo, nome e preço em moedas).
+2. Ajuste a tabela `recompensa_passe(nivel)` com os prêmios novos.
+3. Troque a decoração/tema se quiser (função `criar_decor_natal`).
+4. O save guarda o id da temporada: id novo zera passe/progresso da
+   temporada antiga sem apagar moedas, personagens e recorde.
+
+## Controles
+
+Setas ou A/D trocam de trilha, seta para cima/W/Espaço pula,
+seta para baixo/S rola, P/Esc pausa, F3 mostra FPS. Toque/arrastar
+também funciona.
+
+## Testes
+
+`--zim-teste` roda o teste automático headless (corrida, trem pelo
+lado bate e não sobe, rampa sobe ao teto, lobby/moedas, selecionar
+personagem/estilo/comprar/equipar, comprar e resgatar o passe,
+missões e prancha). `--zim-foto`, `--zim-foto-lobby` e
+`--zim-foto-personagens` capturam fotos reais para conferência.
+
+## O que fica para a próxima atualização sazonal
+
+- Modelos Blender únicos por personagem (hoje são variações
+  caprichadas de cor/cabelo/roupa sobre o mesmo modelo articulado).
+- Mais trechos de cenário (túnel, ponte, estação coberta) e
+  trenó/reno como detalhe maior.
+- Emotes selecionáveis além da dancinha e trilha gratuita do passe.
