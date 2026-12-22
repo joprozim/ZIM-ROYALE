@@ -646,6 +646,19 @@ var titulo_jogador = ""
 var decor_mapa = {} # mapa -> [nos] (ideias 111-120)
 var decor_evento = {} # evento -> [nos] (ideias 101-110)
 var arvore_doacoes = 0
+var favoritos = []
+var busca_personagem = ""
+var filtro_raridade = ""
+var ordenar_modo = 0 # 0 raridade, 1 preco, 2 nome
+var letras_grandes = false
+var fundo_lobby = 0 # 0 dia, 1 noite, 2 temporada
+var jukebox_idx = 0
+var lobby_ocioso = 0.0
+var capivarinha_lobby = null
+var trem_lobby_no = null
+var lbl_quadro_avisos = null
+var btn_favorito = null
+var campo_busca = null
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -1417,6 +1430,10 @@ func _ready():
 	capivara = criar_capivara()
 	add_child(capivara)
 	capivara.translation = Vector3(2.25, 0, 1.15)
+	capivarinha_lobby = criar_capivara()
+	capivarinha_lobby.scale = Vector3.ONE * 0.55
+	capivarinha_lobby.translation = Vector3(-2.4, 0, 1.6)
+	add_child(capivarinha_lobby)
 	capivara.rotation_degrees.y = -18
 	capivara.scale = Vector3.ONE * 1.08
 	criar_cenario_lobby()
@@ -4048,6 +4065,31 @@ func _process(delta):
 	anim_t += delta
 	if baixando_atualizacao and http_download != null and lbl_atualizacao != null:
 		lbl_atualizacao.text = texto_progresso_download(http_download.get_downloaded_bytes(), http_download.get_body_size())
+	if estado == "menu":
+		lobby_ocioso += delta
+		if capivarinha_lobby and is_instance_valid(capivarinha_lobby):
+			capivarinha_lobby.translation.x = sin(anim_t * 0.35) * 2.6
+			capivarinha_lobby.rotation_degrees.y = 90 if cos(anim_t * 0.35) > 0 else -90
+		if lobby_ocioso > 25.0 and capivara:
+			capivara.rotation_degrees.z = 68 # cochilo no banco
+		if int(anim_t) % 30 == 0 and trem_lobby_no == null:
+			trem_lobby_no = Spatial.new()
+			trem_lobby_no.translation = Vector3(-26, 0, -7.5)
+			add_child(trem_lobby_no)
+			caixa(trem_lobby_no, Vector3(0, 1.6, 0), Vector3(14, 2.6, 2.4), Color(0.25, 0.55, 0.9))
+			caixa(trem_lobby_no, Vector3(0, 3.1, 0), Vector3(14.2, 0.4, 2.6), Color(0.85, 0.88, 0.92))
+			for i in range(6):
+				caixa(trem_lobby_no, Vector3(-5.5 + i * 2.2, 1.9, 1.22), Vector3(1.3, 0.9, 0.06), Color(0.85, 0.95, 1))
+			tocar("buzina")
+		if trem_lobby_no and is_instance_valid(trem_lobby_no):
+			trem_lobby_no.translation.x += delta * 11.0
+			if trem_lobby_no.translation.x > 30:
+				trem_lobby_no.queue_free()
+				trem_lobby_no = null
+	else:
+		lobby_ocioso = 0.0
+		if capivara:
+			capivara.rotation_degrees.z = 0
 	# Nuvens andam devagar sempre.
 	for n in nuvens:
 		n.translation.x += delta * 0.7
@@ -4743,7 +4785,8 @@ func criar_ui():
 	botao(menu_ui, "PASSE DE NATAL", Vector2(28, 286), Vector2(250, 64), Color(0.85, 0.15, 0.2), "_on_passe")
 	botao(menu_ui, "MAPAS", Vector2(28, 364), Vector2(250, 64), Color(0.1, 0.65, 0.6), "_on_mapas")
 	botao(menu_ui, "HISTORIA", Vector2(28, 442), Vector2(250, 64), Color(0.15, 0.6, 0.55), "_on_historia")
-	botao(menu_ui, "MISSOES", Vector2(1002, 208), Vector2(250, 64), Color(0.15, 0.55, 0.85), "_on_missoes")
+	var btn_missoes_lobby = botao(menu_ui, "MISSOES", Vector2(1002, 208), Vector2(250, 64), Color(0.15, 0.55, 0.85), "_on_missoes")
+	btn_missoes_lobby.name = "BtnMissoesLobby"
 	botao(menu_ui, "SKATES / LOJA", Vector2(1002, 286), Vector2(250, 64), Color(0.9, 0.55, 0.1), "_on_loja")
 	var btn_config_lobby = botao(menu_ui, "CONFIGURACOES", Vector2(1002, 364), Vector2(250, 64), Color(0.35, 0.4, 0.6), "_on_config")
 	btn_config_lobby.add_font_override("font", fonte(24))
@@ -4757,6 +4800,10 @@ func criar_ui():
 	botao(menu_ui, "JOGAR", Vector2(450, 578), Vector2(380, 92), Color(0.15, 0.75, 0.35), "_on_jogar")
 	var btn_emote = botao(menu_ui, "EMOTE", Vector2(28, 646), Vector2(190, 54), Color(0.85, 0.35, 0.65), "_on_emote")
 	btn_emote.add_font_override("font", fonte(26))
+	lbl_quadro_avisos = rotulo(menu_ui, "", 20, Vector2(290, 206), Color(1, 0.95, 0.7), Label.ALIGN_CENTER)
+	lbl_quadro_avisos.rect_size = Vector2(700, 30)
+	botao(menu_ui, "JUKEBOX", Vector2(1002, 646), Vector2(250, 54), Color(0.55, 0.35, 0.85), "_on_jukebox").add_font_override("font", fonte(24))
+	botao(menu_ui, "FUNDO DO LOBBY", Vector2(28, 520), Vector2(250, 54), Color(0.3, 0.45, 0.7), "_on_fundo_lobby").add_font_override("font", fonte(22))
 	lbl_lobby_stats = rotulo(menu_ui, "", 19, Vector2(290, 680), Color(0.85, 0.96, 1, 0.85), Label.ALIGN_CENTER)
 	lbl_lobby_stats.rect_size = Vector2(700, 28)
 	# Modo foto: esconde os botoes, camera gira devagar e da para
@@ -4816,6 +4863,25 @@ func criar_ui():
 	botao(pausa_ui, "MENU", Vector2(520, 456), Vector2(240, 62), Color(0.35, 0.4, 0.6), "_on_menu")
 	pausa_ui.visible = false
 
+func _on_jukebox():
+	jukebox_idx = (jukebox_idx + 1) % 3
+	tocar("powerup")
+	if lbl_quadro_avisos:
+		lbl_quadro_avisos.text = "Jukebox: musica " + str(jukebox_idx + 1) + " de 3"
+
+func _on_fundo_lobby():
+	fundo_lobby = (fundo_lobby + 1) % 3
+	if env_ref:
+		if fundo_lobby == 1:
+			env_ref.background_color = Color(0.05, 0.06, 0.2)
+			env_ref.fog_color = Color(0.1, 0.12, 0.3)
+		elif fundo_lobby == 2:
+			env_ref.background_color = Color(0.98, 0.65, 0.45)
+			env_ref.fog_color = Color(0.98, 0.8, 0.65)
+		else:
+			aplicar_mapa()
+	tocar("clique")
+
 func atualizar_menu():
 	if dias_para_fim_temporada() <= 1:
 		mostrar_aviso_corrida("Festa de fim de temporada na Estacao Zim!")
@@ -4841,7 +4907,17 @@ func atualizar_menu():
 	if btn_tela_cheia:
 		btn_tela_cheia.text = "TELA CHEIA: LIGADA" if tela_cheia else "TELA CHEIA: DESLIGADA"
 	if lbl_lobby_stats:
-		lbl_lobby_stats.text = titulo_atual() + " | " + texto_estatisticas()
+		lbl_lobby_stats.text = titulo_atual() + " | Estatuinha do recorde: " + formatar_numero(recorde) + " | " + texto_estatisticas()
+	var btn_m = menu_ui.get_node_or_null("BtnMissoesLobby")
+	if btn_m:
+		var prontas = 0
+		for m in missoes_de_hoje():
+			if int(missoes_progresso.get(m["id"], 0)) >= m["meta"] and not m["id"] in missoes_resgatadas:
+				prontas += 1
+		btn_m.text = "MISSOES" + (" (" + str(prontas) + " pronta!)" if prontas > 0 else "")
+	if lbl_quadro_avisos:
+		var ev = evento_atual()
+		lbl_quadro_avisos.text = "Quadro de avisos: " + (("evento " + ev + " rolando!") if ev != "" else "sem evento hoje") + " | Mural: palavra " + palavra_atual_str
 	if btn_inverter:
 		btn_inverter.text = "INVERTER ESQ/DIR: SIM" if inverter_controles else "INVERTER ESQ/DIR: NAO"
 	if btn_particulas:
@@ -5600,8 +5676,36 @@ func _on_musica():
 # A esquerda, o selecionado grande no palquinho girando, com nome,
 # raridade, estilos e botao EQUIPAR/COMPRAR bem claros. Tudo dentro
 # de 1280x720 com margem (escala sozinho em 1024x768 e tela cheia).
+func lista_personagens():
+	var lista = []
+	for i in ORDEM_PERSONAGENS:
+		if filtro_raridade != "" and PERSONAGENS[i]["raridade"] != filtro_raridade:
+			continue
+		if busca_personagem != "" and PERSONAGENS[i]["nome"].to_lower().find(busca_personagem.to_lower()) < 0:
+			continue
+		lista.append(i)
+	if ordenar_modo == 1:
+		lista.sort_custom(self, "_ordenar_preco")
+	elif ordenar_modo == 2:
+		lista.sort_custom(self, "_ordenar_nome")
+	# Favoritos primeiro (132)
+	var favs = []
+	var resto = []
+	for i in lista:
+		if i in favoritos:
+			favs.append(i)
+		else:
+			resto.append(i)
+	return favs + resto
+
+func _ordenar_preco(a, b):
+	return PERSONAGENS[a]["preco"] < PERSONAGENS[b]["preco"]
+
+func _ordenar_nome(a, b):
+	return PERSONAGENS[a]["nome"] < PERSONAGENS[b]["nome"]
+
 func total_paginas_personagens():
-	return int(ceil(float(PERSONAGENS.size()) / float(CARTOES_POR_PAGINA)))
+	return max(1, int(ceil(float(lista_personagens().size()) / float(CARTOES_POR_PAGINA))))
 
 func criar_tela_personagens(camada):
 	personagens_ui = Control.new()
@@ -5653,8 +5757,8 @@ func criar_tela_personagens(camada):
 	for slot in range(CARTOES_POR_PAGINA):
 		var col = slot % 4
 		var lin = int(slot / 4)
-		var pos = Vector2(524 + col * 186, 112 + lin * 168)
-		var cartao = botao(personagens_ui, "", pos, Vector2(176, 156), Color(0.2, 0.24, 0.5), "selecionar_personagem_slot", [slot])
+		var pos = Vector2(524 + col * 186, 154 + lin * 152)
+		var cartao = botao(personagens_ui, "", pos, Vector2(176, 142), Color(0.2, 0.24, 0.5), "selecionar_personagem_slot", [slot])
 		var faixa = painel_redondo(cartao, Vector2(0, 0), Vector2(176, 16), Color(0.6, 0.65, 0.72), 8)
 		var nome = rotulo(cartao, "", 26, Vector2(6, 24), Color(1, 1, 1), Label.ALIGN_CENTER)
 		nome.rect_size = Vector2(164, 38)
@@ -5669,11 +5773,69 @@ func criar_tela_personagens(camada):
 		selecionado.rect_size = Vector2(164, 24)
 		botoes_personagem.append(cartao)
 		cartoes_personagem.append({"botao": cartao, "faixa": faixa, "nome": nome, "raridade": raridade, "selo": selo_status, "status": status, "selecionado": selecionado})
-	btn_pagina_ant = botao(personagens_ui, "< ANTERIOR", Vector2(560, 618), Vector2(190, 54), Color(0.35, 0.4, 0.6), "_on_pagina_anterior")
-	lbl_pagina_personagens = rotulo(personagens_ui, "", 28, Vector2(762, 628), Color(1, 1, 1), Label.ALIGN_CENTER)
+	# Abas numa tela so (131)
+	botao(personagens_ui, "PERSONAGENS", Vector2(524, 618), Vector2(170, 40), Color(0.6, 0.35, 0.85), "_on_personagens").add_font_override("font", fonte(19))
+	botao(personagens_ui, "SKATES", Vector2(702, 618), Vector2(140, 40), Color(0.9, 0.55, 0.1), "_on_loja").add_font_override("font", fonte(19))
+	botao(personagens_ui, "MELHORIAS", Vector2(850, 618), Vector2(160, 40), Color(0.2, 0.55, 0.85), "_on_loja").add_font_override("font", fonte(19))
+	botao(personagens_ui, "COLECOES", Vector2(1018, 618), Vector2(160, 40), Color(0.85, 0.62, 0.1), "_on_colecoes").add_font_override("font", fonte(19))
+	btn_favorito = botao(personagens_ui, "FAVORITO", Vector2(36, 452), Vector2(200, 44), Color(0.9, 0.35, 0.55), "_on_favorito")
+	btn_favorito.add_font_override("font", fonte(22))
+	botao(personagens_ui, "GIRAR", Vector2(248, 452), Vector2(150, 44), Color(0.35, 0.4, 0.6), "_on_girar").add_font_override("font", fonte(22))
+	campo_busca = LineEdit.new()
+	campo_busca.placeholder_text = "Buscar personagem..."
+	campo_busca.rect_position = Vector2(524, 104)
+	campo_busca.rect_size = Vector2(300, 42)
+	campo_busca.add_font_override("font", fonte(22))
+	campo_busca.connect("text_changed", self, "_on_busca")
+	personagens_ui.add_child(campo_busca)
+	botao(personagens_ui, "RARIDADE", Vector2(836, 104), Vector2(170, 42), Color(0.45, 0.35, 0.75), "_on_filtro_raridade").add_font_override("font", fonte(20))
+	botao(personagens_ui, "ORDENAR", Vector2(1018, 104), Vector2(160, 42), Color(0.35, 0.55, 0.45), "_on_ordenar").add_font_override("font", fonte(20))
+	btn_pagina_ant = botao(personagens_ui, "< ANTERIOR", Vector2(560, 666), Vector2(190, 44), Color(0.35, 0.4, 0.6), "_on_pagina_anterior")
+	lbl_pagina_personagens = rotulo(personagens_ui, "", 26, Vector2(762, 672), Color(1, 1, 1), Label.ALIGN_CENTER)
 	lbl_pagina_personagens.rect_size = Vector2(240, 40)
-	btn_pagina_prox = botao(personagens_ui, "PROXIMA >", Vector2(1014, 618), Vector2(190, 54), Color(0.35, 0.4, 0.6), "_on_pagina_proxima")
+	btn_pagina_prox = botao(personagens_ui, "PROXIMA >", Vector2(1014, 666), Vector2(190, 44), Color(0.35, 0.4, 0.6), "_on_pagina_proxima")
 	personagens_ui.visible = false
+
+func _on_favorito():
+	if sel_personagem in favoritos:
+		favoritos.erase(sel_personagem)
+	else:
+		favoritos.append(sel_personagem)
+	tocar("powerup")
+	atualizar_tela_personagens()
+	salvar_save()
+
+func _on_girar():
+	jogador.rotation_degrees.y += 45.0
+	tocar("clique")
+
+func _on_busca(texto):
+	busca_personagem = texto
+	pagina_personagens = 0
+	atualizar_tela_personagens()
+
+func _on_filtro_raridade():
+	var opcoes = [""] 
+	for r in RARIDADES:
+		opcoes.append(r["nome"])
+	filtro_raridade = opcoes[(opcoes.find(filtro_raridade) + 1) % opcoes.size()]
+	pagina_personagens = 0
+	lbl_personagem_info.text = "Filtro: " + (filtro_raridade if filtro_raridade != "" else "todas as raridades")
+	atualizar_tela_personagens()
+
+func _on_ordenar():
+	ordenar_modo = (ordenar_modo + 1) % 3
+	pagina_personagens = 0
+	atualizar_tela_personagens()
+
+func texto_colecoes():
+	var pers = personagens_comprados.count(true)
+	var skates = pranchas_compradas.count(true)
+	return "Personagens " + str(pers) + "/" + str(PERSONAGENS.size()) + " (" + str(int(100.0 * pers / PERSONAGENS.size())) + "%) | Skates " + str(skates) + "/" + str(PRANCHAS.size()) + " (" + str(int(100.0 * skates / PRANCHAS.size())) + "%) | Medalhas " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size())
+
+func _on_colecoes():
+	lbl_personagem_info.text = texto_colecoes()
+	tocar("powerup")
 
 func abrir_personagens():
 	verificar_presente_noel()
@@ -5761,11 +5923,11 @@ func atualizar_tela_personagens():
 	for slot in range(cartoes_personagem.size()):
 		var pos_ordem = pagina_personagens * CARTOES_POR_PAGINA + slot
 		var c = cartoes_personagem[slot]
-		if pos_ordem >= ORDEM_PERSONAGENS.size():
+		if pos_ordem >= lista_personagens().size():
 			c["botao"].visible = false
 			continue
 		c["botao"].visible = true
-		var i = ORDEM_PERSONAGENS[pos_ordem]
+		var i = lista_personagens()[pos_ordem]
 		var d = PERSONAGENS[i]
 		var cor_i = raridade_dados(d["raridade"])["cor"]
 		var escolhido = i == sel_personagem
@@ -5844,9 +6006,10 @@ func selecionar_personagem(i):
 	_preview_personagem()
 
 func selecionar_personagem_slot(slot):
+	var lista = lista_personagens()
 	var pos_ordem = pagina_personagens * CARTOES_POR_PAGINA + int(slot)
-	if pos_ordem >= 0 and pos_ordem < ORDEM_PERSONAGENS.size():
-		selecionar_personagem(ORDEM_PERSONAGENS[pos_ordem])
+	if pos_ordem >= 0 and pos_ordem < lista.size():
+		selecionar_personagem(lista[pos_ordem])
 
 func mudar_pagina_personagens(dir):
 	var nova = int(clamp(pagina_personagens + dir, 0, total_paginas_personagens() - 1))
@@ -7413,5 +7576,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE61_80: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " melhorias=", upgrades.size(), " desconto=", com_desconto(1000))
 	print("ZIM_TESTE_LOTE81_100: temporada=", temporada_do_mes(12)["cidade"], " dias_fim=", dias_para_fim_temporada(), " personagem_dia=", PERSONAGENS[personagem_do_dia()]["curto"], " titulo=", titulo_atual(), " conquistas=", conquistas_defs().size())
 	print("ZIM_TESTE_LOTE101_120: mapas=", botoes_mapa.size(), " evento_hoje=", evento_atual(), " junina=", evento_atual({"month": 6, "day": 15, "weekday": 3}), " nome_praia=", nome_mapa("praia"))
+	print("ZIM_TESTE_LOTE121_140: lista=", lista_personagens().size(), " colecoes=", texto_colecoes())
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
