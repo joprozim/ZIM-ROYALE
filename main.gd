@@ -634,6 +634,15 @@ var pocao_tempo = 0.0
 var guarda_chuva_tempo = 0.0
 var bolso_powerups = []
 var reviver_gratis_dia = ""
+var cones_derrubados = 0
+var tropecos_vida = 0
+var dias_seguidos = 0
+var ultimo_dia_jogado = ""
+var dias_temporada = []
+var semana_progresso = {}
+var semana_resgatadas = []
+var relampago_meta = 0
+var titulo_jogador = ""
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -3479,6 +3488,7 @@ func bater(motivo):
 		tocar("powerup")
 		return
 	estado = "fim"
+	tropecos_vida += 1
 	tocar("batida")
 	# Foto das missoes antes, para mostrar o que progrediu na corrida.
 	var antes = {}
@@ -3497,6 +3507,21 @@ func bater(motivo):
 	registrar_missao("pulos", pulos_corrida)
 	registrar_missao("rolamentos", rolamentos_corrida)
 	registrar_missao("partidas", 1)
+	registrar_semanal("sem_moedas", moedas)
+	registrar_semanal("sem_distancia", int(distancia))
+	registrar_semanal("sem_partidas", 1)
+	if personagem_atual == personagem_do_dia():
+		moedas_total += 50
+		mostrar_aviso_corrida("Personagem do dia: +50 moedas!")
+	if relampago_meta > 0 and distancia >= relampago_meta:
+		moedas_total += 200
+		relampago_meta = 0
+		mostrar_aviso_corrida("Missao relampago completa! +200 moedas")
+	elif relampago_meta == 0 and rng.randf() < 0.35:
+		relampago_meta = 800
+	if moedas == 0 and distancia >= 500:
+		estilos_desbloqueados["desafio_sem_moeda"] = true
+	registrar_presenca()
 	verificar_conquistas()
 	var novo_recorde = pontos > recorde
 	if novo_recorde:
@@ -4133,6 +4158,7 @@ func _process(delta):
 			elif abs(z) < 0.6 and item["trilha"] == trilha and pos_y < 0.8 and not item["feito"]:
 				item["feito"] = true
 				item["voando"] = 0.01
+				cones_derrubados += 1
 				tocar("deslize")
 				mostrar_aviso_corrida("Cone voou!")
 		elif item["tipo"] == "passaro":
@@ -4624,6 +4650,8 @@ func criar_ui():
 	pausa_ui.visible = false
 
 func atualizar_menu():
+	if dias_para_fim_temporada() <= 1:
+		mostrar_aviso_corrida("Festa de fim de temporada na Estacao Zim!")
 	verificar_presente_noel()
 	if lbl_noel_aviso:
 		lbl_noel_aviso.text = texto_aviso_noel()
@@ -4646,7 +4674,7 @@ func atualizar_menu():
 	if btn_tela_cheia:
 		btn_tela_cheia.text = "TELA CHEIA: LIGADA" if tela_cheia else "TELA CHEIA: DESLIGADA"
 	if lbl_lobby_stats:
-		lbl_lobby_stats.text = texto_estatisticas()
+		lbl_lobby_stats.text = titulo_atual() + " | " + texto_estatisticas()
 	if btn_inverter:
 		btn_inverter.text = "INVERTER ESQ/DIR: SIM" if inverter_controles else "INVERTER ESQ/DIR: NAO"
 	if btn_particulas:
@@ -5879,9 +5907,27 @@ func recompensa_passe(nivel):
 		5: ["prancha", 1], 6: ["moedas", 180], 7: ["estilo", "1_2"], 8: ["moedas", 200],
 		9: ["emote", "dancinha"], 10: ["moedas", 300], 11: ["estilo", "4_1"], 12: ["moedas", 320],
 		13: ["prancha", 2], 14: ["moedas", 400], 15: ["estilo", "5_2"], 16: ["moedas", 450],
-		17: ["personagem", 4], 18: ["moedas", 600], 19: ["estilo", "3_2"], 20: ["prancha", 3],
+		17: ["personagem", 4], 18: ["moedas", 600], 19: ["estilo", "3_2"], 20: ["personagem", 29],
 	}
 	return tabela.get(nivel, ["moedas", 100])
+
+func temporada_do_mes(mes):
+	# Passe de cada estacao do ano (91) com cidade inventada (93).
+	if mes in [12, 1, 2]:
+		return {"id": "verao", "nome": "Passe Verao nos Trilhos", "cidade": "Praia do Apito", "preco": 800}
+	if mes in [3, 4, 5]:
+		return {"id": "outono", "nome": "Passe Outono Dourado", "cidade": "Vila das Folhas", "preco": 800}
+	if mes in [6, 7, 8]:
+		return {"id": "inverno", "nome": "Passe Inverno Aconchego", "cidade": "Serra do Sino", "preco": 800}
+	return {"id": "primavera", "nome": "Passe Primavera Florida", "cidade": "Jardim dos Trilhos", "preco": 800}
+
+func dias_para_fim_temporada():
+	var d = OS.get_date()
+	var fim_mes = {2: 2, 1: 2, 12: 2, 5: 5, 4: 5, 3: 5, 8: 8, 7: 8, 6: 8, 11: 11, 10: 11, 9: 11}[int(d["month"])]
+	var meses = fim_mes - int(d["month"])
+	if meses < 0:
+		meses += 12
+	return meses * 30 + (28 - int(d["day"]))
 
 func nivel_passe():
 	return min(20, 1 + int(passe_xp / 300))
@@ -5912,7 +5958,8 @@ func _limpar_filhos(no):
 func atualizar_passe():
 	var nivel = nivel_passe()
 	var xp_no_nivel = passe_xp % 300
-	lbl_passe_cabecalho.text = "Moedas: " + formatar_numero(moedas_total) + "    Nivel " + str(nivel) + "/20    XP " + str(passe_xp) + "    " + ("PASSE COMPRADO" if passe_comprado else "Passe: " + str(TEMPORADA["preco"]) + " moedas do jogo")
+	var temp = temporada_do_mes(int(OS.get_date()["month"]))
+	lbl_passe_cabecalho.text = temp["nome"] + " em " + temp["cidade"] + " | Faltam " + str(dias_para_fim_temporada()) + " dias | Estrelas: " + str(estrelas_total) + " | Nivel " + str(nivel) + "/20 | " + ("PASSE COMPRADO" if passe_comprado else "Passe: " + str(TEMPORADA["preco"]) + " moedas (niveis pares gratis)")
 	# Barra de progresso do nivel atual (recria o preenchimento).
 	if passe_barra_fill and is_instance_valid(passe_barra_fill):
 		passe_barra_fill.queue_free()
@@ -5924,7 +5971,8 @@ func atualizar_passe():
 		var r = recompensa_passe(nivel_cartao)
 		var info = nome_recompensa_passe(r)
 		var resgatado = nivel_cartao in passe_resgatado
-		var pronto = passe_comprado and nivel_cartao <= nivel and not resgatado
+		var gratis = nivel_cartao % 2 == 0
+		var pronto = (passe_comprado or gratis) and nivel_cartao <= nivel and not resgatado
 		var cor_cartao = Color(0.14, 0.45, 0.28, 0.98) if resgatado else (Color(0.55, 0.35, 0.08, 0.98) if pronto else Color(0.16, 0.2, 0.45, 0.98))
 		var sb = StyleBoxFlat.new()
 		sb.bg_color = cor_cartao
@@ -5940,7 +5988,7 @@ func atualizar_passe():
 		var nome = rotulo(cartao, info[0], 21, Vector2(62, 36), Color(1, 1, 1))
 		nome.rect_size = Vector2(140, 54)
 		nome.autowrap = true
-		var estado_texto = "RESGATADO" if resgatado else ("PRONTO!" if pronto else ("Nv " + str(nivel_cartao) if passe_comprado else "NO PASSE"))
+		var estado_texto = "RESGATADO" if resgatado else ("PRONTO!" if pronto else ("GRATIS Nv " + str(nivel_cartao) if gratis else ("Nv " + str(nivel_cartao) if passe_comprado else "NO PASSE")))
 		selo(cartao, estado_texto, Vector2(10, 60), Vector2(86, 24), Color(0.15, 0.65, 0.35) if resgatado else (Color(0.9, 0.6, 0.1) if pronto else Color(0.3, 0.35, 0.55)), 15)
 
 func comprar_passe():
@@ -5958,13 +6006,12 @@ func _on_comprar_passe():
 	comprar_passe()
 
 func resgatar_passe():
-	if not passe_comprado:
-		tocar("batida")
-		return 0
 	var resgatados = 0
 	for nivel in range(1, nivel_passe() + 1):
 		if nivel in passe_resgatado:
 			continue
+		if not passe_comprado and nivel % 2 != 0:
+			continue # trilha gratis: niveis pares; impares sao do passe de moedas
 		passe_resgatado.append(nivel)
 		resgatados += 1
 		var r = recompensa_passe(nivel)
@@ -6010,6 +6057,39 @@ func missoes_de_hoje():
 			escolhidas.append(MISSOES_DEF[i])
 	return escolhidas
 
+func personagem_do_dia():
+	var d = OS.get_date()
+	return (int(d["day"]) * 7 + int(d["month"]) * 13) % PERSONAGENS.size()
+
+func missoes_semanais():
+	return [
+		{"id": "sem_moedas", "texto": "Semana: colete 600 moedas", "meta": 600, "premio": 500},
+		{"id": "sem_distancia", "texto": "Semana: some 12000 metros", "meta": 12000, "premio": 600},
+		{"id": "sem_partidas", "texto": "Semana: jogue 15 partidas", "meta": 15, "premio": 500},
+	]
+
+func registrar_semanal(id, quanto):
+	semana_progresso[id] = int(semana_progresso.get(id, 0)) + quanto
+	for m in missoes_semanais():
+		if m["id"] == id and semana_progresso[id] >= m["meta"] and not id in semana_resgatadas:
+			semana_resgatadas.append(id)
+			moedas_total += m["premio"]
+			estrelas_total += 2
+			mostrar_aviso_corrida("Missao semanal completa! +" + str(m["premio"]) + " moedas")
+
+func registrar_presenca():
+	# Sequencia de dias (82) e calendario da temporada (94).
+	var d = OS.get_date()
+	var hoje = str(d["year"]) + "-" + str(d["month"]) + "-" + str(d["day"])
+	if ultimo_dia_jogado == hoje:
+		return
+	var ontem = str(d["year"]) + "-" + str(d["month"]) + "-" + str(int(d["day"]) - 1)
+	dias_seguidos = dias_seguidos + 1 if ultimo_dia_jogado == ontem else 1
+	ultimo_dia_jogado = hoje
+	if not hoje in dias_temporada:
+		dias_temporada.append(hoje)
+		moedas_total += 20 + dias_seguidos * 10
+
 func registrar_missao(id, quanto):
 	missoes_de_hoje()
 	var antes = int(missoes_progresso.get(id, 0))
@@ -6038,7 +6118,10 @@ func atualizar_missoes():
 		detalhe.rect_size = Vector2(320, 40)
 		selo(cartao, "RESGATADA" if resgatada else ("PRONTA!" if feita else "EM ANDAMENTO"), Vector2(82, 196), Vector2(180, 30), Color(0.15, 0.65, 0.35) if resgatada else (Color(0.9, 0.6, 0.1) if feita else Color(0.3, 0.35, 0.55)), 19)
 	atualizar_palavra()
-	lbl_missoes.text = "Palavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size()) + ". Proxima: " + proxima_conquista() + "  |  " + texto_estatisticas()
+	var sem_txt = ""
+	for m in missoes_semanais():
+		sem_txt += m["texto"] + ": " + str(min(int(semana_progresso.get(m["id"], 0)), m["meta"])) + "/" + str(m["meta"]) + (" (feita!)" if m["id"] in semana_resgatadas else "") + "   "
+	lbl_missoes.text = sem_txt + "\nAlbum de medalhas: " + str(conquistas_resgatadas.size()) + " medalhas | Sequencia: " + str(dias_seguidos) + " dias | Personagem do dia: " + PERSONAGENS[personagem_do_dia()]["nome"] + " (+50 moedas)\nPalavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size()) + ". Proxima: " + proxima_conquista() + "  |  " + texto_estatisticas()
 	btn_caixa_dia.text = "CAIXA DO DIA (pega!)" if caixa_dia_resgatada != missoes_dia else "CAIXA DO DIA: PEGOU"
 	btn_caixa_dia.modulate = Color(1, 1, 1) if caixa_dia_resgatada != missoes_dia else Color(0.6, 0.6, 0.65)
 
@@ -6110,7 +6193,23 @@ func conquistas_defs():
 		["nivel_5", nivel_jogador() >= 5, 350, "Chegar ao nivel 5"],
 		["palavra_1", palavras_completas >= 1, 200, "Completar a palavra da estacao"],
 		["palavra_5", palavras_completas >= 5, 600, "Completar 5 palavras da estacao"],
+		["cones_100", cones_derrubados >= 100, 400, "Secreta: derrubar 100 cones"],
+		["tropecos_50", tropecos_vida >= 50, 300, "Secreta: tropecar 50 vezes"],
+		["sem_moeda", estilos_desbloqueados.get("desafio_sem_moeda", false), 500, "Correr 500m sem pegar moeda"],
+		["colecionador_skates", pranchas_compradas.count(true) >= PRANCHAS.size(), 1000, "Colecionador: todos os skates"],
+		["colecionador_personagens", comprados >= PERSONAGENS.size(), 2000, "Colecionador: todos os personagens"],
 	]
+
+func titulo_atual():
+	if conquistas_resgatadas.size() >= 12:
+		return "Lenda dos Trilhos"
+	if conquistas_resgatadas.size() >= 8:
+		return "Campeao da Estacao"
+	if recorde >= 10000:
+		return "Corredor Relampago"
+	if dias_seguidos >= 7:
+		return "Fiel da Capivara"
+	return "Corredor ZIM"
 
 func verificar_conquistas():
 	var novas = 0
@@ -7139,5 +7238,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE25_40: personagens=", PERSONAGENS.size(), " ultimo_ordem=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"])
 	print("ZIM_TESTE_LOTE41_60: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " preco_estilo12=", preco_estilo(12))
 	print("ZIM_TESTE_LOTE61_80: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " melhorias=", upgrades.size(), " desconto=", com_desconto(1000))
+	print("ZIM_TESTE_LOTE81_100: temporada=", temporada_do_mes(12)["cidade"], " dias_fim=", dias_para_fim_temporada(), " personagem_dia=", PERSONAGENS[personagem_do_dia()]["curto"], " titulo=", titulo_atual(), " conquistas=", conquistas_defs().size())
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
