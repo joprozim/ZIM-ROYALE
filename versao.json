@@ -1,13 +1,13 @@
 {
-  "versao": "1.8.1",
-  "titulo": "Telas arrumadas!",
+  "versao": "1.8.2",
+  "titulo": "Skins de evento blindadas!",
   "novidades": [
-    "Corrigi as telas que estavam baguncadas: loja, mapas, missoes e configuracoes.",
-    "A tela de skates ficou bonita, com nome e preco separados.",
-    "Fechar a tela de mapas nao buga mais.",
-    "Tirei a capivarinha pequena do lobby, como voce pediu.",
+    "Skin de evento agora tem carimbo permanente: pegou uma vez, e sua pra sempre.",
+    "Voltar o relogio do PC nao libera skin de evento.",
+    "Com internet, o jogo confirma a data de verdade no servidor.",
+    "Save com assinatura: editar o arquivo na mao nao libera skin sazonal.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.1/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.2/ZIM-RUNNER-Windows.zip"
 }

@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.8.1"
+const VERSAO_JOGO = "1.8.2"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -55,6 +55,10 @@ var sel_estilo = 0
 var personagens_comprados = [true] + [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false] # 29 personagens
 const IDX_NOEL = 16 # Papai Noel: presente gratis na janela de Natal
 var noel_resgatado = false # pegou na janela: fica para sempre no save
+var desbloqueados_permanentes = {} # carimbo: "natal2026"/"ano_novo2026"/"noel" -> true, nunca apaga
+var maior_data_vista = 0 # relogio que nao volta: maior unix ja visto
+var data_internet_unix = 0 # data confirmada na internet (0 = sem internet)
+var http_data = null
 var lbl_noel_aviso = null
 var pagina_personagens = 0
 const CARTOES_POR_PAGINA = 12
@@ -299,6 +303,52 @@ func raridade_dados(nome_raridade):
 			return r
 	return RARIDADES[0]
 
+func data_confiavel_unix():
+	# Maior entre relogio do PC, maior data ja vista e data da internet.
+	# Voltar o relogio do PC nao adianta: a maior data manda.
+	var agora = OS.get_unix_time()
+	var m = maior_data_vista
+	if agora > m:
+		m = agora
+	if data_internet_unix > m:
+		m = data_internet_unix
+	if m > maior_data_vista:
+		maior_data_vista = m
+	return m
+
+func data_confiavel():
+	return OS.get_datetime_from_unix_time(data_confiavel_unix())
+
+func pedir_data_internet():
+	# Pergunta a data de verdade ao servidor (cabecalho Date da
+	# resposta). Sem internet, nada acontece e vale o relogio
+	# que nao volta.
+	if teste or foto_modo:
+		return
+	if http_data == null:
+		http_data = HTTPRequest.new()
+		add_child(http_data)
+		http_data.connect("request_completed", self, "_on_data_internet")
+	if http_data.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		http_data.request("https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json")
+
+func _on_data_internet(resultado, codigo, cabecalhos, corpo):
+	if resultado != HTTPRequest.RESULT_SUCCESS:
+		return
+	var meses = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
+	for linha in cabecalhos:
+		var l = str(linha)
+		if l.to_lower().begins_with("date:"):
+			# Ex.: Date: Tue, 22 Dec 2026 20:00:00 GMT
+			var partes = l.split(" ")
+			if partes.size() >= 6 and meses.has(partes[3]):
+				var hms = partes[5].split(":")
+				var dt = {"year": int(partes[4]), "month": meses[partes[3]], "day": int(partes[2]), "hour": int(hms[0]), "minute": int(hms[1]), "second": int(hms[2])}
+				data_internet_unix = OS.get_unix_time_from_datetime(dt)
+				data_confiavel_unix()
+				salvar_save()
+			return
+
 func personagem_disponivel_loja(i, data = null):
 	# Sazonais ultra raros: so aparecem na janela; depois somem da
 	# loja para sempre (quem comprou continua tendo e equipando).
@@ -307,7 +357,9 @@ func personagem_disponivel_loja(i, data = null):
 	var saz = PERSONAGENS[i].get("sazonal", "")
 	if saz == "":
 		return true
-	var d = data if data != null else OS.get_date()
+	if desbloqueados_permanentes.get(saz, false):
+		return true # carimbo permanente: pegou uma vez, e seu pra sempre
+	var d = data if data != null else data_confiavel()
 	var ano = int(d.get("year", 0))
 	var mes = int(d.get("month", 0))
 	var dia = int(d.get("day", 0))
@@ -447,9 +499,7 @@ func skin_atual_dict():
 func janela_noel_aberta(data = null):
 	var d = data
 	if d == null:
-		d = OS.get_date()
-		var t = OS.get_time()
-		d["hour"] = t["hour"]
+		d = data_confiavel()
 	return int(d.get("month", 0)) == 12 and int(d.get("day", 0)) == 25
 
 func verificar_presente_noel(data = null):
@@ -468,11 +518,12 @@ func pegar_noel_gratis(data = null):
 		return false
 	personagens_comprados[IDX_NOEL] = true
 	noel_resgatado = true
+	desbloqueados_permanentes["noel"] = true
 	salvar_save()
 	return true
 
 func texto_aviso_noel(data = null):
-	var d = data if data != null else OS.get_date()
+	var d = data if data != null else data_confiavel()
 	if janela_noel_aberta(d) and not noel_resgatado:
 		return "HOJE e Natal! Vai em PERSONAGENS e clica PEGAR DE GRACA no Papai Noel!"
 	if janela_noel_aberta(d):
@@ -6240,6 +6291,9 @@ func equipar_selecionado():
 		return false
 	moedas_total -= total_compra
 	personagens_comprados[sel_personagem] = true
+	var saz_compra = PERSONAGENS[sel_personagem].get("sazonal", "")
+	if saz_compra != "":
+		desbloqueados_permanentes[saz_compra] = true
 	if not estilo_liberado(sel_personagem, sel_estilo):
 		estilos_desbloqueados[str(sel_personagem) + "_" + str(sel_estilo)] = true
 	personagem_atual = sel_personagem
@@ -6773,6 +6827,11 @@ func preco_prancha(i):
 	return com_desconto(preco)
 
 func atualizar_loja():
+	if pranchas_compradas.size() < PRANCHAS.size():
+		var antigo = pranchas_compradas.duplicate()
+		pranchas_compradas.resize(PRANCHAS.size())
+		for i in range(PRANCHAS.size()):
+			pranchas_compradas[i] = antigo[i] == true if i < antigo.size() else false
 	lbl_loja_cabecalho.text = "Moedas: " + formatar_numero(moedas_total) + " | Moedas de evento: " + str(moedas_evento) + " | Oferta do dia: " + PRANCHAS[skate_oferta_dia()]["nome"] + " metade do preco!"
 	for i in range(PRANCHAS.size()):
 		var d = PRANCHAS[i]
@@ -7167,6 +7226,8 @@ func dados_save():
 			"palavra_periodo": palavra_periodo, "palavra_completa_periodo": palavra_completa_periodo,
 		"caixa_dia_resgatada": caixa_dia_resgatada, "conjunto_bonus_dia": conjunto_bonus_dia,
 		"noel_resgatado": noel_resgatado,
+		"desbloqueados_permanentes": desbloqueados_permanentes,
+		"maior_data_vista": data_confiavel_unix(),
 		"tela_cheia": tela_cheia, "resolucao_idx": resolucao_idx, "mapa_atual": mapa_atual,
 		"volume_musica": volume_musica, "volume_efeitos": volume_efeitos,
 		"sensibilidade": sensibilidade, "inverter_controles": inverter_controles,
@@ -7180,6 +7241,7 @@ func salvar_save():
 	if teste or foto_modo:
 		return
 	var dados = dados_save()
+	dados["_assinatura"] = (JSON.print(dados) + "|zim-runner-save-v1").sha256_text()
 	var f = File.new()
 	if f.open(SAVE_PATH, File.WRITE) == OK:
 		f.store_string(JSON.print(dados))
@@ -7198,6 +7260,20 @@ func carregar_save():
 		f.close()
 		if resultado.error == OK and typeof(resultado.result) == TYPE_DICTIONARY:
 			var d = resultado.result
+			var assinatura_ok = true
+			if d.has("_assinatura"):
+				var copia = d.duplicate()
+				var assinatura_salva = str(copia["_assinatura"])
+				copia.erase("_assinatura")
+				assinatura_ok = (JSON.print(copia) + "|zim-runner-save-v1").sha256_text() == assinatura_salva
+			if d.has("desbloqueados_permanentes") and typeof(d["desbloqueados_permanentes"]) == TYPE_DICTIONARY:
+				desbloqueados_permanentes = d["desbloqueados_permanentes"]
+			maior_data_vista = int(d.get("maior_data_vista", 0))
+			if not assinatura_ok:
+				# Save editado na mao: perde so os carimbos sazonais,
+				# o resto do progresso fica.
+				desbloqueados_permanentes = {}
+				d["noel_resgatado"] = false
 			recorde = int(d.get("recorde", 0))
 			moedas_total = int(d.get("moedas_total", 0))
 			qualidade = clamp(int(d.get("qualidade", 0)), 0, 2)
@@ -7273,6 +7349,13 @@ func carregar_save():
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
 	if noel_resgatado:
 		personagens_comprados[IDX_NOEL] = true # presente de Natal fica para sempre
+		desbloqueados_permanentes["noel"] = true
+	for i in range(PERSONAGENS.size()):
+		var saz_mig = PERSONAGENS[i].get("sazonal", "")
+		if saz_mig != "" and personagens_comprados.size() > i and personagens_comprados[i]:
+			desbloqueados_permanentes[saz_mig] = true
+	data_confiavel_unix()
+	pedir_data_internet()
 	personagem_atual = int(clamp(int(personagem_atual), 0, personagens_comprados.size() - 1))
 	if not personagens_comprados[personagem_atual]:
 		personagem_atual = 0
