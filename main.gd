@@ -673,6 +673,10 @@ var modo_corrida = "normal"
 var btn_modo = null
 var trofeu_semana = ""
 var palavra_especial_dia = ""
+var recorde_mapa = {}
+var recorde_personagem = {}
+var mapas_visitados = []
+var figurinhas = []
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -3730,6 +3734,17 @@ func bater(motivo):
 		recorde = pontos
 	# Ranking local das 5 melhores corridas.
 	ranking_local.append({"pontos": pontos, "moedas": moedas, "distancia": int(distancia), "personagem": PERSONAGENS[personagem_atual]["curto"]})
+	recorde_mapa[mapa_atual] = max(int(recorde_mapa.get(mapa_atual, 0)), pontos)
+	var chave_pers = PERSONAGENS[personagem_atual]["curto"]
+	recorde_personagem[chave_pers] = max(int(recorde_personagem.get(chave_pers, 0)), pontos)
+	if not mapa_atual in mapas_visitados:
+		mapas_visitados.append(mapa_atual)
+	if rng.randf() < 0.2:
+		var fig = ["Retrato do Zeca", "Grafite dourado", "Cartao do Trem Azul", "Foto da Capivara", "Buzina rara", "Moldura de estrela"][rng.randi() % 6]
+		if fig in figurinhas:
+			moedas_total += 80 # repetida vira moedas
+		else:
+			figurinhas.append(fig)
 	ranking_local.sort_custom(self, "_ordenar_ranking")
 	while ranking_local.size() > 5:
 		ranking_local.remove(ranking_local.size() - 1)
@@ -5077,7 +5092,10 @@ func atualizar_resultados():
 	for i in range(ranking_local.size()):
 		var item = ranking_local[i]
 		linhas.append(str(i + 1) + ". " + formatar_numero(int(item["pontos"])) + " pts - " + str(item["personagem"]) + " (" + formatar_numero(int(item["distancia"])) + " m)")
-	lbl_resultado_ranking.text = PoolStringArray(linhas).join("\n")
+	var grafico = ""
+	for item in ranking_local:
+		grafico += "█".repeat(max(1, int(item["pontos"] / 800))) + " " + str(item["pontos"]) + "\n"
+	lbl_resultado_ranking.text = PoolStringArray(linhas).join("\n") + "\nGrafico das ultimas corridas:\n" + grafico + "Recorde neste mapa: " + str(int(recorde_mapa.get(mapa_atual, 0))) + " | Com este personagem: " + str(int(recorde_personagem.get(PERSONAGENS[personagem_atual]["curto"], 0)))
 	btn_continuar_chave.text = "CONTINUAR (" + str(custo_revive()) + " CHAVE" + ("S" if custo_revive() > 1 else "") + ") - tem " + str(chaves)
 	btn_continuar_chave.modulate = Color(1, 1, 1) if chaves >= custo_revive() else Color(0.55, 0.55, 0.6)
 
@@ -5947,7 +5965,7 @@ func _on_ordenar():
 func texto_colecoes():
 	var pers = personagens_comprados.count(true)
 	var skates = pranchas_compradas.count(true)
-	return "Personagens " + str(pers) + "/" + str(PERSONAGENS.size()) + " (" + str(int(100.0 * pers / PERSONAGENS.size())) + "%) | Skates " + str(skates) + "/" + str(PRANCHAS.size()) + " (" + str(int(100.0 * skates / PRANCHAS.size())) + "%) | Medalhas " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size())
+	return "Personagens " + str(pers) + "/" + str(PERSONAGENS.size()) + " | Skates " + str(skates) + "/" + str(PRANCHAS.size()) + " | Medalhas " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size()) + " | Mapas visitados " + str(mapas_visitados.size()) + "/13 | Figurinhas " + str(figurinhas.size()) + "/6 (repetida vira 80 moedas) | Album da Capivara: " + str(cones_derrubados) + " cones"
 
 func _on_colecoes():
 	lbl_personagem_info.text = texto_colecoes()
@@ -7731,5 +7749,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE141_160: oferta=", PRANCHAS[skate_oferta_dia()]["nome"], " sons=", sons.size())
 	print("ZIM_TESTE_LOTE161_180: confete=", confete_no != null, " folhas=", folhas_no != null)
 	print("ZIM_TESTE_LOTE181_200: modos=", MODOS.size(), " desafio=", desafio_do_dia())
+	print("ZIM_TESTE_LOTE201_220: colecoes=", texto_colecoes())
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
