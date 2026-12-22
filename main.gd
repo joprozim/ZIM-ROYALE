@@ -666,6 +666,9 @@ var cofrinho_objetivo = 0
 var personagem_teste = -1
 var passo_tempo = 0.0
 var silencio_rapido = false
+var confete_no = null
+var folhas_no = null
+var capivara_cansada = false
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -1405,6 +1408,7 @@ func _ready():
 	criar_mundo()
 	_log("mundo criado; criando sons")
 	criar_sons()
+	criar_particulas_efeito()
 	_log("sons criados; criando menu/lobby")
 	criar_ui()
 	aplicar_qualidade()
@@ -4233,6 +4237,8 @@ func _process(delta):
 				vel_y = 0.0
 				no_chao = true
 				tocar("pouso")
+			if pos_y > 2.6:
+				soltar_confete(Vector3(pos_x, 0.4, 0), Color(0.98, 0.85, 0.3))
 				if vel_y < -7.0 and tremor_ligado:
 					tremor_tempo = 0.22
 		else:
@@ -4308,11 +4314,19 @@ func _process(delta):
 	if poeirinha:
 		poeirinha.translation = Vector3(pos_x, pos_y + 0.12, 0.35)
 		poeirinha.emitting = particulas_ligadas and no_chao and velocidade > 12.0
+		# Rastro arco-iris com skate arco-iris/galaxia (162)
+		if PRANCHAS[prancha_atual]["desenho"] == "arcoiris":
+			poeirinha.color = Color.from_hsv(fmod(anim_t * 0.7, 1.0), 0.85, 1.0)
+	if folhas_no:
+		folhas_no.emitting = particulas_ligadas and mapa_atual in ["floresta", "fazenda", "neve", "deserto"]
+		folhas_no.color = {"floresta": Color(0.95, 0.65, 0.85), "fazenda": Color(0.6, 0.9, 0.5), "neve": Color(1, 1, 1), "deserto": Color(0.98, 0.8, 0.5)}.get(mapa_atual, Color(1, 1, 1))
 	# Aviso ao passar o recorde no meio da corrida (ideia 5)
 	if not recorde_avisado and recorde > 0 and pontos > recorde:
 		recorde_avisado = true
 		mostrar_aviso_corrida("Voce passou seu recorde!")
 		tocar("powerup")
+		soltar_confete(Vector3(pos_x, pos_y + 2.2, -2))
+		mostrar_aviso_corrida("A Capivara respeita: que recorde!")
 	# Quase-bateu em camera lenta: relogio do slowmo (ideia 2)
 	if slowmo_tempo > 0.0:
 		slowmo_tempo -= delta / max(Engine.time_scale, 0.01)
@@ -4392,6 +4406,10 @@ func _process(delta):
 				item["feito"] = true
 				item["voando"] = 0.01
 				cones_derrubados += 1
+				if rng.randf() < 0.12 and capivara.visible:
+					capivara.rotation_degrees.z = 55
+					mostrar_aviso_corrida("A Capivara escorregou na casca de banana!")
+					tocar("cui")
 				tocar("deslize")
 				mostrar_aviso_corrida("Cone voou!")
 		elif item["tipo"] == "passaro":
@@ -5436,6 +5454,39 @@ func _on_inverter():
 	tocar("clique")
 	atualizar_menu()
 	salvar_save()
+
+func criar_particulas_efeito():
+	confete_no = CPUParticles.new()
+	confete_no.amount = 90
+	confete_no.lifetime = 1.6
+	confete_no.one_shot = true
+	confete_no.explosiveness = 0.9
+	confete_no.direction = Vector3(0, 1, 0)
+	confete_no.spread = 55.0
+	confete_no.initial_velocity = 7.0
+	confete_no.gravity = Vector3(0, -6, 0)
+	confete_no.scale_amount = 0.09
+	confete_no.color = Color(0.98, 0.85, 0.3)
+	confete_no.emitting = false
+	add_child(confete_no)
+	folhas_no = CPUParticles.new()
+	folhas_no.amount = 40
+	folhas_no.lifetime = 3.0
+	folhas_no.direction = Vector3(0.4, -1, 0.3)
+	folhas_no.spread = 40.0
+	folhas_no.initial_velocity = 1.6
+	folhas_no.gravity = Vector3(0, -1.2, 0)
+	folhas_no.scale_amount = 0.07
+	folhas_no.color = Color(0.95, 0.65, 0.85)
+	folhas_no.translation = Vector3(0, 7, -14)
+	folhas_no.emitting = false
+	add_child(folhas_no)
+
+func soltar_confete(pos, cor = Color(0.98, 0.85, 0.3)):
+	if confete_no and particulas_ligadas:
+		confete_no.translation = pos
+		confete_no.color = cor
+		confete_no.restart()
 
 func aplicar_particulas():
 	# Neve e fogos respeitam qualidade + liga/desliga das particulas.
@@ -7649,5 +7700,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE101_120: mapas=", botoes_mapa.size(), " evento_hoje=", evento_atual(), " junina=", evento_atual({"month": 6, "day": 15, "weekday": 3}), " nome_praia=", nome_mapa("praia"))
 	print("ZIM_TESTE_LOTE121_140: lista=", lista_personagens().size(), " colecoes=", texto_colecoes())
 	print("ZIM_TESTE_LOTE141_160: oferta=", PRANCHAS[skate_oferta_dia()]["nome"], " sons=", sons.size())
+	print("ZIM_TESTE_LOTE161_180: confete=", confete_no != null, " folhas=", folhas_no != null)
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
