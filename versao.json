@@ -1,18 +1,13 @@
 {
-  "versao": "1.8.0",
-  "titulo": "As 250 ideias completas!",
+  "versao": "1.8.1",
+  "titulo": "Telas arrumadas!",
   "novidades": [
-    "Voce escolheu 250 ideias e agora TODAS entraram no jogo!",
-    "39 personagens com 20 estilos cada, 24 skates e 14 melhorias na loja.",
-    "13 mapas: praia, floresta, deserto, neve, cidade neon, fazenda, espaco, fundo do mar, vulcao, nuvens e os de sempre.",
-    "Eventos por data: festa junina, Halloween bonzinho, carnaval, Pascoa, aniversario do jogo e moedas em dobro no fim de semana.",
-    "Missoes semanais, passe de cada estacao com trilha gratis, personagem do dia e titulo de campeao no lobby.",
-    "10 modos de jogo no lobby: zen sem bater, turbo maximo, 60 segundos de moedas, gravidade baixa e mais.",
-    "Loja nova: oferta do dia metade do preco, testar personagem antes de comprar e desfazer compra.",
-    "Lobby vivo com capivarinha passeando, trem passando atras, jukebox e quadro de avisos.",
-    "Acessibilidade nas Configuracoes: letras grandes, legenda dos sons, contraste alto, mostrar FPS e teste do seu PC.",
+    "Corrigi as telas que estavam baguncadas: loja, mapas, missoes e configuracoes.",
+    "A tela de skates ficou bonita, com nome e preco separados.",
+    "Fechar a tela de mapas nao buga mais.",
+    "Tirei a capivarinha pequena do lobby, como voce pediu.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.0/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.1/ZIM-RUNNER-Windows.zip"
 }

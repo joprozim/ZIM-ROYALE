@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.8.0"
+const VERSAO_JOGO = "1.8.1"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -1455,10 +1455,7 @@ func _ready():
 	capivara = criar_capivara()
 	add_child(capivara)
 	capivara.translation = Vector3(2.25, 0, 1.15)
-	capivarinha_lobby = criar_capivara()
-	capivarinha_lobby.scale = Vector3.ONE * 0.55
-	capivarinha_lobby.translation = Vector3(-2.4, 0, 1.6)
-	add_child(capivarinha_lobby)
+	capivarinha_lobby = null
 	capivara.rotation_degrees.y = -18
 	capivara.scale = Vector3.ONE * 1.08
 	criar_cenario_lobby()
@@ -3604,6 +3601,7 @@ func iniciar_corrida():
 	if config_ui: config_ui.visible = false
 	if historia_ui: historia_ui.visible = false
 	if mapas_ui: mapas_ui.visible = false
+	if mapas_ui: mapas_ui.visible = false
 	if intro_ui: intro_ui.visible = false
 	if vagao_lobby: vagao_lobby.visible = false
 	if pedestal_preview: pedestal_preview.visible = false
@@ -4112,9 +4110,7 @@ func _process(delta):
 		lbl_atualizacao.text = texto_progresso_download(http_download.get_downloaded_bytes(), http_download.get_body_size())
 	if estado == "menu":
 		lobby_ocioso += delta
-		if capivarinha_lobby and is_instance_valid(capivarinha_lobby):
-			capivarinha_lobby.translation.x = sin(anim_t * 0.35) * 2.6
-			capivarinha_lobby.rotation_degrees.y = 90 if cos(anim_t * 0.35) > 0 else -90
+		pass
 		if lobby_ocioso > 25.0 and capivara:
 			capivara.rotation_degrees.z = 68 # cochilo no banco
 		if int(anim_t) % 30 == 0 and trem_lobby_no == null:
@@ -4820,11 +4816,12 @@ func criar_ui():
 	lbl_info = rotulo(hud, "", 38, Vector2(340, 22), Color(1, 0.9, 0.35), Label.ALIGN_CENTER)
 	lbl_f3 = rotulo(hud, "", 24, Vector2(28, 640), Color(0.6, 1, 0.7))
 	lbl_f3.visible = false
-	lbl_power = rotulo(hud, "", 28, Vector2(730, 18), Color(0.65, 0.95, 1), Label.ALIGN_CENTER)
-	lbl_power.rect_size = Vector2(520, 40)
-	painel_aviso = painel_redondo(hud, Vector2(390, 86), Vector2(500, 52), Color(0.08, 0.1, 0.28, 0.88), 24)
-	lbl_aviso_corrida = rotulo(painel_aviso, "", 26, Vector2(10, 9), Color(1, 0.9, 0.4), Label.ALIGN_CENTER)
-	lbl_aviso_corrida.rect_size = Vector2(480, 38)
+	lbl_power = rotulo(hud, "", 26, Vector2(880, 64), Color(0.65, 0.95, 1), Label.ALIGN_RIGHT)
+	lbl_power.rect_size = Vector2(372, 38)
+	painel_aviso = painel_redondo(hud, Vector2(340, 18), Vector2(600, 52), Color(0.08, 0.1, 0.28, 0.92), 24)
+	lbl_aviso_corrida = rotulo(painel_aviso, "", 25, Vector2(10, 9), Color(1, 0.9, 0.4), Label.ALIGN_CENTER)
+	lbl_aviso_corrida.rect_size = Vector2(580, 38)
+	lbl_aviso_corrida.clip_text = true
 	painel_aviso.visible = false
 	painel_tutorial = painel_redondo(hud, Vector2(315, 596), Vector2(650, 66), Color(0.08, 0.1, 0.28, 0.88), 26)
 	lbl_tutorial = rotulo(painel_tutorial, "", 30, Vector2(15, 14), Color(1, 1, 1), Label.ALIGN_CENTER)
@@ -5644,11 +5641,10 @@ func criar_config_historia(camada):
 	# Acessibilidade e desempenho (221-240)
 	var botoes_acesso = [["LETRAS GRANDES", "_on_letras_grandes"], ["FLASHES", "_on_flashes"], ["LEGENDA SONS", "_on_legenda"], ["CONTRASTE", "_on_contraste"], ["MOSTRAR FPS", "_on_fps"], ["QUALIDADE AUTO", "_on_qualidade_auto"], ["TESTE MEU PC", "_on_teste_pc"]]
 	for i in range(botoes_acesso.size()):
-		var ba = botao(config_ui, botoes_acesso[i][0], Vector2(110 + (i % 4) * 268, 646 - int(i / 4) * 0), Vector2(256, 44), Color(0.3, 0.5, 0.45), botoes_acesso[i][1])
-		ba.add_font_override("font", fonte(20))
-		ba.rect_position.y = 652 if i < 4 else 652
-		ba.rect_position.x = 110 + (i % 4) * 268 if i < 4 else 110 + (i - 4) * 268
-	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 590), Vector2(430, 56), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+		var ba = botao(config_ui, botoes_acesso[i][0], Vector2(70 + i * 166, 638), Vector2(158, 40), Color(0.3, 0.5, 0.45), botoes_acesso[i][1])
+		ba.add_font_override("font", fonte(16))
+		ba.clip_text = true
+	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 584), Vector2(430, 46), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
 	novidades_ui = Control.new()
 	novidades_ui.set_anchors_preset(Control.PRESET_WIDE)
 	camada.add_child(novidades_ui)
@@ -5663,8 +5659,8 @@ func criar_config_historia(camada):
 	lbl_novidades.autowrap = true
 	botao(painel_nov, "ENTENDI, BORA JOGAR!", Vector2(170, 326), Vector2(360, 60), Color(0.15, 0.65, 0.35), "_on_fechar_novidades")
 	novidades_ui.visible = false
-	botao(config_ui, "VOLTAR", Vector2(820, 590), Vector2(340, 56), Color(0.35, 0.4, 0.6), "_on_menu")
-	rotulo(config_ui, "Versao " + VERSAO_JOGO, 22, Vector2(560, 604), Color(0.8, 0.92, 1), Label.ALIGN_CENTER).rect_size = Vector2(240, 34)
+	botao(config_ui, "VOLTAR", Vector2(820, 584), Vector2(340, 46), Color(0.35, 0.4, 0.6), "_on_menu")
+	rotulo(config_ui, "Versao " + VERSAO_JOGO, 22, Vector2(560, 592), Color(0.8, 0.92, 1), Label.ALIGN_CENTER).rect_size = Vector2(240, 34)
 	# Painel da atualizacao por cima, com espaco para explicar tudo
 	# antes de baixar (regra do Noob) sem cortar o texto.
 	painel_atualizacao = Control.new()
@@ -5704,10 +5700,10 @@ func criar_config_historia(camada):
 		b.add_font_override("font", fonte(24))
 		b.clip_text = true
 		botoes_mapa[mapa_nome] = b
-	lbl_mapa_info = rotulo(mapas_ui, "", 25, Vector2(190, 580), Color(0.9, 0.97, 1), Label.ALIGN_CENTER)
-	lbl_mapa_info.rect_size = Vector2(900, 70)
+	lbl_mapa_info = rotulo(mapas_ui, "", 23, Vector2(190, 552), Color(0.9, 0.97, 1), Label.ALIGN_CENTER)
+	lbl_mapa_info.rect_size = Vector2(900, 62)
 	lbl_mapa_info.autowrap = true
-	botao(mapas_ui, "VOLTAR", Vector2(470, 656), Vector2(340, 56), Color(0.35, 0.4, 0.6), "_on_menu")
+	botao(mapas_ui, "VOLTAR", Vector2(470, 622), Vector2(340, 52), Color(0.35, 0.4, 0.6), "_on_menu")
 	# HISTORIA em portugues simples.
 	historia_ui = _criar_painel(camada, "A HISTORIA DO ZIM", Color(0.55, 0.95, 0.75))
 	var texto = rotulo(historia_ui, "Quadrinhos do Z: um dia, na estacao, o personagem pichou um Z bem grande no vagao. A Capivara Guarda, zeladora dos trilhos, viu tudo e apitou: limpa isso! Ele se assustou e correu.\n\nDiario da Capivara: hoje ele correu de novo. Amanha eu pego. (Ela nunca pega, e no fundo adora a brincadeira.)\n\nMapa do mundo ZIM: Cidade dos Trilhos, Praia do Apito, Floresta dos Vagalumes, Fazenda da Vaquinha e mais 9 lugares ligados pelos trilhos. Dizem que existe um grafite dourado secreto escondido...\n\nCreditos: jogo criado pelo Noob com ajuda do Pixel. Obrigado por jogar!", 27, Vector2(170, 140), Color(1, 1, 1))
@@ -6342,7 +6338,27 @@ func _criar_painel(camada, titulo, cor_titulo = Color(1, 0.85, 0.25)):
 	var painel = Control.new()
 	painel.set_anchors_preset(Control.PRESET_WIDE)
 	camada.add_child(painel)
-	painel_redondo(painel, Vector2(56, 30), Vector2(1168, 660), Color(0.08, 0.1, 0.28, 0.95), 30)
+	var fundo = ColorRect.new()
+	fundo.color = Color(0.04, 0.05, 0.16, 0.88)
+	fundo.set_anchors_preset(Control.PRESET_WIDE)
+	painel.add_child(fundo)
+	var caixa_painel = Panel.new()
+	caixa_painel.rect_position = Vector2(56, 30)
+	caixa_painel.rect_size = Vector2(1168, 660)
+	caixa_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb_painel = StyleBoxFlat.new()
+	sb_painel.bg_color = Color(0.09, 0.12, 0.32, 1.0)
+	sb_painel.corner_radius_top_left = 30
+	sb_painel.corner_radius_top_right = 30
+	sb_painel.corner_radius_bottom_left = 30
+	sb_painel.corner_radius_bottom_right = 30
+	sb_painel.border_width_left = 4
+	sb_painel.border_width_right = 4
+	sb_painel.border_width_top = 4
+	sb_painel.border_width_bottom = 4
+	sb_painel.border_color = Color(0.35, 0.5, 0.95)
+	caixa_painel.add_stylebox_override("panel", sb_painel)
+	painel.add_child(caixa_painel)
 	rotulo(painel, titulo, 52, Vector2(156, 44), cor_titulo, Label.ALIGN_CENTER).rect_size = Vector2(968, 64)
 	painel.visible = false
 	return painel
@@ -6641,7 +6657,7 @@ func atualizar_missoes():
 	var sem_txt = ""
 	for m in missoes_semanais():
 		sem_txt += m["texto"] + ": " + str(min(int(semana_progresso.get(m["id"], 0)), m["meta"])) + "/" + str(m["meta"]) + (" (feita!)" if m["id"] in semana_resgatadas else "") + "   "
-	lbl_missoes.text = sem_txt + "\nAlbum de medalhas: " + str(conquistas_resgatadas.size()) + " medalhas | Sequencia: " + str(dias_seguidos) + " dias | Personagem do dia: " + PERSONAGENS[personagem_do_dia()]["nome"] + " (+50 moedas)\nPalavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size()) + ". Proxima: " + proxima_conquista() + "  |  " + texto_estatisticas()
+	lbl_missoes.text = sem_txt + "\nMedalhas: " + str(conquistas_resgatadas.size()) + " | Sequencia: " + str(dias_seguidos) + " dias | Personagem do dia: " + PERSONAGENS[personagem_do_dia()]["curto"] + " (+50)\nPalavra da estacao (troca a cada 5 dias): " + ("completa! A proxima chega com a nova palavra." if palavra_completa_periodo == palavra_periodo else str(letras_palavra.size()) + "/" + str(palavra_atual_str.length()) + " letras coletadas") + "  Colete as letras na pista para ganhar moedas e caixa.\nConquistas: " + str(conquistas_resgatadas.size()) + "/" + str(conquistas_defs().size()) + ". Proxima: " + proxima_conquista() + "  |  " + texto_estatisticas()
 	btn_caixa_dia.text = "CAIXA DO DIA (pega!)" if caixa_dia_resgatada != missoes_dia else "CAIXA DO DIA: PEGOU"
 	btn_caixa_dia.modulate = Color(1, 1, 1) if caixa_dia_resgatada != missoes_dia else Color(0.6, 0.6, 0.65)
 
@@ -6762,12 +6778,14 @@ func atualizar_loja():
 		var d = PRANCHAS[i]
 		var status = "EQUIPADA" if i == prancha_atual else ("comprada - equipar" if pranchas_compradas[i] else (("OFERTA " + str(d["preco"]) + " -> " + str(preco_prancha(i))) if i == skate_oferta_dia() else str(preco_prancha(i))) + " moedas")
 		cartoes_loja[i].text = d["nome"] + "\n" + status
+		cartoes_loja[i].add_font_override("font", fonte(17))
 		cartoes_loja[i].modulate = Color(1.25, 1.25, 1.25) if i == prancha_atual else Color(1, 1, 1)
 	var ups = [["ima", "IMA"], ["tenis", "TENIS"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"], ["bolha", "BOLHA"], ["desconto", "DESCONTO"], ["skate_extra", "SKATE EXTRA"], ["reviver", "REVIVER DIA"], ["bonus_moedas", "BONUS MOEDAS"], ["letras", "LETRAS+"], ["missoes", "MISSOES+"], ["caixa", "CAIXA+"], ["multi_inicio", "MULTI INICIO"], ["bolso", "BOLSO x2"]]
 	for i in range(ups.size()):
 		var nivel_up = int(upgrades.get(ups[i][0], 0))
 		var preco_up = preco_upgrade(nivel_up)
-		cartoes_loja[PRANCHAS.size() + i].text = ups[i][1] + " Nv " + str(nivel_up) + "/5\n" + ("MAXIMO" if nivel_up >= 5 else str(preco_up) + " moedas")
+		cartoes_loja[PRANCHAS.size() + i].text = ups[i][1] + "\nNv " + str(nivel_up) + "/5 - " + ("MAXIMO" if nivel_up >= 5 else str(preco_up) + " moedas")
+		cartoes_loja[PRANCHAS.size() + i].add_font_override("font", fonte(16))
 
 func com_desconto(preco):
 	# Desconto fiel: 2% por nivel da melhoria, ate 10%.
