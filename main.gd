@@ -659,6 +659,13 @@ var trem_lobby_no = null
 var lbl_quadro_avisos = null
 var btn_favorito = null
 var campo_busca = null
+var moedas_evento = 0
+var historico_compras = []
+var ultima_compra = {}
+var cofrinho_objetivo = 0
+var personagem_teste = -1
+var passo_tempo = 0.0
+var silencio_rapido = false
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -3842,6 +3849,12 @@ func rolar():
 func _input(event):
 	# Tela cheia de verdade: F11 ou Alt+Enter, em qualquer tela.
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.scancode == KEY_M:
+			silencio_rapido = not silencio_rapido
+			if musica_player:
+				musica_player.stream_paused = silencio_rapido
+			mostrar_aviso_corrida("Silencio rapido " + ("LIGADO" if silencio_rapido else "desligado"))
+			return
 		if event.scancode == KEY_F11 or ((event.scancode == KEY_ENTER or event.scancode == KEY_KP_ENTER) and event.alt):
 			alternar_tela_cheia()
 			get_tree().set_input_as_handled()
@@ -4090,6 +4103,15 @@ func _process(delta):
 		lobby_ocioso = 0.0
 		if capivara:
 			capivara.rotation_degrees.z = 0
+	if musica_player and estado == "correndo":
+		musica_player.pitch_scale = (0.92 + velocidade / 90.0) * (1.0 + jukebox_idx * 0.06)
+	if estado == "correndo" and no_chao:
+		passo_tempo -= delta * velocidade
+		if passo_tempo <= 0.0:
+			passo_tempo = 4.2
+			tocar("passo")
+	if voo_tempo > 0 and int(anim_t * 2) % 2 == 0:
+		tocar("vento")
 	# Nuvens andam devagar sempre.
 	for n in nuvens:
 		n.translation.x += delta * 0.7
@@ -4340,6 +4362,8 @@ func _process(delta):
 			if coletar and not item["feito"]:
 				item["feito"] = true
 				moedas += 2 if moedas_em_dobro() else 1
+				if evento_atual() != "":
+					moedas_evento += 1
 				tocar("moeda")
 				remover.append(item)
 		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra", "ima_letra", "relogio", "botas", "capa", "moeda_gigante", "chave_secreta", "pocao", "guarda_chuva", "apito"]:
@@ -4889,7 +4913,12 @@ func atualizar_menu():
 	if lbl_noel_aviso:
 		lbl_noel_aviso.text = texto_aviso_noel()
 		lbl_noel_aviso.visible = lbl_noel_aviso.text != ""
-	lbl_menu_info.text = "Recorde: " + formatar_numero(recorde) + "   |   Mapa: " + nome_mapa(mapa_atual)
+	var falta_cofrinho = 0
+	for i in range(PERSONAGENS.size()):
+		if not personagens_comprados[i] and PERSONAGENS[i]["preco"] > 0:
+			falta_cofrinho = max(0, PERSONAGENS[i]["preco"] - moedas_total)
+			break
+	lbl_menu_info.text = "Recorde: " + formatar_numero(recorde) + " | Mapa: " + nome_mapa(mapa_atual) + (" | Cofrinho: faltam " + formatar_numero(falta_cofrinho) if falta_cofrinho > 0 else " | Cofrinho cheio!")
 	atualizar_hud_palavra()
 	lbl_lobby_moedas.text = "Moedas: " + formatar_numero(moedas_total)
 	if lbl_lobby_estrelas:
@@ -5143,6 +5172,7 @@ func atualizar_intro(delta):
 		if t > 0.12 and not intro_apitou:
 			intro_apitou = true
 			tocar("apito")
+			tocar("cui")
 			lbl_intro.text = "Apito! A Capivara Guarda, zeladora dos trilhos, viu tudo!"
 	elif t < 0.85:
 		# Susto: pulinho com os bracos para cima (dentro da manga).
@@ -5747,6 +5777,7 @@ func criar_tela_personagens(camada):
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rotulos_estilo_status.append(st)
 		botoes_estilo.append(b)
+	botao(personagens_ui, "TESTAR 1 CORRIDA", Vector2(76, 556), Vector2(348, 44), Color(0.2, 0.65, 0.8), "_on_testar_personagem").add_font_override("font", fonte(23))
 	btn_equipar = botao(personagens_ui, "EQUIPAR", Vector2(76, 606), Vector2(348, 66), Color(0.15, 0.75, 0.35), "_on_equipar")
 	btn_equipar.add_font_override("font", fonte(30))
 	# Cartoes a direita.
@@ -5795,6 +5826,11 @@ func criar_tela_personagens(camada):
 	lbl_pagina_personagens.rect_size = Vector2(240, 40)
 	btn_pagina_prox = botao(personagens_ui, "PROXIMA >", Vector2(1014, 666), Vector2(190, 44), Color(0.35, 0.4, 0.6), "_on_pagina_proxima")
 	personagens_ui.visible = false
+
+func _on_testar_personagem():
+	personagem_teste = sel_personagem
+	tocar("fanfarra")
+	lbl_personagem_info.text = "Teste liberado: corra 1 vez com " + PERSONAGENS[sel_personagem]["nome"] + "!"
 
 func _on_favorito():
 	if sel_personagem in favoritos:
@@ -5906,7 +5942,7 @@ func atualizar_tela_personagens():
 	elif not personagem_disponivel_loja(sel_personagem):
 		info = "Ultra raro sazonal: so aparece " + ("neste Natal de 2026." if dados.get("sazonal", "") == "natal2026" else "de 30/12 a 01/01, com 2026 nas costas.")
 	else:
-		info = "Preco: " + formatar_numero(dados["preco"]) + " moedas do jogo."
+		info = "Preco: " + formatar_numero(dados["preco"]) + " moedas. " + ("Ja da pra comprar!" if moedas_total >= dados["preco"] else "Faltam " + formatar_numero(dados["preco"] - moedas_total) + " moedas.")
 		if dados.get("sazonal", "") == "natal2026":
 			info += " So neste Natal de 2026!"
 		elif dados.get("sazonal", "") == "ano_novo2026":
@@ -6208,6 +6244,7 @@ func criar_paineis(camada):
 		b2.add_font_override("font", fonte(18))
 		b2.clip_text = true
 		cartoes_loja.append(b2)
+	botao(loja_ui, "DESFAZER COMPRA", Vector2(660, 668), Vector2(220, 52), Color(0.75, 0.4, 0.3), "_on_desfazer_compra").add_font_override("font", fonte(20))
 	botao(loja_ui, "CAIXA: 300", Vector2(60, 668), Vector2(300, 52), Color(0.62, 0.3, 0.95), "_on_comprar_caixa")
 	botao(loja_ui, "CHAVE: 500", Vector2(380, 668), Vector2(280, 52), Color(0.85, 0.62, 0.1), "_on_comprar_chave")
 	botao(loja_ui, "VOLTAR", Vector2(900, 668), Vector2(260, 52), Color(0.35, 0.4, 0.6), "_on_menu")
@@ -6562,11 +6599,21 @@ func proxima_conquista():
 			return d[3] + " (+" + str(d[2]) + " moedas)"
 	return "todas completas, parabens!"
 
+func skate_oferta_dia():
+	var d = OS.get_date()
+	return (int(d["day"]) * 3 + int(d["month"])) % PRANCHAS.size()
+
+func preco_prancha(i):
+	var preco = PRANCHAS[i]["preco"]
+	if i == skate_oferta_dia():
+		preco = int(preco / 2)
+	return com_desconto(preco)
+
 func atualizar_loja():
-	lbl_loja_cabecalho.text = "Moedas: " + formatar_numero(moedas_total) + "    Chaves: " + str(chaves) + "    Estrelas: " + str(estrelas_total) + "    Multiplicador: x" + str(multiplicador_base())
+	lbl_loja_cabecalho.text = "Moedas: " + formatar_numero(moedas_total) + " | Moedas de evento: " + str(moedas_evento) + " | Oferta do dia: " + PRANCHAS[skate_oferta_dia()]["nome"] + " metade do preco!"
 	for i in range(PRANCHAS.size()):
 		var d = PRANCHAS[i]
-		var status = "EQUIPADA" if i == prancha_atual else ("comprada - equipar" if pranchas_compradas[i] else str(d["preco"]) + " moedas")
+		var status = "EQUIPADA" if i == prancha_atual else ("comprada - equipar" if pranchas_compradas[i] else (("OFERTA " + str(d["preco"]) + " -> " + str(preco_prancha(i))) if i == skate_oferta_dia() else str(preco_prancha(i))) + " moedas")
 		cartoes_loja[i].text = d["nome"] + "\n" + status
 		cartoes_loja[i].modulate = Color(1.25, 1.25, 1.25) if i == prancha_atual else Color(1, 1, 1)
 	var ups = [["ima", "IMA"], ["tenis", "TENIS"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"], ["bolha", "BOLHA"], ["desconto", "DESCONTO"], ["skate_extra", "SKATE EXTRA"], ["reviver", "REVIVER DIA"], ["bonus_moedas", "BONUS MOEDAS"], ["letras", "LETRAS+"], ["missoes", "MISSOES+"], ["caixa", "CAIXA+"], ["multi_inicio", "MULTI INICIO"], ["bolso", "BOLSO x2"]]
@@ -6582,6 +6629,22 @@ func com_desconto(preco):
 func preco_upgrade(nivel_up):
 	return 200 + nivel_up * 200
 
+func registrar_compra(texto, preco):
+	historico_compras.append(texto + " - " + str(preco) + " moedas")
+	if historico_compras.size() > 8:
+		historico_compras.pop_front()
+	ultima_compra = {"texto": texto, "preco": preco}
+
+func _on_desfazer_compra():
+	if ultima_compra.empty():
+		lbl_loja.text = "Nada para desfazer."
+		return
+	moedas_total += int(ultima_compra["preco"])
+	lbl_loja.text = "Compra desfeita: " + ultima_compra["texto"] + " (moedas de volta)"
+	ultima_compra = {}
+	atualizar_loja()
+	salvar_save()
+
 func comprar_upgrade(tipo):
 	var nivel_up = int(upgrades.get(tipo, 0))
 	if nivel_up >= 5 or moedas_total < preco_upgrade(nivel_up):
@@ -6591,6 +6654,7 @@ func comprar_upgrade(tipo):
 	upgrades[tipo] = nivel_up + 1
 	tocar("powerup")
 	atualizar_loja()
+	registrar_compra("Melhoria " + tipo, preco_upgrade(nivel_up))
 	lbl_loja.text = "Melhoria comprada! Agora dura mais tempo na corrida."
 	salvar_save()
 	return true
@@ -6696,6 +6760,11 @@ func criar_sons():
 	sons["trem"] = buzina_trem()
 	sons["apito"] = varredura(1950, 2450, 0.38, 0.42)
 	sons["spray"] = ruido(0.32, 0.3)
+	sons["cui"] = varredura(880, 1320, 0.22, 0.4)
+	sons["passo"] = ruido(0.07, 0.22)
+	sons["vento"] = ruido(0.7, 0.3)
+	sons["fanfarra"] = tom([523.3, 659.3, 784.0, 1046.5], 0.55, 0.55)
+	sons["buzina"] = buzina_trem()
 	# Musica NAO e gerada nem toca no menu (seguranca em PC antigo):
 	# ela nasce no primeiro clique em JOGAR, ver iniciar_musica().
 
@@ -6893,7 +6962,7 @@ func gerar_musica():
 	return amostra_musica
 
 func tocar(nome):
-	if not sons.has(nome):
+	if silencio_rapido or not sons.has(nome):
 		return
 	var p = tocadores[tocador_idx]
 	tocador_idx = (tocador_idx + 1) % tocadores.size()
@@ -6903,6 +6972,8 @@ func tocar(nome):
 		combo_moedas = min(combo_moedas + 1, 14)
 		combo_tempo = 0.9
 		p.pitch_scale = 0.92 + float(combo_moedas) * 0.045
+	elif nome == "buzina" or nome == "trem":
+		p.pitch_scale = {"praia": 0.85, "neon": 1.25, "espaco": 0.7, "fazenda": 1.1, "vulcao": 0.8}.get(mapa_atual, 1.0)
 	else:
 		p.pitch_scale = rng.randf_range(0.98, 1.03)
 	p.play()
@@ -7577,5 +7648,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE81_100: temporada=", temporada_do_mes(12)["cidade"], " dias_fim=", dias_para_fim_temporada(), " personagem_dia=", PERSONAGENS[personagem_do_dia()]["curto"], " titulo=", titulo_atual(), " conquistas=", conquistas_defs().size())
 	print("ZIM_TESTE_LOTE101_120: mapas=", botoes_mapa.size(), " evento_hoje=", evento_atual(), " junina=", evento_atual({"month": 6, "day": 15, "weekday": 3}), " nome_praia=", nome_mapa("praia"))
 	print("ZIM_TESTE_LOTE121_140: lista=", lista_personagens().size(), " colecoes=", texto_colecoes())
+	print("ZIM_TESTE_LOTE141_160: oferta=", PRANCHAS[skate_oferta_dia()]["nome"], " sons=", sons.size())
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
