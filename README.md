@@ -27,6 +27,20 @@ trás do boné/gorro visíveis); no lobby ele fica de frente acenando.
   janela exata de 30/12 a 01/01; antes disso a tela mostra o
   cronômetro para liberar).
 
+## Novidades da 1.7.0 — Leva 1 das 250 ideias
+
+O dono escolheu as 250 ideias da pagina de pesquisa; elas entram em
+levas. Nesta primeira leva (corrida viva): linhas de vento em alta
+velocidade, quase-bateu em camera lenta, camera inclina nas curvas,
+tremorzinho ao pousar (desligavel nas Configuracoes), aviso ao passar
+o recorde, olhar pra tras segurando C, tres distancias de camera nas
+Configuracoes, poeirinha nos pes, velocimetro, passarinhos que voam,
+cones que voam ao encostar, placa girando, portao que abre e fecha,
+pilha de pneus, moeda subindo de tom na sequencia, simbolos nas
+raridades, pausa automatica ao trocar de janela, medalha e resumo na
+tela de resultados, tela "Quais as novidades?" ao atualizar e
+presentinho de boas-vindas da temporada (+200 moedas).
+
 ## Novidades da 1.6.0
 
 - **Tutorial na primeira corrida**: quem baixa o jogo e joga a

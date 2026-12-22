@@ -1,14 +1,17 @@
 {
-  "versao": "1.6.0",
-  "titulo": "Tutorial na primeira corrida!",
+  "versao": "1.7.0",
+  "titulo": "Leva 1 das 250 ideias: corrida viva!",
   "novidades": [
-    "Quem joga a primeira vez agora aprende jogando: dicas na tela ensinam trocar de trilha, pular e rolar durante a primeira corrida.",
-    "A primeira corrida comeca mais calma e as dicas avancam quando voce faz a acao. Depois do tutorial, elas somem para sempre.",
-    "Quem ja jogava nao ve o tutorial.",
-    "Missao completada agora avisa na hora, rapidinho no topo da tela, sem pausar a corrida.",
-    "Camera nova da 1.5.1 continua: mais baixa, perto e suave.",
-    "Suas moedas, personagens, recorde e ajustes continuam salvos na atualizacao."
+    "Voce escolheu as 250 ideias! Elas vao entrar em levas. Esta e a primeira.",
+    "Linhas de vento quando a corrida fica rapida e velocimetro no canto da tela.",
+    "Desviou raspando? O jogo desacelera por meio segundo pra comemorar seu reflexo.",
+    "Segure a tecla C pra olhar pra tras e ver a Capivara Guarda chegando.",
+    "Passarinhos voam assustados, cones voam quando voce encosta, tem pilha de pneus, placa girando e portao que abre e fecha.",
+    "Aviso dourado quando voce passa seu recorde no meio da corrida.",
+    "Nas Configuracoes: tres distancias de camera e ligar/desligar o tremor de tela.",
+    "Moeda pegando em sequencia sobe de tom igual escadinha. Pausa sozinho se trocar de janela.",
+    "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 75,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.6.0/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.7.0/ZIM-RUNNER-Windows.zip"
 }

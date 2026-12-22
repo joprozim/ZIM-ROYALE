@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.6.0"
+const VERSAO_JOGO = "1.7.0"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -186,6 +186,10 @@ var lbl_volume_efeitos = null
 var lbl_sensibilidade = null
 var btn_inverter = null
 var btn_particulas = null
+var btn_camera_dist = null
+var btn_tremor = null
+var novidades_ui = null
+var lbl_novidades = null
 var painel_atualizacao = null
 var btn_fechar_atualizacao = null
 var musica_player = null
@@ -270,6 +274,8 @@ var RARIDADES = [
 	{"nome": "Cosmico", "cor": Color(0.35, 0.25, 0.85), "min": 14500, "max": 16500},
 	{"nome": "Eterno", "cor": Color(1.00, 0.95, 0.75), "min": 17500, "max": 20000},
 ]
+
+const SIMBOLO_RARIDADE = {"Comum": "●", "Raro": "◆", "Super Raro": "▲", "Epico": "★", "Mitico": "✦", "Lendario": "♛", "Ultra Raro": "⚡", "Cromatico": "◈", "Cosmico": "☄", "Eterno": "∞"}
 
 func raridade_dados(nome_raridade):
 	for r in RARIDADES:
@@ -555,6 +561,22 @@ var lbl_tutorial = null
 var painel_aviso = null
 var lbl_aviso_corrida = null
 var aviso_tempo = 0.0
+# Leva 1 das 250 ideias (corrida viva)
+var tremor_tempo = 0.0
+var tremor_ligado = true
+var slowmo_tempo = 0.0
+var quase_cooldown = 0.0
+var recorde_avisado = false
+var combo_moedas = 0
+var combo_tempo = 0.0
+var camera_dist_idx = 1
+var versao_vista = ""
+var temporada_vista = ""
+var lbl_velocimetro = null
+var linhas_vento = []
+var poeirinha = null
+var quase_batidas = 0
+var letras_corrida = 0
 var altura_atual = 0.0 # altura do chao/teto sob o jogador neste frame
 var sol
 var jogador
@@ -1304,6 +1326,22 @@ func _ready():
 	add_child(jogador)
 	jogador.translation = Vector3(0, 0, 0)
 	jogador.rotation_degrees.y = 0
+	poeirinha = Particles.new()
+	poeirinha.amount = 18
+	poeirinha.lifetime = 0.45
+	var pm = ParticlesMaterial.new()
+	pm.direction = Vector3(0, 0.6, 1)
+	pm.spread = 28.0
+	pm.initial_velocity = 2.2
+	pm.gravity = Vector3(0, -1.5, 0)
+	pm.scale = 0.09
+	pm.color = Color(0.9, 0.85, 0.75, 0.7)
+	poeirinha.process_material = pm
+	var quad = QuadMesh.new()
+	quad.size = Vector2(0.16, 0.16)
+	poeirinha.draw_pass_1 = quad
+	poeirinha.emitting = false
+	add_child(poeirinha)
 	capivara = criar_capivara()
 	add_child(capivara)
 	capivara.translation = Vector3(2.25, 0, 1.15)
@@ -1317,6 +1355,8 @@ func _ready():
 	atualizar_menu()
 	aplicar_mapa()
 	_log("lobby aberto: inicializacao completa")
+	if not teste and not foto_modo:
+		mostrar_novidades()
 	call_deferred("iniciar_musica")
 	if teste or (foto_modo and foto_tipo == "corrida"):
 		iniciar_corrida()
@@ -2494,6 +2534,52 @@ func criar_trem(lane, z, comp, vindo):
 		cilindro(no, Vector3(lado, 0.85, comp / 2.0 + 0.05), 0.21, 0.1, Color(0.25, 0.28, 0.36), Vector3(90, 0, 0))
 	return item
 
+func criar_pilha_pneus(lane, z):
+	var item = novo_item("baixa", lane, z, 1.0, "pneus")
+	if item["pool"]:
+		return item
+	for i in range(3):
+		cilindro(item["no"], Vector3(0, 0.22 + i * 0.34, 0), 0.52, 0.3, Color(0.13, 0.13, 0.16))
+		cilindro(item["no"], Vector3(0, 0.22 + i * 0.34, 0), 0.26, 0.32, Color(0.55, 0.58, 0.65))
+	return item
+
+func criar_cone_voa(lane, z):
+	var item = novo_item("cone_voa", lane, z)
+	cilindro2(item["no"], Vector3(0, 0.42, 0), 0.08, 0.34, 0.84, Color(0.98, 0.5, 0.1))
+	cilindro2(item["no"], Vector3(0, 0.45, 0), 0.2, 0.26, 0.2, Color(1, 1, 1))
+	caixa(item["no"], Vector3(0, 0.04, 0), Vector3(0.72, 0.08, 0.72), Color(0.9, 0.45, 0.08))
+	item["voando"] = 0.0
+	return item
+
+func criar_portao(lane, z, girando):
+	var item = novo_item("alta", lane, z, 1.0, "portao_gira" if girando else "portao")
+	if item["pool"]:
+		item["portao"] = not girando
+		item["girando"] = girando
+		return item
+	for lado in [-0.85, 0.85]:
+		caixa(item["no"], Vector3(lado, 1.05, 0), Vector3(0.14, 2.1, 0.14), Color(0.3, 0.32, 0.38))
+	var placa = Spatial.new()
+	placa.translation = Vector3(0, 1.62, 0)
+	item["no"].add_child(placa)
+	caixa_tex(placa, Vector3(0, 0, 0), Vector3(1.95, 0.95, 0.12), "placa", textura("placa"))
+	caixa_tex(placa, Vector3(0, -0.54, 0), Vector3(1.95, 0.14, 0.1), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
+	item["placa_no"] = placa
+	item["portao"] = not girando
+	item["girando"] = girando
+	return item
+
+func criar_passarinhos(z):
+	for i in range(3):
+		var lane = rng.randi() % 3
+		var item = novo_item("passaro", lane, z - i * 1.6)
+		var cor = [Color(0.3, 0.6, 0.95), Color(0.95, 0.55, 0.25), Color(0.45, 0.85, 0.4)][i]
+		esfera(item["no"], Vector3(0, 0.22, 0), 0.2, cor, Vector3(1, 0.85, 1.25))
+		esfera(item["no"], Vector3(0, 0.4, -0.18), 0.13, cor.lightened(0.25))
+		esfera(item["no"], Vector3(0, 0.38, -0.34), 0.06, Color(0.98, 0.7, 0.15), Vector3(0.7, 0.7, 1.6))
+		item["voo"] = 0.0
+		item["lado_voo"] = 1.0 if lane < 1 else -1.0
+
 func criar_rampa(lane, z):
 	var item = novo_item("rampa", lane, z, 7.0)
 	# Rampa de madeira que sobe ate o teto do vagao (3.05).
@@ -2679,6 +2765,8 @@ func criar_drone(lane, z):
 
 func gerar_trecho(z):
 	# Gera um padrao justo: sempre sobra pelo menos uma trilha livre.
+	if rng.randf() < 0.22:
+		criar_passarinhos(z - 6.0)
 	var sorteio = rng.randf()
 	if sorteio < 0.16:
 		# Trem parado com rampa (correr no teto) + moedas em cima.
@@ -2713,10 +2801,22 @@ func gerar_trecho(z):
 			if rng.randf() < 0.72:
 				var r = rng.randf()
 				if r < 0.34:
-					criar_barreira_baixa(lane, z)
+					var rb = rng.randf()
+					if rb < 0.3:
+						criar_pilha_pneus(lane, z)
+					elif rb < 0.48:
+						criar_cone_voa(lane, z)
+						criar_cone_voa(lane, z - 1.4)
+					else:
+						criar_barreira_baixa(lane, z)
 				elif r < 0.62:
-					if rng.randf() < 0.32:
+					var ra = rng.randf()
+					if ra < 0.32:
 						criar_drone(lane, z)
+					elif ra < 0.55:
+						criar_portao(lane, z, false)
+					elif ra < 0.72:
+						criar_portao(lane, z, true)
 					else:
 						criar_barreira_alta(lane, z)
 				elif tema_natal_ativo() and r < 0.82:
@@ -2780,11 +2880,27 @@ func iniciar_corrida():
 	no_teto = false
 	camera_y = 4.35
 	camera_x = pos_x * 0.35
+	recorde_avisado = false
+	combo_moedas = 0
+	quase_batidas = 0
+	letras_corrida = 0
+	slowmo_tempo = 0.0
+	Engine.time_scale = 1.0
 	tutorial_ativo = not tutorial_feito
 	tutorial_passo = 0
 	tutorial_tempo_passo = 0.0
 	if painel_tutorial:
 		painel_tutorial.visible = false
+	lbl_velocimetro = rotulo(hud, "", 30, Vector2(1040, 652), Color(0.85, 0.95, 1), Label.ALIGN_RIGHT)
+	lbl_velocimetro.rect_size = Vector2(210, 40)
+	for i in range(10):
+		var lv = ColorRect.new()
+		lv.color = Color(1, 1, 1, 0.35)
+		lv.rect_size = Vector2(90, 4)
+		lv.rect_position = Vector2(10 if i % 2 == 0 else 1180, 90 + i * 58)
+		lv.visible = false
+		hud.add_child(lv)
+		linhas_vento.append(lv)
 	if painel_aviso:
 		painel_aviso.visible = false
 	curva_forca = 0.0
@@ -3121,6 +3237,10 @@ func _input(event):
 			else:
 				pular()
 
+func _notification(what):
+	if what == MainLoop.NOTIFICATION_WM_FOCUS_OUT and estado == "correndo":
+		pausar(true)
+
 func pausar(ligar):
 	if ligar and estado == "correndo":
 		estado = "pausado"
@@ -3213,6 +3333,7 @@ func aplicar_powerup(item):
 		moedas += 15
 		return "ESTRELA SECRETA! Multiplicador x" + str(multiplicador_atual())
 	if tipo == "letra":
+		letras_corrida += 1
 		var letra = item.get("letra", "?")
 		if registrar_letra(int(item.get("letra_idx", -1))):
 			palavras_completas += 1
@@ -3345,6 +3466,8 @@ func _process(delta):
 				vel_y = 0.0
 				no_chao = true
 				tocar("pouso")
+				if vel_y < -7.0 and tremor_ligado:
+					tremor_tempo = 0.22
 		else:
 			pos_y = chao
 			no_chao = true
@@ -3395,8 +3518,50 @@ func _process(delta):
 	var camera_alvo_y = 4.35 + altura_ref * 0.5
 	camera_y = lerp(camera_y, camera_alvo_y, min(1.0, delta * 2.6))
 	camera_x = lerp(camera_x, pos_x * 0.35 + curva_x(-14.0) * 0.1, min(1.0, delta * 3.0))
-	camera.translation = Vector3(camera_x, camera_y, 6.9)
-	camera.rotation_degrees = Vector3(-16.0 - (camera_y - 4.35) * 1.0, curva_yaw(-30.0) * 0.4, 0)
+	var dist_cam = [5.8, 6.9, 8.2][camera_dist_idx]
+	var tremor_x = 0.0
+	var tremor_y = 0.0
+	if tremor_tempo > 0.0:
+		tremor_tempo -= delta
+		tremor_x = rng.randf_range(-0.07, 0.07)
+		tremor_y = rng.randf_range(-0.05, 0.05)
+	var inclina_curva = clamp((curva_x(-34.0) - curva_x(-6.0)) * 0.55, -4.5, 4.5)
+	if Input.is_key_pressed(KEY_C):
+		# Olhar pra tras rapidinho: ve a capivara chegando.
+		camera.translation = Vector3(pos_x, camera_y - 0.7, -dist_cam)
+		camera.rotation_degrees = Vector3(-12.0, 180.0, 0)
+	else:
+		camera.translation = Vector3(camera_x + tremor_x, camera_y + tremor_y, dist_cam)
+		camera.rotation_degrees = Vector3(-16.0 - (camera_y - 4.35) * 1.0, curva_yaw(-30.0) * 0.4, inclina_curva)
+	# Linhas de vento + velocimetro + poeirinha (ideias 1, 9, 10)
+	var vento = velocidade > 16.5
+	for lv in linhas_vento:
+		lv.visible = vento
+		if vento:
+			lv.rect_position.x += (260.0 if lv.rect_position.x < 640 else -260.0) * delta
+			if lv.rect_position.x < -110 or lv.rect_position.x > 1390:
+				lv.rect_position.x = 10 if rng.randf() < 0.5 else 1180
+	if lbl_velocimetro:
+		lbl_velocimetro.text = str(int(velocidade * 3.6)) + " km/h"
+	if poeirinha:
+		poeirinha.translation = Vector3(pos_x, pos_y + 0.12, 0.35)
+		poeirinha.emitting = particulas_ligadas and no_chao and velocidade > 12.0
+	# Aviso ao passar o recorde no meio da corrida (ideia 5)
+	if not recorde_avisado and recorde > 0 and pontos > recorde:
+		recorde_avisado = true
+		mostrar_aviso_corrida("Voce passou seu recorde!")
+		tocar("powerup")
+	# Quase-bateu em camera lenta: relogio do slowmo (ideia 2)
+	if slowmo_tempo > 0.0:
+		slowmo_tempo -= delta / max(Engine.time_scale, 0.01)
+		if slowmo_tempo <= 0.0:
+			Engine.time_scale = 1.0
+	if quase_cooldown > 0.0:
+		quase_cooldown -= delta
+	if combo_tempo > 0.0:
+		combo_tempo -= delta
+		if combo_tempo <= 0.0:
+			combo_moedas = 0
 	# A curva entra suave nos primeiros 60 m (lobby e reto).
 	var cf = clamp(distancia / 60.0, 0.0, 1.0)
 	curva_forca = cf * cf * (3.0 - 2.0 * cf)
@@ -3445,6 +3610,23 @@ func _process(delta):
 				lbl_info.text = aplicar_powerup(item)
 				tocar("powerup")
 				remover.append(item)
+		elif item["tipo"] == "cone_voa":
+			if item.get("voando", 0.0) > 0.0:
+				item["voando"] += delta
+				item["no"].translation.y += delta * 4.5
+				item["no"].translation.x += delta * 3.0
+				item["no"].rotation_degrees.x += delta * 540.0
+			elif abs(z) < 0.6 and item["trilha"] == trilha and pos_y < 0.8 and not item["feito"]:
+				item["feito"] = true
+				item["voando"] = 0.01
+				tocar("deslize")
+				mostrar_aviso_corrida("Cone voou!")
+		elif item["tipo"] == "passaro":
+			if item.get("voo", 0.0) > 0.0 or z > -13.0:
+				item["voo"] = float(item.get("voo", 0.0)) + delta
+				item["no"].translation.y += delta * (2.6 + item["voo"] * 2.0)
+				item["no"].translation.x += delta * 3.4 * float(item.get("lado_voo", 1.0))
+				item["no"].rotation_degrees.z = sin(anim_t * 30.0) * 18.0
 		elif item["tipo"] == "impulso":
 			if abs(z) < 0.8 and item["trilha"] == trilha and pos_y < 0.6 and not item["feito"]:
 				item["feito"] = true
@@ -3466,7 +3648,7 @@ func _process(delta):
 			if item["tipo"] == "baixa" and mesma and abs(z) < 0.55 and pos_y < 0.85:
 				item["feito"] = true
 				bater("Voce tropecou no cavalete!")
-			elif item["tipo"] == "alta" and mesma and abs(z) < 0.55 and rolando <= 0 and pos_y < 1.15:
+			elif item["tipo"] == "alta" and mesma and abs(z) < 0.55 and rolando <= 0 and pos_y < 1.15 and not (item.get("portao", false) and sin(anim_t * 2.3 + float(item["z"]) * 0.05) <= 0.0):
 				item["feito"] = true
 				bater("Voce bateu na placa!")
 			elif item["tipo"] == "trem" or item["tipo"] == "trem_vindo":
@@ -3487,6 +3669,22 @@ func _process(delta):
 					item["avisou"] = true
 					tocar("trem")
 					lbl_info.text = "TREM VINDO!"
+		if item.get("placa_no") and is_instance_valid(item["placa_no"]):
+			if item.get("girando", false):
+				item["placa_no"].rotation_degrees.y += delta * 150.0
+			elif item.get("portao", false):
+				var aberto = sin(anim_t * 2.3 + float(item["z"]) * 0.05) <= 0.0
+				item["placa_no"].translation.y = lerp(item["placa_no"].translation.y, 2.55 if aberto else 1.62, min(1.0, delta * 7.0))
+		if not item["feito"] and item["tipo"] in ["baixa", "alta"] and item["trilha"] == trilha and z > 0.55 and z < 1.1 and quase_cooldown <= 0.0 and estado == "correndo":
+			var raspou = (item["tipo"] == "baixa" and pos_y >= 0.85 and pos_y < 1.25) or (item["tipo"] == "alta" and rolando > 0.0 and rolando < 0.18)
+			if raspou:
+				item["feito"] = true
+				quase_batidas += 1
+				quase_cooldown = 6.0
+				slowmo_tempo = 0.45
+				Engine.time_scale = 0.45
+				mostrar_aviso_corrida("QUASE! Reflexo fera!")
+				tocar("powerup")
 		if z - item["comp"] > 16.0:
 			remover.append(item)
 	for item in remover:
@@ -3937,6 +4135,10 @@ func atualizar_menu():
 		btn_inverter.text = "INVERTER ESQ/DIR: SIM" if inverter_controles else "INVERTER ESQ/DIR: NAO"
 	if btn_particulas:
 		btn_particulas.text = "PARTICULAS: LIGADAS" if particulas_ligadas else "PARTICULAS: DESLIGADAS"
+	if btn_camera_dist:
+		btn_camera_dist.text = "CAMERA: " + ["PERTO", "MEDIA", "LONGE"][camera_dist_idx]
+	if btn_tremor:
+		btn_tremor.text = "TREMOR DE TELA: LIGADO" if tremor_ligado else "TREMOR DE TELA: DESLIGADO"
 	for par in [[slider_musica, volume_musica * 100.0], [slider_efeitos, volume_efeitos * 100.0], [slider_sensibilidade, sensibilidade * 100.0]]:
 		if par[0]:
 			par[0].set_block_signals(true)
@@ -3996,7 +4198,13 @@ func atualizar_resultados():
 		return
 	lbl_resultado_titulo.text = "NOVO RECORDE!" if r.get("novo_recorde", false) else "FIM DA CORRIDA"
 	lbl_resultado_score.text = formatar_numero(int(r["pontos"]))
-	lbl_resultado_detalhes.text = str(r["motivo"]) + "\nMoedas da corrida: +" + str(r["moedas"]) + "    Recorde: " + formatar_numero(int(r["recorde"])) + "\nDistancia: " + formatar_numero(int(r["distancia"])) + " m    Multiplicador: x" + str(r["multiplicador"]) + "    XP +" + str(r["xp"])
+	var medalha = "Medalha de bronze"
+	if int(r["distancia"]) >= 2500:
+		medalha = "Medalha de ouro"
+	elif int(r["distancia"]) >= 1200:
+		medalha = "Medalha de prata"
+	var compara = "Novo recorde, parabens!" if r.get("novo_recorde", false) else "Faltaram " + formatar_numero(max(0, int(r["recorde"]) - int(r["pontos"]))) + " pontos pro recorde"
+	lbl_resultado_detalhes.text = str(r["motivo"]) + "  " + medalha + "\nMoedas: +" + str(r["moedas"]) + "  Letras: " + str(letras_corrida) + "  Quase-batidas: " + str(quase_batidas) + "\nDistancia: " + formatar_numero(int(r["distancia"])) + " m  " + compara
 	var mis = r.get("missoes", [])
 	if mis.size() == 0:
 		lbl_resultado_missoes.text = "Missoes: jogue mais um pouquinho para progredir!"
@@ -4454,8 +4662,25 @@ func criar_config_historia(camada):
 	btn_inverter.add_font_override("font", fonte(25))
 	btn_musica = botao(config_ui, "MUSICA: LIGADA", Vector2(660, 460), Vector2(500, 52), Color(0.45, 0.3, 0.7), "_on_musica")
 	btn_musica.add_font_override("font", fonte(25))
-	rotulo(config_ui, "Setas/A/D movem, Espaco pula, S rola, F11 tela cheia.", 21, Vector2(660, 520), Color(0.8, 0.92, 1))
+	btn_camera_dist = botao(config_ui, "CAMERA: MEDIA", Vector2(660, 514), Vector2(244, 52), Color(0.2, 0.55, 0.8), "_on_camera_dist")
+	btn_camera_dist.add_font_override("font", fonte(22))
+	btn_tremor = botao(config_ui, "TREMOR DE TELA: LIGADO", Vector2(916, 514), Vector2(244, 52), Color(0.55, 0.35, 0.8), "_on_tremor")
+	btn_tremor.add_font_override("font", fonte(20))
 	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 590), Vector2(430, 56), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+	novidades_ui = Control.new()
+	novidades_ui.set_anchors_preset(Control.PRESET_WIDE)
+	camada.add_child(novidades_ui)
+	var fundo_nov = ColorRect.new()
+	fundo_nov.color = Color(0.02, 0.03, 0.1, 0.72)
+	fundo_nov.rect_size = Vector2(1280, 720)
+	novidades_ui.add_child(fundo_nov)
+	var painel_nov = painel_redondo(novidades_ui, Vector2(290, 150), Vector2(700, 420), Color(0.1, 0.13, 0.34, 0.97), 28)
+	rotulo(painel_nov, "QUAIS AS NOVIDADES?", 40, Vector2(40, 28), Color(1, 0.88, 0.3), Label.ALIGN_CENTER).rect_size = Vector2(620, 52)
+	lbl_novidades = rotulo(painel_nov, "", 26, Vector2(48, 100), Color(0.95, 0.97, 1))
+	lbl_novidades.rect_size = Vector2(604, 220)
+	lbl_novidades.autowrap = true
+	botao(painel_nov, "ENTENDI, BORA JOGAR!", Vector2(170, 326), Vector2(360, 60), Color(0.15, 0.65, 0.35), "_on_fechar_novidades")
+	novidades_ui.visible = false
 	botao(config_ui, "VOLTAR", Vector2(820, 590), Vector2(340, 56), Color(0.35, 0.4, 0.6), "_on_menu")
 	rotulo(config_ui, "Versao " + VERSAO_JOGO, 22, Vector2(560, 604), Color(0.8, 0.92, 1), Label.ALIGN_CENTER).rect_size = Vector2(240, 34)
 	# Painel da atualizacao por cima, com espaco para explicar tudo
@@ -4502,9 +4727,43 @@ func criar_config_historia(camada):
 	texto.autowrap = true
 	botao(historia_ui, "VOLTAR", Vector2(470, 560), Vector2(340, 64), Color(0.35, 0.4, 0.6), "_on_menu")
 
+func _on_camera_dist():
+	camera_dist_idx = (camera_dist_idx + 1) % 3
+	tocar("clique")
+	atualizar_menu()
+	salvar_save()
+
+func _on_tremor():
+	tremor_ligado = not tremor_ligado
+	tocar("clique")
+	atualizar_menu()
+	salvar_save()
+
 func _on_config():
 	atualizar_menu()
 	_abrir_painel(config_ui, "config")
+
+func mostrar_novidades():
+	if novidades_ui == null:
+		return
+	var texto = ""
+	if versao_vista != VERSAO_JOGO and partidas_vida > 0:
+		texto += "Versao " + VERSAO_JOGO + " chegou! Corrida mais viva: linhas de vento, quase-bateu em camera lenta, olhar pra tras com a tecla C, passarinhos, cones que voam, portao que abre e fecha, velocimetro e muito mais.\n\n"
+	if temporada_vista != TEMPORADA["id"]:
+		moedas_total += 200
+		texto += "Boas-vindas a temporada " + TEMPORADA["nome"] + "! Presentinho: +200 moedas.\n\n"
+		temporada_vista = TEMPORADA["id"]
+	versao_vista = VERSAO_JOGO
+	if texto == "":
+		return
+	lbl_novidades.text = texto + "Boa corrida, amigo!"
+	novidades_ui.visible = true
+	salvar_save()
+	atualizar_menu()
+
+func _on_fechar_novidades():
+	novidades_ui.visible = false
+	tocar("clique")
 
 func _on_historia():
 	_abrir_painel(historia_ui, "historia")
@@ -4726,7 +4985,7 @@ func atualizar_tela_personagens():
 	lbl_personagem_nome.text = dados["nome"]
 	lbl_personagem_nome.add_font_override("font", fonte(38 if dados["nome"].length() <= 20 else 32))
 	lbl_personagem_nome.add_color_override("font_color", cor_rar.lightened(0.25))
-	lbl_raridade_preview.text = dados["raridade"].to_upper()
+	lbl_raridade_preview.text = SIMBOLO_RARIDADE.get(dados["raridade"], "") + " " + dados["raridade"].to_upper()
 	painel_raridade_preview.add_stylebox_override("panel", _estilo_textura(cor_rar.darkened(0.15), 18, 18))
 	if lbl_moedas_personagens:
 		lbl_moedas_personagens.text = "Moedas: " + formatar_numero(moedas_total)
@@ -4771,7 +5030,7 @@ func atualizar_tela_personagens():
 		c["botao"].modulate = Color(0.55, 0.55, 0.62) if fora_da_janela else (Color(1.18, 1.18, 1.18) if escolhido else Color(1, 1, 1))
 		c["faixa"].add_stylebox_override("panel", _estilo_textura(cor_i, 8, 8))
 		c["nome"].text = d.get("curto", d["nome"])
-		c["raridade"].text = d["raridade"]
+		c["raridade"].text = SIMBOLO_RARIDADE.get(d["raridade"], "") + " " + d["raridade"]
 		c["raridade"].add_color_override("font_color", cor_i.lightened(0.35))
 		var status = texto_status_personagem(i)
 		c["status"].text = status
@@ -4954,7 +5213,7 @@ func mostrar_celebracao(titulo):
 	var cor_rar = raridade_dados(dados["raridade"])["cor"]
 	lbl_celebracao_titulo.text = titulo
 	lbl_celebracao_nome.text = dados["nome"] + " - " + dados["estilos"][sel_estilo]["estilo_nome"]
-	lbl_celebracao_raridade.text = dados["raridade"].to_upper()
+	lbl_celebracao_raridade.text = SIMBOLO_RARIDADE.get(dados["raridade"], "") + " " + dados["raridade"].to_upper()
 	painel_celebracao_raridade.add_stylebox_override("panel", _estilo_textura(cor_rar.darkened(0.15), 20, 20))
 	for i in range(confetes.size()):
 		var cf = confetes[i]["no"]
@@ -5651,7 +5910,13 @@ func tocar(nome):
 	var p = tocadores[tocador_idx]
 	tocador_idx = (tocador_idx + 1) % tocadores.size()
 	p.stream = sons[nome]
-	p.pitch_scale = rng.randf_range(0.98, 1.03)
+	if nome == "moeda":
+		# Pegar moedas em sequencia sobe o tom igual escadinha.
+		combo_moedas = min(combo_moedas + 1, 14)
+		combo_tempo = 0.9
+		p.pitch_scale = 0.92 + float(combo_moedas) * 0.045
+	else:
+		p.pitch_scale = rng.randf_range(0.98, 1.03)
 	p.play()
 
 # ---------- Salvar ----------
@@ -5681,7 +5946,8 @@ func dados_save():
 		"sensibilidade": sensibilidade, "inverter_controles": inverter_controles,
 		"particulas_ligadas": particulas_ligadas,
 		"partidas_vida": partidas_vida, "palavras_completas": palavras_completas,
-		"tutorial_feito": tutorial_feito,
+		"tutorial_feito": tutorial_feito, "camera_dist_idx": camera_dist_idx,
+		"tremor_ligado": tremor_ligado, "versao_vista": versao_vista, "temporada_vista": temporada_vista,
 	}
 
 func salvar_save():
@@ -5773,6 +6039,10 @@ func carregar_save():
 			particulas_ligadas = bool(d.get("particulas_ligadas", true))
 			partidas_vida = int(d.get("partidas_vida", 0))
 			tutorial_feito = bool(d.get("tutorial_feito", partidas_vida > 0))
+			camera_dist_idx = clamp(int(d.get("camera_dist_idx", 1)), 0, 2)
+			tremor_ligado = bool(d.get("tremor_ligado", true))
+			versao_vista = str(d.get("versao_vista", ""))
+			temporada_vista = str(d.get("temporada_vista", ""))
 			palavras_completas = int(d.get("palavras_completas", 0))
 	personagens_comprados[0] = true # Zeca e gratis, sempre liberado
 	if noel_resgatado:
@@ -6284,5 +6554,22 @@ func _teste_novidades():
 	var aviso_missao_ok = painel_aviso.visible and lbl_aviso_corrida.text.find("Missao completada") >= 0
 	print("ZIM_TESTE_TUTORIAL: passo0=", tut_passo0, " avancou=", tut_passo1, " chegou_fim=", tut_fim, " concluiu_e_salva=", tut_concluiu, " aviso_missao=", aviso_missao_ok)
 	_on_menu()
+	criar_pilha_pneus(0, -40.0)
+	criar_cone_voa(1, -42.0)
+	criar_portao(2, -44.0, false)
+	criar_portao(0, -46.0, true)
+	criar_passarinhos(-48.0)
+	var tipos_leva1 = {}
+	for it1 in itens:
+		tipos_leva1[it1["tipo"]] = true
+	camera_dist_idx = 2
+	_on_camera_dist()
+	var cam_ok = camera_dist_idx == 0
+	camera_dist_idx = 1
+	tocar("moeda")
+	tocar("moeda")
+	var combo_ok = combo_moedas >= 2
+	print("ZIM_TESTE_LEVA1: pneus=", tipos_leva1.has("baixa"), " cone=", tipos_leva1.has("cone_voa"), " portao=", tipos_leva1.has("alta"), " passaro=", tipos_leva1.has("passaro"), " camera_cfg=", cam_ok, " combo_moeda=", combo_ok, " simbolo=", SIMBOLO_RARIDADE.get("Eterno", "") != "", " velocimetro=", lbl_velocimetro != null)
+	limpar_itens()
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[28]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
