@@ -107,6 +107,12 @@ var PRANCHAS = [
 	{"nome": "Skate Fantasma", "preco": 1600, "cor": Color(0.9, 0.92, 0.98), "acento": Color(0.55, 0.4, 0.95), "desenho": "grafite"},
 	{"nome": "Skate Ouro Rosa", "preco": 2200, "cor": Color(0.98, 0.65, 0.6), "acento": Color(1, 0.9, 0.75), "desenho": "estrela"},
 	{"nome": "Skate Galaxia", "preco": 2600, "cor": Color(0.12, 0.1, 0.35), "acento": Color(0.85, 0.5, 1), "desenho": "arcoiris"},
+	{"nome": "Prancha Papelao", "preco": 150, "cor": Color(0.78, 0.62, 0.42), "acento": Color(0.6, 0.45, 0.3), "desenho": "grafite"},
+	{"nome": "Prancha Nuvem", "preco": 1900, "cor": Color(0.96, 0.97, 1), "acento": Color(0.65, 0.85, 1), "desenho": "gelo"},
+	{"nome": "Prancha Surf", "preco": 1300, "cor": Color(0.2, 0.8, 0.85), "acento": Color(0.98, 0.85, 0.3), "desenho": "gelo"},
+	{"nome": "Skate Rodinhas Luz", "preco": 1050, "cor": Color(0.3, 0.3, 0.75), "acento": Color(0.95, 0.4, 0.85), "desenho": "grafite"},
+	{"nome": "Prancha Folha", "preco": 900, "cor": Color(0.3, 0.8, 0.4), "acento": Color(0.85, 0.98, 0.5), "desenho": "capivara"},
+	{"nome": "Skate Buzina", "preco": 800, "cor": Color(0.98, 0.75, 0.2), "acento": Color(0.9, 0.25, 0.2), "desenho": "raio"},
 ]
 var pranchas_compradas = [true, false, false, false, false, false, false, false]
 var prancha_atual = -1 # -1 = nenhuma equipada
@@ -128,7 +134,7 @@ var estrelas_total = 0
 var conjuntos_completos = 0 # cada conjunto de 3 missoes: +1 multiplicador
 var chaves = 1
 var caixas = 0
-var upgrades = {"ima": 0, "tenis": 0, "multi": 0, "foguete": 0}
+var upgrades = {"ima": 0, "tenis": 0, "multi": 0, "foguete": 0, "bolha": 0, "desconto": 0, "skate_extra": 0, "reviver": 0, "bonus_moedas": 0, "letras": 0, "missoes": 0, "caixa": 0, "multi_inicio": 0, "bolso": 0}
 var ranking_local = [] # [{pontos, moedas, distancia, personagem}]
 var ultimo_resultado = {}
 var revives_corrida = 0
@@ -401,6 +407,13 @@ func montar_personagens():
 			_estilo("Fantasma", b, {"camisa": Color(0.94,0.95,0.99), "calca": Color(0.88,0.9,0.97), "bone": Color(0.94,0.95,0.99), "mochila": Color(0.7,0.75,0.9), "acento": Color(0.35,0.3,0.6), "tenis": Color(0.94,0.95,0.99), "pele": Color(0.94,0.95,0.99), "cabelo": Color(0.94,0.95,0.99)}, 10),
 			_estilo("Dourado", b, {"camisa": Color(0.99,0.8,0.2), "calca": Color(0.9,0.68,0.15), "bone": Color(0.99,0.85,0.3), "mochila": Color(0.85,0.6,0.1), "acento": Color(1,0.95,0.6), "tenis": Color(0.99,0.8,0.2), "cabelo": Color(0.99,0.85,0.3)}, 11),
 			_estilo("Arco-Iris", b, {"camisa": Color(0.95,0.35,0.6), "calca": Color(0.35,0.75,0.98), "bone": Color(0.98,0.85,0.25), "mochila": Color(0.5,0.9,0.5), "acento": Color(0.7,0.45,0.98), "tenis": Color(0.95,0.55,0.2), "cabelo": Color(0.95,0.4,0.75)}, 12),
+			_estilo("Capa de Chuva", b, {"camisa": Color(0.98,0.8,0.15), "calca": Color(0.98,0.6,0.1), "bone": Color(0.98,0.8,0.15), "mochila": Color(0.25,0.7,0.95), "acento": Color(0.25,0.7,0.95), "tenis": Color(0.9,0.25,0.25)}, 13),
+			_estilo("Oculos Colorido", b, {"camisa": acento, "calca": b["calca"], "bone": b["bone"], "mochila": b["mochila"], "acento": Color(0.95,0.4,0.85), "tenis": b["tenis"]}, 14),
+			_estilo("Mochila Capivara", b, {"camisa": b["camisa"], "calca": b["calca"], "bone": b["bone"], "mochila": Color(0.55,0.38,0.25), "acento": Color(0.98,0.85,0.3), "tenis": b["tenis"]}, 15),
+			_estilo("Tenis Rastro", b, {"camisa": b["camisa"], "calca": b["calca"], "bone": b["bone"], "mochila": b["mochila"], "acento": Color(0.3,0.95,0.9), "tenis": Color(0.3,0.95,0.9)}, 16),
+			_estilo("Aniversario", b, {"camisa": Color(0.95,0.5,0.8), "calca": Color(0.55,0.4,0.95), "bone": Color(0.98,0.85,0.25), "mochila": Color(0.3,0.9,0.75), "acento": Color(0.98,0.85,0.25), "tenis": Color(0.95,0.5,0.8)}, 17),
+			_estilo("Trenzinho", b, {"camisa": Color(0.85,0.25,0.2), "calca": Color(0.3,0.3,0.38), "bone": Color(0.25,0.25,0.32), "mochila": Color(0.98,0.8,0.2), "acento": Color(0.98,0.8,0.2), "tenis": Color(0.2,0.2,0.25)}, 18),
+			_estilo("Cachecol", b, {"camisa": b["camisa"], "calca": b["calca"], "bone": b["bone"], "mochila": b["mochila"], "acento": Color(0.9,0.25,0.3), "tenis": b["tenis"]}, 19),
 		]
 		PERSONAGENS.append({"nome": b["nome"], "curto": b["curto"], "preco": b["preco"], "raridade": b.get("raridade", "Comum"), "sazonal": b.get("sazonal", ""), "presente_natal": b.get("presente_natal", false), "modelo": b["modelo"], "estilos": estilos})
 	# Tela de personagens ordenada por raridade (Comum -> Eterno) e,
@@ -612,6 +625,15 @@ var linhas_vento = []
 var poeirinha = null
 var quase_batidas = 0
 var letras_corrida = 0
+var ima_letra_tempo = 0.0
+var relogio_tempo = 0.0
+var botas_tempo = 0.0
+var pulos_no_ar = 0
+var capa_tempo = 0.0
+var pocao_tempo = 0.0
+var guarda_chuva_tempo = 0.0
+var bolso_powerups = []
+var reviver_gratis_dia = ""
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -2353,6 +2375,52 @@ func acessorio_estilo(idx):
 			for i in range(5):
 				var ang = float(i) / 5.0 * TAU
 				esfera(cab, Vector3(cos(ang) * 0.3, 0.6, sin(ang) * 0.3), 0.07, Color(1, 0.9, 0.4))
+		13: # Capa de chuva: capuz e botas
+			esfera(cab, Vector3(0, 0.3, -0.06), 0.4, Color(0.98, 0.8, 0.15), Vector3(1, 0.9, 1))
+		14: # Oculos que mudam de cor
+			caixa(cab, Vector3(0, 0.08, 0.36), Vector3(0.54, 0.18, 0.06), Color(0.95, 0.4, 0.85))
+			caixa(cab, Vector3(0, 0.08, 0.4), Vector3(0.54, 0.07, 0.03), Color(0.3, 0.9, 0.95))
+		15: # Mochila capivara de pelucia
+			if tron:
+				esfera(tron, Vector3(0, -0.05, -0.48), 0.34, Color(0.55, 0.38, 0.25), Vector3(1, 0.9, 0.8))
+				esfera(tron, Vector3(-0.2, 0.3, -0.48), 0.11, Color(0.55, 0.38, 0.25))
+				esfera(tron, Vector3(0.2, 0.3, -0.48), 0.11, Color(0.55, 0.38, 0.25))
+				esfera(tron, Vector3(0, -0.12, -0.78), 0.16, Color(0.72, 0.55, 0.38), Vector3(1.15, 0.8, 0.6))
+		16: # Tenis que deixa rastro
+			if tron:
+				var rastro_t = CPUParticles.new()
+				rastro_t.amount = 22
+				rastro_t.lifetime = 0.5
+				rastro_t.direction = Vector3(0, 0.2, 1)
+				rastro_t.spread = 16.0
+				rastro_t.gravity = Vector3(0, 0.4, 0)
+				rastro_t.initial_velocity = 2.4
+				rastro_t.scale_amount = 0.06
+				rastro_t.translation = Vector3(0, -0.95, 0.3)
+				var bol = SphereMesh.new()
+				bol.radius = 0.05
+				bol.height = 0.1
+				bol.radial_segments = 6
+				bol.rings = 4
+				bol.material = mat(Color(0.3, 0.95, 0.9))
+				rastro_t.mesh = bol
+				tron.add_child(rastro_t)
+		17: # Chapeu de aniversario
+			cilindro2(cab, Vector3(0, 0.55, 0), 0.04, 0.3, 0.55, Color(0.95, 0.5, 0.8))
+			esfera(cab, Vector3(0, 0.88, 0), 0.1, Color(0.98, 0.85, 0.25))
+		18: # Fantasia de trenzinho
+			if tron:
+				caixa(tron, Vector3(0, -0.35, 0.05), Vector3(0.95, 0.85, 1.15), Color(0.85, 0.25, 0.2))
+				caixa(tron, Vector3(0, 0.12, 0.05), Vector3(0.8, 0.14, 1.0), Color(0.3, 0.3, 0.38))
+				cilindro(tron, Vector3(0, 0.32, 0.42), 0.13, 0.34, Color(0.25, 0.25, 0.32))
+				for rz in [-0.38, 0.42]:
+					for rx in [-0.5, 0.5]:
+						cilindro(tron, Vector3(rx, -0.82, rz), 0.17, 0.08, Color(0.15, 0.15, 0.18), Vector3(0, 0, 90))
+		19: # Cachecol que balanca
+			if tron:
+				cilindro(tron, Vector3(0, 0.34, 0), 0.31, 0.2, Color(0.9, 0.25, 0.3))
+				var ponta = caixa(tron, Vector3(0.3, -0.25, -0.4), Vector3(0.24, 0.95, 0.06), Color(0.9, 0.25, 0.3))
+				ponta.rotation_degrees.x = 16
 		12: # Arco-Iris: peruca colorida
 			var cores = [Color(0.95, 0.35, 0.4), Color(0.98, 0.7, 0.2), Color(0.98, 0.9, 0.3), Color(0.4, 0.9, 0.5), Color(0.35, 0.7, 0.98), Color(0.7, 0.45, 0.98)]
 			for i in range(6):
@@ -2977,6 +3045,41 @@ func criar_powerup(lane, z, tipo):
 		caixa(item["no"], Vector3(0, 1.05, 0.08), Vector3(0.66, 0.66, 0.04), Color(1, 1, 1))
 		desenhar_letra(item["no"], item.get("letra", "?"), Vector3(0, 1.05, 0.13), 0.52, Color(0.85, 0.15, 0.2))
 		esfera(item["no"], Vector3(0, 1.56, 0), 0.1, Color(1, 0.85, 0.25))
+	elif tipo == "ima_letra":
+		esfera(item["no"], Vector3(0, 1.0, 0), 0.42, Color(0.35, 0.85, 0.45), Vector3(1, 1, 0.55))
+		caixa(item["no"], Vector3(0, 1.0, 0.24), Vector3(0.3, 0.42, 0.06), Color(1, 1, 1))
+	elif tipo == "relogio":
+		cilindro(item["no"], Vector3(0, 1.0, 0), 0.46, 0.14, Color(0.98, 0.85, 0.3), Vector3(90, 0, 0))
+		cilindro(item["no"], Vector3(0, 1.0, 0.08), 0.36, 0.05, Color(1, 1, 1), Vector3(90, 0, 0))
+		caixa(item["no"], Vector3(0, 1.14, 0.12), Vector3(0.06, 0.3, 0.04), Color(0.2, 0.2, 0.3))
+		caixa(item["no"], Vector3(0.1, 1.0, 0.12), Vector3(0.24, 0.06, 0.04), Color(0.2, 0.2, 0.3))
+	elif tipo == "botas":
+		for lado in [-0.2, 0.2]:
+			caixa(item["no"], Vector3(lado, 0.95, 0), Vector3(0.3, 0.55, 0.34), Color(0.55, 0.3, 0.9))
+			caixa(item["no"], Vector3(lado, 0.66, 0.12), Vector3(0.34, 0.14, 0.62), Color(0.98, 0.85, 0.25))
+	elif tipo == "capa":
+		var capa_no = caixa(item["no"], Vector3(0, 1.0, 0), Vector3(0.85, 1.15, 0.08), Color(0.3, 0.25, 0.65))
+		capa_no.rotation_degrees.x = 14
+		esfera(item["no"], Vector3(0, 1.62, 0.05), 0.13, Color(0.98, 0.85, 0.25))
+	elif tipo == "moeda_gigante":
+		cilindro(item["no"], Vector3(0, 1.15, 0), 0.78, 0.16, Color(0.99, 0.8, 0.15), Vector3(90, 0, 0))
+		cilindro(item["no"], Vector3(0, 1.15, 0), 0.52, 0.18, Color(1, 0.9, 0.35), Vector3(90, 0, 0))
+		esfera(item["no"], Vector3(0, 1.15, 0.12), 0.2, Color(0.98, 0.65, 0.1), Vector3(1, 1, 0.5))
+	elif tipo == "chave_secreta":
+		esfera(item["no"], Vector3(-0.25, 1.1, 0), 0.3, Color(0.7, 0.45, 0.98), Vector3(1, 1, 0.35))
+		caixa(item["no"], Vector3(0.2, 1.1, 0), Vector3(0.7, 0.15, 0.1), Color(0.7, 0.45, 0.98))
+		caixa(item["no"], Vector3(0.42, 0.88, 0), Vector3(0.13, 0.34, 0.1), Color(0.7, 0.45, 0.98))
+	elif tipo == "pocao":
+		esfera(item["no"], Vector3(0, 0.88, 0), 0.42, Color(0.95, 0.35, 0.6), Vector3(1, 1.05, 1))
+		cilindro(item["no"], Vector3(0, 1.42, 0), 0.13, 0.34, Color(0.85, 0.92, 1))
+		caixa(item["no"], Vector3(0, 1.62, 0), Vector3(0.3, 0.12, 0.3), Color(0.65, 0.45, 0.25))
+	elif tipo == "guarda_chuva":
+		cilindro2(item["no"], Vector3(0, 1.3, 0), 0.06, 0.85, 0.45, Color(0.95, 0.45, 0.3))
+		cilindro(item["no"], Vector3(0, 0.82, 0), 0.04, 0.75, Color(0.4, 0.28, 0.18))
+	elif tipo == "apito":
+		caixa(item["no"], Vector3(0, 1.0, 0), Vector3(0.72, 0.34, 0.3), Color(0.9, 0.92, 0.95))
+		cilindro(item["no"], Vector3(0.42, 1.0, 0), 0.13, 0.3, Color(0.85, 0.2, 0.25), Vector3(0, 0, 90))
+		esfera(item["no"], Vector3(-0.2, 1.3, 0), 0.11, Color(0.98, 0.85, 0.25))
 	elif tipo == "ima":
 		esfera(item["no"], Vector3(0, 1.0, 0), 0.42, Color(0.9, 0.2, 0.25), Vector3(1, 1, 0.55))
 		caixa(item["no"], Vector3(-0.24, 0.62, 0), Vector3(0.24, 0.4, 0.3), Color(0.92, 0.92, 0.95))
@@ -3119,8 +3222,12 @@ func gerar_trecho(z):
 			criar_moeda((lane + 2) % 3, z - i * 2.0)
 	elif sorteio < 0.42:
 		# Power-up numa trilha + moedas em outra.
-		var tipos = ["ima", "tenis", "multi", "escudo", "moeda_grande", "foguete", "caixa", "bolha"]
+		var tipos = ["ima", "tenis", "multi", "escudo", "moeda_grande", "foguete", "caixa", "bolha", "ima_letra", "relogio", "botas", "capa", "moeda_gigante", "chave_secreta", "pocao", "guarda_chuva", "apito"]
 		criar_powerup(rng.randi() % 3, z, tipos[rng.randi() % tipos.size()])
+		if int(upgrades.get("letras", 0)) > 0 and rng.randf() < 0.08 * int(upgrades.get("letras", 0)):
+			var faltando = letras_faltando()
+			if faltando.size() > 0:
+				criar_letra(rng.randi() % 3, z - 6.0, faltando[0])
 		for i in range(5):
 			criar_moeda(rng.randi() % 3, z - 4.0 - i * 2.0)
 	else:
@@ -3249,7 +3356,16 @@ func iniciar_corrida():
 	altura_atual = 0.0
 	pulos_corrida = 0
 	rolamentos_corrida = 0
-	escudo_ativo = prancha_atual >= 0 # prancha equipada = segunda chance
+	ima_letra_tempo = 0.0
+	relogio_tempo = 0.0
+	botas_tempo = 0.0
+	capa_tempo = 0.0
+	pocao_tempo = 0.0
+	guarda_chuva_tempo = 0.0
+	bolso_powerups = []
+	escudo_ativo = prancha_atual >= 0 or int(upgrades.get("skate_extra", 0)) > 0
+	if int(upgrades.get("multi_inicio", 0)) > 0:
+		mult_tempo = 8.0
 	if prancha_no:
 		prancha_no.visible = escudo_ativo
 	garantir_bolha()
@@ -3328,15 +3444,16 @@ func abrir_caixa(origem = "corrida"):
 	# Caixa misteriosa: premio surpresa so com coisas do jogo.
 	var sorteio = rng.randf()
 	var premio = ""
+	var nivel_caixa = int(upgrades.get("caixa", 0))
 	if sorteio < 0.4:
-		var q = rng.randi_range(120, 350)
+		var q = rng.randi_range(120, 350) + nivel_caixa * 60
 		moedas_total += q
 		premio = str(q) + " moedas"
 	elif sorteio < 0.62:
 		chaves += 1
 		premio = "1 chave"
 	elif sorteio < 0.8:
-		var q2 = rng.randi_range(400, 700)
+		var q2 = rng.randi_range(400, 700) + nivel_caixa * 90
 		moedas_total += q2
 		premio = str(q2) + " moedas"
 	elif sorteio < 0.92:
@@ -3367,7 +3484,8 @@ func bater(motivo):
 	var antes = {}
 	for m in missoes_de_hoje():
 		antes[m["id"]] = int(missoes_progresso.get(m["id"], 0))
-	moedas_total += moedas
+	var bonus_fim = int(moedas * 0.05 * int(upgrades.get("bonus_moedas", 0)))
+	moedas_total += moedas + bonus_fim
 	moedas_coletadas_vida += moedas
 	distancia_vida += distancia
 	partidas_vida += 1
@@ -3487,9 +3605,17 @@ func pular():
 			if altura_atual > 0.8:
 				no_teto = true
 		no_chao = false
+		pulos_no_ar = 0
 		pulos_corrida += 1
 		tutorial_acao("pulo")
+		if prancha_atual >= 0 and PRANCHAS[prancha_atual]["nome"] == "Skate Buzina":
+			tocar("buzina")
 		rolando = 0.0
+		tocar("pulo")
+	elif botas_tempo > 0 and pulos_no_ar < 1:
+		pulos_no_ar += 1
+		vel_y = 9.2
+		pulos_corrida += 1
 		tocar("pulo")
 	elif rolando <= 0:
 		vel_y = min(vel_y, -2.0)
@@ -3525,6 +3651,9 @@ func _input(event):
 				trocar_trilha(dir_controle(-1))
 			elif k == KEY_RIGHT or k == KEY_D:
 				trocar_trilha(dir_controle(1))
+			elif k == KEY_E and bolso_powerups.size() > 0:
+				lbl_info.text = aplicar_powerup({"tipo": bolso_powerups.pop_front()})
+				tocar("powerup")
 			elif k == KEY_SPACE or k == KEY_W or k == KEY_UP:
 				pular()
 			elif k == KEY_S or k == KEY_DOWN:
@@ -3640,6 +3769,13 @@ func garantir_bolha():
 		bolha_no.material_override = mat_bolha()
 	bolha_no.visible = bolha_tempo > 0.0
 
+func capivara_recua(quanto):
+	# A capivara fica pra tras (apito, capa) e volta devagar.
+	if capivara:
+		capivara.translation.z += quanto
+		if capivara.translation.z > 14:
+			capivara.visible = false
+
 func aplicar_powerup(item):
 	# Aplica o efeito do item coletado e devolve o texto do aviso.
 	var tipo = item["tipo"]
@@ -3661,8 +3797,36 @@ func aplicar_powerup(item):
 	if tipo == "chave":
 		chaves += 1
 		return "CHAVE! Total: " + str(chaves)
+	if tipo == "ima_letra":
+		ima_letra_tempo = 10.0
+		return "IMA DE LETRAS!"
+	if tipo == "relogio":
+		relogio_tempo = 5.0
+		return "TEMPO LENTO! Desvia com calma!"
+	if tipo == "botas":
+		botas_tempo = 12.0
+		return "BOTAS DE PULO DUPLO!"
+	if tipo == "capa":
+		capa_tempo = 6.0
+		return "CAPA DE SUMIR! A capivara te perdeu!"
+	if tipo == "moeda_gigante":
+		moedas += 50
+		return "MOEDA GIGANTE +50!"
+	if tipo == "chave_secreta":
+		for i in range(9):
+			criar_moeda(trilha, -18.0 - i * 1.8, 1.0)
+		return "PORTAO SECRETO! Chuva de moedas na frente!"
+	if tipo == "pocao":
+		pocao_tempo = 6.0
+		return "POCAO DE VELOCIDADE!"
+	if tipo == "guarda_chuva":
+		guarda_chuva_tempo = 14.0
+		return "GUARDA-CHUVA PLANADOR!"
+	if tipo == "apito":
+		capivara_recua(7.0)
+		return "APITO AMIGO! A capivara tropecou!"
 	if tipo == "bolha":
-		bolha_tempo = 12.0
+		bolha_tempo = 12.0 + 3.0 * int(upgrades.get("bolha", 0))
 		escudo_ativo = true
 		garantir_bolha()
 		return "BOLHA ELASTICA! Pula mais alto e protege!"
@@ -3766,7 +3930,9 @@ func _process(delta):
 	tempo_corrida += delta
 	if impulso_tempo > 0:
 		impulso_tempo -= delta
-	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0) + (7.0 if impulso_tempo > 0 else 0.0)
+	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0) + (7.0 if impulso_tempo > 0 else 0.0) + (6.0 if pocao_tempo > 0 else 0.0)
+	if relogio_tempo > 0:
+		velocidade *= 0.45 # tempo lento: pista devagar, voce desvia com calma
 	if tutorial_ativo:
 		velocidade = min(velocidade, 12.5) # primeira corrida mais calma
 	camera.fov = lerp(camera.fov, 74.0 if impulso_tempo > 0 else 66.0, min(1.0, delta * 5.0))
@@ -3778,6 +3944,13 @@ func _process(delta):
 			rampa_graca = 0.0 # voltou seguro para o chao
 	if bolha_tempo > 0:
 		bolha_tempo -= delta
+	for nome_tempo in ["ima_letra_tempo", "relogio_tempo", "botas_tempo", "capa_tempo", "pocao_tempo", "guarda_chuva_tempo"]:
+		if get(nome_tempo) > 0:
+			set(nome_tempo, get(nome_tempo) - delta)
+	if capa_tempo > 0 and capivara.visible:
+		capivara.visible = false
+	if guarda_chuva_tempo > 0 and not no_chao and vel_y < -2.2:
+		vel_y = -2.2 # planando de guarda-chuva
 		garantir_bolha()
 	distancia += velocidade * delta
 	pontos = int(distancia * 2.0 * multiplicador_atual()) + moedas * 10 * multiplicador_base()
@@ -3917,7 +4090,7 @@ func _process(delta):
 		var z = item["z"]
 		if item["tipo"] == "moeda":
 			item["giro"] = float(item.get("giro", 0.0)) + delta * 260.0
-		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra"]:
+		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra", "ima_letra", "relogio", "botas", "capa", "moeda_gigante", "chave_secreta", "pocao", "guarda_chuva", "apito"]:
 			item["giro"] = float(item.get("giro", 0.0)) + delta * 160.0
 		posicionar_item(item)
 		if item["tipo"] == "moeda":
@@ -3935,12 +4108,20 @@ func _process(delta):
 				moedas += 1
 				tocar("moeda")
 				remover.append(item)
-		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra"]:
+		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra", "ima_letra", "relogio", "botas", "capa", "moeda_gigante", "chave_secreta", "pocao", "guarda_chuva", "apito"]:
 			var altura_item = float(item.get("altura", 1.05))
 			var alcanca = pos_y < 1.6 if altura_item < 2.0 else abs(pos_y + 0.9 - altura_item) < 1.35
+			if item["tipo"] == "letra" and ima_letra_tempo > 0 and abs(z) < 8.0:
+				item["no"].translation.x = lerp(item["no"].translation.x, pos_x, delta * 8.0)
+				if abs(z) < 1.1:
+					item["trilha"] = trilha
 			if abs(z) < 0.9 and item["trilha"] == trilha and alcanca and not item["feito"]:
 				item["feito"] = true
-				lbl_info.text = aplicar_powerup(item)
+				if int(upgrades.get("bolso", 0)) > 0 and bolso_powerups.size() < 2 and item["tipo"] in ["relogio", "botas", "capa", "pocao", "guarda_chuva", "apito", "ima_letra"]:
+					bolso_powerups.append(item["tipo"])
+					lbl_info.text = "Guardado no bolso! Aperta E pra usar (" + str(bolso_powerups.size()) + "/2)"
+				else:
+					lbl_info.text = aplicar_powerup(item)
 				tocar("powerup")
 				remover.append(item)
 		elif item["tipo"] == "cone_voa":
@@ -5487,9 +5668,9 @@ func selecionar_estilo(i):
 	tocar("clique")
 	_preview_personagem()
 
-func _on_estilo_0(): selecionar_estilo((sel_estilo - 1 + 13) % 13)
+func _on_estilo_0(): selecionar_estilo((sel_estilo - 1 + 20) % 20)
 func _on_estilo_1(): selecionar_estilo(sel_estilo)
-func _on_estilo_2(): selecionar_estilo((sel_estilo + 1) % 13)
+func _on_estilo_2(): selecionar_estilo((sel_estilo + 1) % 20)
 
 func equipar_selecionado():
 	# Compra com moedas do jogo se precisar; nunca dinheiro real.
@@ -5650,22 +5831,23 @@ func criar_paineis(camada):
 	loja_ui = _criar_painel(camada, "LOJA DO ZIM", Color(1, 0.75, 0.3))
 	lbl_loja_cabecalho = rotulo(loja_ui, "", 29, Vector2(96, 112), Color(1, 1, 1), Label.ALIGN_CENTER)
 	lbl_loja_cabecalho.rect_size = Vector2(1088, 42)
-	rotulo(loja_ui, "Skates (segunda chance na corrida):", 30, Vector2(110, 156), Color(1, 0.85, 0.4))
+	rotulo(loja_ui, "Skates (segunda chance na corrida):", 26, Vector2(60, 150), Color(1, 0.85, 0.4))
 	for i in range(PRANCHAS.size()):
-		var b = botao(loja_ui, "", Vector2(110 + (i % 4) * 272, 196 + int(i / 4) * 96), Vector2(256, 86), PRANCHAS[i]["cor"].darkened(0.12), "_on_prancha_" + str(i))
-		b.add_font_override("font", fonte(23))
+		var b = botao(loja_ui, "", Vector2(60 + (i % 6) * 194, 186 + int(i / 6) * 74), Vector2(184, 66), PRANCHAS[i]["cor"].darkened(0.12), "_on_prancha_" + str(i))
+		b.add_font_override("font", fonte(19))
 		b.clip_text = true
 		cartoes_loja.append(b)
-	rotulo(loja_ui, "Melhorias (power-up dura mais):", 30, Vector2(110, 392), Color(1, 0.85, 0.4))
-	var ups = [["ima", "IMA"], ["tenis", "TENIS"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"]]
-	for i in range(4):
-		var b2 = botao(loja_ui, "", Vector2(110 + i * 272, 430), Vector2(256, 82), Color(0.2, 0.55, 0.85), "_on_upgrade", [ups[i][0]])
-		b2.add_font_override("font", fonte(24))
+	rotulo(loja_ui, "Melhorias:", 26, Vector2(60, 492), Color(1, 0.85, 0.4))
+	var ups = [["ima", "IMA"], ["tenis", "TENIS"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"], ["bolha", "BOLHA"], ["desconto", "DESCONTO"], ["skate_extra", "SKATE EXTRA"], ["reviver", "REVIVER DIA"], ["bonus_moedas", "BONUS MOEDAS"], ["letras", "LETRAS+"], ["missoes", "MISSOES+"], ["caixa", "CAIXA+"], ["multi_inicio", "MULTI INICIO"], ["bolso", "BOLSO x2"]]
+	for i in range(ups.size()):
+		var b2 = botao(loja_ui, "", Vector2(60 + (i % 7) * 166, 528 + int(i / 7) * 66), Vector2(158, 58), Color(0.2, 0.55, 0.85), "_on_upgrade", [ups[i][0]])
+		b2.add_font_override("font", fonte(18))
+		b2.clip_text = true
 		cartoes_loja.append(b2)
-	botao(loja_ui, "CAIXA MISTERIOSA: 300", Vector2(110, 528), Vector2(400, 58), Color(0.62, 0.3, 0.95), "_on_comprar_caixa")
-	botao(loja_ui, "CHAVE: 500 MOEDAS", Vector2(550, 528), Vector2(320, 58), Color(0.85, 0.62, 0.1), "_on_comprar_chave")
-	botao(loja_ui, "VOLTAR", Vector2(910, 528), Vector2(260, 58), Color(0.35, 0.4, 0.6), "_on_menu")
-	lbl_loja = rotulo(loja_ui, "", 26, Vector2(110, 596), Color(0.85, 0.98, 0.85), Label.ALIGN_CENTER)
+	botao(loja_ui, "CAIXA: 300", Vector2(60, 668), Vector2(300, 52), Color(0.62, 0.3, 0.95), "_on_comprar_caixa")
+	botao(loja_ui, "CHAVE: 500", Vector2(380, 668), Vector2(280, 52), Color(0.85, 0.62, 0.1), "_on_comprar_chave")
+	botao(loja_ui, "VOLTAR", Vector2(900, 668), Vector2(260, 52), Color(0.35, 0.4, 0.6), "_on_menu")
+	lbl_loja = rotulo(loja_ui, "", 24, Vector2(110, 628), Color(0.85, 0.98, 0.85), Label.ALIGN_CENTER)
 	lbl_loja.rect_size = Vector2(1060, 40)
 
 func _abrir_painel(painel, nome_estado):
@@ -5866,11 +6048,12 @@ func resgatar_missoes():
 	for m in missoes_de_hoje():
 		if int(missoes_progresso.get(m["id"], 0)) >= m["meta"] and not m["id"] in missoes_resgatadas:
 			missoes_resgatadas.append(m["id"])
-			moedas_total += m["premio"]
+			var premio_missao = m["premio"] + int(m["premio"] * 0.1 * int(upgrades.get("missoes", 0)))
+			moedas_total += premio_missao
 			passe_xp += 60
 			estrelas_total += 1
 			estrelas_ganhas += 1
-			ganhou += m["premio"]
+			ganhou += premio_missao
 	# Conjunto completo (3/3): bonus de estrela, multiplicador e caixa.
 	var todas = true
 	for m in missoes_de_hoje():
@@ -5951,11 +6134,15 @@ func atualizar_loja():
 		var status = "EQUIPADA" if i == prancha_atual else ("comprada - equipar" if pranchas_compradas[i] else str(d["preco"]) + " moedas")
 		cartoes_loja[i].text = d["nome"] + "\n" + status
 		cartoes_loja[i].modulate = Color(1.25, 1.25, 1.25) if i == prancha_atual else Color(1, 1, 1)
-	var ups = [["ima", "IMA DE MOEDAS"], ["tenis", "TENIS DE PULO"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"]]
-	for i in range(4):
+	var ups = [["ima", "IMA"], ["tenis", "TENIS"], ["multi", "PONTOS x2"], ["foguete", "FOGUETE"], ["bolha", "BOLHA"], ["desconto", "DESCONTO"], ["skate_extra", "SKATE EXTRA"], ["reviver", "REVIVER DIA"], ["bonus_moedas", "BONUS MOEDAS"], ["letras", "LETRAS+"], ["missoes", "MISSOES+"], ["caixa", "CAIXA+"], ["multi_inicio", "MULTI INICIO"], ["bolso", "BOLSO x2"]]
+	for i in range(ups.size()):
 		var nivel_up = int(upgrades.get(ups[i][0], 0))
 		var preco_up = preco_upgrade(nivel_up)
-		cartoes_loja[PRANCHAS.size() + i].text = ups[i][1] + " Nv " + str(nivel_up) + "/5\n" + ("MAXIMO" if nivel_up >= 5 else "Melhorar: " + str(preco_up) + " moedas")
+		cartoes_loja[PRANCHAS.size() + i].text = ups[i][1] + " Nv " + str(nivel_up) + "/5\n" + ("MAXIMO" if nivel_up >= 5 else str(preco_up) + " moedas")
+
+func com_desconto(preco):
+	# Desconto fiel: 2% por nivel da melhoria, ate 10%.
+	return int(preco * (1.0 - 0.02 * int(upgrades.get("desconto", 0))))
 
 func preco_upgrade(nivel_up):
 	return 200 + nivel_up * 200
@@ -6343,7 +6530,7 @@ func carregar_save():
 			qualidade = clamp(int(d.get("qualidade", 0)), 0, 2)
 			# Migracao do save antigo (skins) para personagens.
 			personagem_atual = clamp(int(d.get("personagem_atual", d.get("skin_atual", 0))), 0, PERSONAGENS.size() - 1)
-			estilo_atual = clamp(int(d.get("estilo_atual", 0)), 0, 12)
+			estilo_atual = clamp(int(d.get("estilo_atual", 0)), 0, 19)
 			var comprados = d.get("personagens_comprados", d.get("skins_compradas", []))
 			if typeof(comprados) == TYPE_ARRAY:
 				for i in range(min(comprados.size(), personagens_comprados.size())):
@@ -6951,5 +7138,6 @@ func _teste_novidades():
 	limpar_itens()
 	print("ZIM_TESTE_LOTE25_40: personagens=", PERSONAGENS.size(), " ultimo_ordem=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"])
 	print("ZIM_TESTE_LOTE41_60: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " preco_estilo12=", preco_estilo(12))
+	print("ZIM_TESTE_LOTE61_80: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " melhorias=", upgrades.size(), " desconto=", com_desconto(1000))
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
