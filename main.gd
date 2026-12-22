@@ -669,6 +669,10 @@ var silencio_rapido = false
 var confete_no = null
 var folhas_no = null
 var capivara_cansada = false
+var modo_corrida = "normal"
+var btn_modo = null
+var trofeu_semana = ""
+var palavra_especial_dia = ""
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -3670,6 +3674,9 @@ func abrir_caixa(origem = "corrida"):
 	return premio
 
 func bater(motivo):
+	if modo_corrida in ["zen", "treino"]:
+		mostrar_aviso_corrida("Modo zen: sem bater, so curtir!")
+		return
 	if estado != "correndo" or invuln_tempo > 0 or voo_tempo > 0:
 		return
 	if escudo_ativo:
@@ -4191,6 +4198,12 @@ func _process(delta):
 	if impulso_tempo > 0:
 		impulso_tempo -= delta
 	velocidade = min(11.0 + tempo_corrida * 0.14, 24.0) + (7.0 if impulso_tempo > 0 else 0.0) + (6.0 if pocao_tempo > 0 else 0.0)
+	if modo_corrida == "turbo":
+		velocidade = 24.0
+	elif modo_corrida == "zen" or modo_corrida == "treino":
+		velocidade = min(velocidade, 13.0)
+	elif modo_corrida == "moedas60" and tempo_corrida > 60.0:
+		bater("tempo")
 	if relogio_tempo > 0:
 		velocidade *= 0.45 # tempo lento: pista devagar, voce desvia com calma
 	if tutorial_ativo:
@@ -4230,7 +4243,7 @@ func _process(delta):
 		no_chao = false # saiu da beirada do teto/rampa: esta caindo
 	if voo_tempo <= 0.0:
 		if not no_chao or pos_y > chao + 0.02:
-			vel_y -= 24.0 * delta
+			vel_y -= (11.0 if modo_corrida == "gravidade_baixa" else 24.0) * delta
 			pos_y += vel_y * delta
 			if pos_y <= chao:
 				pos_y = chao
@@ -4846,6 +4859,8 @@ func criar_ui():
 	lbl_quadro_avisos.rect_size = Vector2(700, 30)
 	botao(menu_ui, "JUKEBOX", Vector2(1002, 646), Vector2(250, 54), Color(0.55, 0.35, 0.85), "_on_jukebox").add_font_override("font", fonte(24))
 	botao(menu_ui, "FUNDO DO LOBBY", Vector2(28, 520), Vector2(250, 54), Color(0.3, 0.45, 0.7), "_on_fundo_lobby").add_font_override("font", fonte(22))
+	btn_modo = botao(menu_ui, "MODO: NORMAL", Vector2(1002, 520), Vector2(250, 54), Color(0.75, 0.35, 0.55), "_on_modo")
+	btn_modo.add_font_override("font", fonte(22))
 	lbl_lobby_stats = rotulo(menu_ui, "", 19, Vector2(290, 680), Color(0.85, 0.96, 1, 0.85), Label.ALIGN_CENTER)
 	lbl_lobby_stats.rect_size = Vector2(700, 28)
 	# Modo foto: esconde os botoes, camera gira devagar e da para
@@ -4904,6 +4919,20 @@ func criar_ui():
 	botao(pausa_ui, "REINICIAR", Vector2(495, 376), Vector2(290, 62), Color(0.9, 0.55, 0.1), "_on_jogar_de_novo")
 	botao(pausa_ui, "MENU", Vector2(520, 456), Vector2(240, 62), Color(0.35, 0.4, 0.6), "_on_menu")
 	pausa_ui.visible = false
+
+const MODOS = ["normal", "zen", "turbo", "moedas60", "escuro", "gravidade_baixa", "um_tropeco", "treino", "fantasma", "trilhas_trocadas"]
+func nome_modo(m):
+	return {"normal": "NORMAL", "zen": "ZEN SEM BATER", "turbo": "TURBO MAXIMO", "moedas60": "60S DE MOEDAS", "escuro": "ESCURO LANTERNINHA", "gravidade_baixa": "GRAVIDADE BAIXA", "um_tropeco": "UM TROPECO SO", "treino": "TREINO", "fantasma": "FANTASMA DO RECORDE", "trilhas_trocadas": "TRILHAS TROCADAS"}[m]
+
+func _on_modo():
+	modo_corrida = MODOS[(MODOS.find(modo_corrida) + 1) % MODOS.size()]
+	btn_modo.text = "MODO: " + nome_modo(modo_corrida)
+	tocar("powerup")
+
+func desafio_do_dia():
+	var d = OS.get_date()
+	var desafios = ["Colete 100 moedas hoje", "Corra 2000 metros hoje", "Pule 40 vezes hoje", "Jogue 5 partidas hoje", "Complete a palavra da estacao"]
+	return desafios[(int(d["day"]) + int(d["month"])) % desafios.size()]
 
 func _on_jukebox():
 	jukebox_idx = (jukebox_idx + 1) % 3
@@ -4964,7 +4993,7 @@ func atualizar_menu():
 		btn_m.text = "MISSOES" + (" (" + str(prontas) + " pronta!)" if prontas > 0 else "")
 	if lbl_quadro_avisos:
 		var ev = evento_atual()
-		lbl_quadro_avisos.text = "Quadro de avisos: " + (("evento " + ev + " rolando!") if ev != "" else "sem evento hoje") + " | Mural: palavra " + palavra_atual_str
+		lbl_quadro_avisos.text = "Pista do dia: " + nome_mapa(["cidade", "praia", "floresta", "fazenda", "neon", "nuvens"][(int(OS.get_date()["day"])) % 6]) + " | Desafio: " + desafio_do_dia()
 	if btn_inverter:
 		btn_inverter.text = "INVERTER ESQ/DIR: SIM" if inverter_controles else "INVERTER ESQ/DIR: NAO"
 	if btn_particulas:
@@ -7701,5 +7730,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE121_140: lista=", lista_personagens().size(), " colecoes=", texto_colecoes())
 	print("ZIM_TESTE_LOTE141_160: oferta=", PRANCHAS[skate_oferta_dia()]["nome"], " sons=", sons.size())
 	print("ZIM_TESTE_LOTE161_180: confete=", confete_no != null, " folhas=", folhas_no != null)
+	print("ZIM_TESTE_LOTE181_200: modos=", MODOS.size(), " desafio=", desafio_do_dia())
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
