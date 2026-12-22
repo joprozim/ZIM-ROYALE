@@ -643,6 +643,9 @@ var semana_progresso = {}
 var semana_resgatadas = []
 var relampago_meta = 0
 var titulo_jogador = ""
+var decor_mapa = {} # mapa -> [nos] (ideias 111-120)
+var decor_evento = {} # evento -> [nos] (ideias 101-110)
+var arvore_doacoes = 0
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -1677,6 +1680,7 @@ func criar_segmento(indice):
 		var antena = cilindro(s, Vector3(lado_c * 11.5, 6.4 + float((indice * 7) % 5) * 1.6, -5.0), 0.035, 2.2, Color(0.3, 0.32, 0.38))
 		detalhe_cenario.append(antena)
 	criar_decor_cenario(s, indice)
+	criar_decor_mapas_eventos(s, indice)
 	criar_decor_natal(s, indice)
 	criar_decor_ano_novo(s, indice)
 	# Arvores redondas simples.
@@ -1784,6 +1788,112 @@ func criar_decor_cenario(s, indice):
 		var poca = cilindro(s, Vector3(-3.4 + i * 3.4, 0.02, -6.0 + i * 5.5), 0.85, 0.04, Color(0.35, 0.6, 0.95))
 		poca.visible = false
 		decor_chuva.append(poca)
+
+func _grupo_mapa(s, mapa_nome):
+	var g = Spatial.new()
+	g.visible = false
+	s.add_child(g)
+	if not decor_mapa.has(mapa_nome):
+		decor_mapa[mapa_nome] = []
+	decor_mapa[mapa_nome].append(g)
+	return g
+
+func _grupo_evento(s, ev_nome):
+	var g = Spatial.new()
+	g.visible = false
+	s.add_child(g)
+	if not decor_evento.has(ev_nome):
+		decor_evento[ev_nome] = []
+	decor_evento[ev_nome].append(g)
+	return g
+
+func criar_decor_mapas_eventos(s, indice):
+	var lado = -1 if indice % 2 == 0 else 1
+	# Praia: guarda-sol e mar
+	var g = _grupo_mapa(s, "praia")
+	caixa(g, Vector3(lado * 13, -0.6, 0), Vector3(10, 0.3, SEG_LEN), Color(0.2, 0.7, 0.95))
+	cilindro(g, Vector3(-lado * 7.2, 1.1, 2), 0.06, 2.2, Color(0.9, 0.9, 0.9))
+	cilindro2(g, Vector3(-lado * 7.2, 2.3, 2), 0.1, 1.5, 0.6, Color(0.95, 0.45, 0.3))
+	# Floresta: arvore gigante e vagalumes
+	g = _grupo_mapa(s, "floresta")
+	cilindro(g, Vector3(lado * 8.2, 3.2, -2), 0.55, 6.4, Color(0.4, 0.28, 0.18))
+	esfera(g, Vector3(lado * 8.2, 7.6, -2), 2.6, Color(0.18, 0.55, 0.28), Vector3(1, 1.1, 1))
+	for i in range(4):
+		esfera(g, Vector3(-lado * (6.0 + i), 1.2 + (i % 3) * 0.7, -6 + i * 3.5), 0.09, Color(0.98, 0.95, 0.45))
+	# Deserto: cacto de chapeu e duna
+	g = _grupo_mapa(s, "deserto")
+	esfera(g, Vector3(lado * 10, -0.8, 3), 3.2, Color(0.95, 0.8, 0.52), Vector3(1.4, 0.45, 1))
+	cilindro(g, Vector3(-lado * 7.4, 1.5, -3), 0.42, 3.0, Color(0.25, 0.65, 0.35))
+	cilindro(g, Vector3(-lado * 7.4, 3.1, -3), 0.75, 0.1, Color(0.9, 0.78, 0.45))
+	# Neve: pinheiro e lago congelado
+	g = _grupo_mapa(s, "neve")
+	caixa(g, Vector3(lado * 11, -0.5, 0), Vector3(8, 0.25, 12), Color(0.8, 0.92, 1))
+	cilindro2(g, Vector3(-lado * 7.6, 2.2, 1), 0.2, 1.5, 3.6, Color(0.15, 0.5, 0.32))
+	cilindro2(g, Vector3(-lado * 7.6, 3.6, 1), 0.15, 1.0, 2.6, Color(0.95, 0.97, 1))
+	# Neon: letreiro brilhante
+	g = _grupo_mapa(s, "neon")
+	placa_texto(g, Vector3(lado * 7.6, 3.6, -2), "ZIM NEON", Color(0.1, 0.08, 0.3), Color(0.95, 0.4, 0.95), 90 if lado < 0 else -90)
+	esfera(g, Vector3(-lado * 6.4, 2.2, 4), 0.3, Color(0.3, 0.95, 0.95))
+	# Fazenda: vaquinha e celeiro
+	g = _grupo_mapa(s, "fazenda")
+	caixa(g, Vector3(lado * 10.5, 2.2, -4), Vector3(4.5, 4.4, 5), Color(0.8, 0.25, 0.2))
+	caixa(g, Vector3(lado * 10.5, 4.8, -4), Vector3(5, 0.9, 5.5), Color(0.55, 0.35, 0.22))
+	var vaca = Spatial.new()
+	vaca.translation = Vector3(-lado * 7.8, 0, 3)
+	g.add_child(vaca)
+	caixa(vaca, Vector3(0, 0.95, 0), Vector3(1.7, 0.95, 0.95), Color(0.97, 0.97, 0.97))
+	esfera(vaca, Vector3(0.35, 1.15, 0.3), 0.34, Color(0.2, 0.18, 0.2), Vector3(1, 0.8, 0.6))
+	caixa(vaca, Vector3(1.05, 1.15, 0), Vector3(0.55, 0.6, 0.6), Color(0.97, 0.9, 0.88))
+	for px in [-0.65, 0.65]:
+		for pz in [-0.32, 0.32]:
+			cilindro(vaca, Vector3(px, 0.35, pz), 0.11, 0.7, Color(0.95, 0.95, 0.95))
+	# Espaco: planeta e estrelas
+	g = _grupo_mapa(s, "espaco")
+	esfera(g, Vector3(lado * 16, 11, -14), 3.4, Color(0.95, 0.55, 0.35))
+	cilindro(g, Vector3(lado * 16, 11, -14), 4.6, 0.22, Color(0.98, 0.85, 0.5), Vector3(18, 0, 12))
+	for i in range(5):
+		esfera(g, Vector3(-lado * (8 + i * 2), 6 + (i % 3) * 2.5, -10 + i * 4), 0.16, Color(1, 1, 1))
+	# Fundo do mar: peixinhos e tartaruga
+	g = _grupo_mapa(s, "fundo_mar")
+	for i in range(3):
+		esfera(g, Vector3(lado * (7.5 + i), 2.2 + i * 0.8, -5 + i * 4), 0.34, [Color(0.98, 0.6, 0.2), Color(0.95, 0.45, 0.7), Color(0.4, 0.9, 0.95)][i], Vector3(1.5, 0.8, 0.55))
+	esfera(g, Vector3(-lado * 8.4, 3.4, 2), 0.85, Color(0.35, 0.7, 0.45), Vector3(1.25, 0.55, 1))
+	esfera(g, Vector3(-lado * 7.2, 3.4, 2), 0.34, Color(0.55, 0.85, 0.55))
+	# Vulcao bonzinho: fumaca em coracao
+	g = _grupo_mapa(s, "vulcao")
+	cilindro2(g, Vector3(lado * 14, 3.4, -8), 1.6, 5.2, 6.8, Color(0.45, 0.36, 0.38))
+	esfera(g, Vector3(lado * 13.4, 8.2, -8), 0.75, Color(0.98, 0.75, 0.85))
+	esfera(g, Vector3(lado * 14.6, 8.2, -8), 0.75, Color(0.98, 0.75, 0.85))
+	esfera(g, Vector3(lado * 14, 7.5, -8), 0.8, Color(0.98, 0.75, 0.85), Vector3(0.9, 1.1, 0.9))
+	# Nuvens: nuvenzinhas baixas
+	g = _grupo_mapa(s, "nuvens")
+	for i in range(3):
+		esfera(g, Vector3(lado * (8 + i * 2.5), 0.4 + (i % 2), -7 + i * 6), 1.7, Color(1, 1, 1), Vector3(1.5, 0.55, 1))
+	# Eventos
+	g = _grupo_evento(s, "junina")
+	for i in range(6):
+		var bandeira = caixa(g, Vector3(-5 + i * 2, 4.6 - abs(i - 2.5) * 0.22, 0), Vector3(0.55, 0.7, 0.05), [Color(0.95, 0.4, 0.4), Color(0.98, 0.85, 0.3), Color(0.4, 0.85, 0.5), Color(0.4, 0.7, 0.98)][i % 4])
+		bandeira.rotation_degrees.z = 8
+	g = _grupo_evento(s, "halloween")
+	esfera(g, Vector3(lado * 6.6, 0.55, 2), 0.62, Color(0.95, 0.55, 0.15), Vector3(1, 0.88, 1))
+	esfera(g, Vector3(lado * 6.6 - lado * 0.2, 0.72, 2.5), 0.11, Color(0.2, 0.15, 0.1))
+	esfera(g, Vector3(lado * 6.6 + lado * 0.2, 0.72, 2.5), 0.11, Color(0.2, 0.15, 0.1))
+	g = _grupo_evento(s, "carnaval")
+	for i in range(8):
+		caixa(g, Vector3(-4 + i * 1.15, 3.6 + (i % 3) * 0.7, -4 + (i % 4) * 2.2), Vector3(0.2, 0.3, 0.04), [Color(0.95, 0.4, 0.7), Color(0.4, 0.9, 0.6), Color(0.98, 0.85, 0.3), Color(0.4, 0.7, 0.98)][i % 4])
+	g = _grupo_evento(s, "aniversario")
+	cilindro(g, Vector3(lado * 7.4, 0.7, 0), 1.05, 1.4, Color(0.98, 0.75, 0.85))
+	cilindro(g, Vector3(lado * 7.4, 1.75, 0), 0.78, 0.75, Color(0.98, 0.9, 0.95))
+	esfera(g, Vector3(lado * 7.4, 2.45, 0), 0.16, Color(0.9, 0.25, 0.3))
+	g = _grupo_evento(s, "pascoa")
+	for i in range(3):
+		esfera(g, Vector3(-lado * (6.2 + i * 0.8), 0.42, -4 + i * 3.6), 0.4, [Color(0.95, 0.6, 0.85), Color(0.6, 0.85, 0.98), Color(0.98, 0.9, 0.45)][i], Vector3(0.85, 1.15, 0.85))
+	g = _grupo_evento(s, "arvore")
+	cilindro2(g, Vector3(lado * 8.6, 2.8, -2), 0.25, 2.0, 5.2, Color(0.14, 0.55, 0.3))
+	for i in range(7):
+		var ang = float(i) * 2.3
+		esfera(g, Vector3(lado * 8.6 + cos(ang) * (1.5 - i * 0.15), 1.2 + i * 0.62, -2 + sin(ang) * (1.5 - i * 0.15)), 0.15, [Color(0.95, 0.3, 0.3), Color(0.98, 0.85, 0.3), Color(0.4, 0.8, 0.98)][i % 3])
+	esfera(g, Vector3(lado * 8.6, 5.75, -2), 0.3, Color(0.98, 0.85, 0.25), Vector3(1, 1.25, 0.45))
 
 func _decor(no):
 	no.visible = tema_natal_ativo()
@@ -2031,17 +2141,71 @@ func aplicar_mapa():
 	if sol:
 		sol.light_energy = 0.55 if ano_novo else 1.05
 		sol.light_color = Color(0.75, 0.82, 1) if ano_novo else Color(1, 1, 1)
+	if MAPAS_NOVOS.has(mapa_atual) and env_ref:
+		env_ref.background_color = MAPAS_NOVOS[mapa_atual][1]
+		env_ref.fog_color = MAPAS_NOVOS[mapa_atual][2]
+	for mapa_nome in decor_mapa:
+		for no in decor_mapa[mapa_nome]:
+			if is_instance_valid(no):
+				no.visible = mapa_nome == mapa_atual
+	var ev = evento_atual()
+	for ev_nome in decor_evento:
+		for no in decor_evento[ev_nome]:
+			if is_instance_valid(no):
+				no.visible = ev_nome == ev
 	aplicar_natal()
 	atualizar_botoes_mapa()
 	if lbl_mapa_lobby:
 		lbl_mapa_lobby.text = "Mapa: " + nome_mapa(mapa_atual)
+
+const MAPAS_NOVOS = {
+	"praia": ["Praia do Apito", Color(0.45, 0.85, 0.98), Color(0.75, 0.92, 0.98)],
+	"floresta": ["Floresta dos Vagalumes", Color(0.35, 0.75, 0.55), Color(0.55, 0.85, 0.65)],
+	"deserto": ["Deserto do Cacto de Chapeu", Color(0.98, 0.8, 0.5), Color(0.98, 0.85, 0.6)],
+	"neve": ["Montanha de Neve", Color(0.75, 0.88, 0.98), Color(0.88, 0.94, 1)],
+	"neon": ["Cidade Neon da Noite", Color(0.08, 0.06, 0.25), Color(0.2, 0.12, 0.4)],
+	"fazenda": ["Fazenda da Vaquinha", Color(0.5, 0.82, 0.95), Color(0.75, 0.9, 0.9)],
+	"espaco": ["Trilho no Espaco", Color(0.04, 0.04, 0.16), Color(0.12, 0.1, 0.3)],
+	"fundo_mar": ["Tunel no Fundo do Mar", Color(0.1, 0.45, 0.75), Color(0.2, 0.6, 0.85)],
+	"vulcao": ["Vulcao Bonzinho", Color(0.65, 0.45, 0.5), Color(0.8, 0.6, 0.6)],
+	"nuvens": ["Acima das Nuvens", Color(0.98, 0.65, 0.45), Color(0.98, 0.8, 0.65)],
+}
 
 func nome_mapa(mapa):
 	if mapa == "natal":
 		return "Natal nos Trilhos"
 	if mapa == "ano_novo":
 		return "Ano Novo 2027"
+	if MAPAS_NOVOS.has(mapa):
+		return MAPAS_NOVOS[mapa][0]
 	return "Cidade dos Trilhos"
+
+func evento_atual(data = null):
+	# Eventos e datas comemorativas (101-110).
+	var d = data if data != null else OS.get_date()
+	var mes = int(d["month"])
+	var dia = int(d["day"])
+	if mes == 6:
+		return "junina"
+	if mes == 10 and dia >= 25:
+		return "halloween"
+	if mes == 2:
+		return "carnaval"
+	if mes == 12 and dia == 21:
+		return "aniversario"
+	if mes == 10 and dia == 12:
+		return "criancas"
+	if mes == 4:
+		return "pascoa"
+	if mes == 12:
+		return "arvore"
+	var semana = int(d.get("weekday", 1))
+	if semana == 0 or semana == 6:
+		return "fim_semana"
+	return ""
+
+func moedas_em_dobro():
+	return evento_atual() in ["fim_semana", "criancas"]
 
 func atualizar_botoes_mapa():
 	for mapa in botoes_mapa:
@@ -2053,8 +2217,10 @@ func atualizar_botoes_mapa():
 			b.text = ("★ " if sel else "") + "CIDADE DOS TRILHOS"
 		elif mapa == "natal":
 			b.text = ("★ " if sel else "") + ("NATAL NOS TRILHOS" if liberado else "NATAL (SO EM DEZEMBRO)")
-		else:
+		elif mapa == "ano_novo":
 			b.text = ("★ " if sel else "") + ("ANO NOVO 2027" if liberado else "ANO NOVO (BLOQUEADO)")
+		else:
+			b.text = ("★ " if sel else "") + nome_mapa(mapa).to_upper()
 	if lbl_mapa_info:
 		var linhas = "Cidade: sempre liberada.\nNatal: neve, pinheiros e luzinhas, so em dezembro.\nAno Novo: noite, fogos e estrelas cadentes, de 30/12 a 01/01.\n"
 		linhas += texto_cronometro_ano_novo()
@@ -2074,6 +2240,7 @@ func escolher_mapa(mapa):
 func _on_mapa_cidade(): escolher_mapa("cidade")
 func _on_mapa_natal(): escolher_mapa("natal")
 func _on_mapa_ano_novo(): escolher_mapa("ano_novo")
+func _on_mapa_novo(mapa): escolher_mapa(mapa)
 
 func _on_mapas():
 	atualizar_botoes_mapa()
@@ -4130,7 +4297,7 @@ func _process(delta):
 				coletar = true
 			if coletar and not item["feito"]:
 				item["feito"] = true
-				moedas += 1
+				moedas += 2 if moedas_em_dobro() else 1
 				tocar("moeda")
 				remover.append(item)
 		elif item["tipo"] in ["ima", "tenis", "multi", "escudo", "moeda_grande", "caixa", "chave", "foguete", "bolha", "estrela", "letra", "ima_letra", "relogio", "botas", "capa", "moeda_gigante", "chave_secreta", "pocao", "guarda_chuva", "apito"]:
@@ -5275,13 +5442,19 @@ func criar_config_historia(camada):
 
 	# MAPAS: cidade sempre, Natal em dezembro, Ano Novo 30/12 a 01/01.
 	mapas_ui = _criar_painel(camada, "MAPAS", Color(0.55, 0.95, 0.85))
-	botoes_mapa["cidade"] = botao(mapas_ui, "CIDADE DOS TRILHOS", Vector2(190, 150), Vector2(900, 76), Color(0.2, 0.6, 0.85), "_on_mapa_cidade")
-	botoes_mapa["natal"] = botao(mapas_ui, "NATAL NOS TRILHOS", Vector2(190, 246), Vector2(900, 76), Color(0.85, 0.18, 0.22), "_on_mapa_natal")
-	botoes_mapa["ano_novo"] = botao(mapas_ui, "ANO NOVO 2027", Vector2(190, 342), Vector2(900, 76), Color(0.35, 0.25, 0.75), "_on_mapa_ano_novo")
-	lbl_mapa_info = rotulo(mapas_ui, "", 28, Vector2(190, 442), Color(0.9, 0.97, 1), Label.ALIGN_CENTER)
-	lbl_mapa_info.rect_size = Vector2(900, 130)
+	var lista_mapas = ["cidade", "natal", "ano_novo", "praia", "floresta", "deserto", "neve", "neon", "fazenda", "espaco", "fundo_mar", "vulcao", "nuvens"]
+	for i in range(lista_mapas.size()):
+		var mapa_nome = lista_mapas[i]
+		var alvo = "_on_mapa_" + mapa_nome if mapa_nome in ["cidade", "natal", "ano_novo"] else "_on_mapa_novo"
+		var binds = [] if mapa_nome in ["cidade", "natal", "ano_novo"] else [mapa_nome]
+		var b = botao(mapas_ui, nome_mapa(mapa_nome).to_upper(), Vector2(70 + (i % 3) * 386, 150 + int(i / 3) * 84), Vector2(372, 72), Color(0.2, 0.6, 0.85), alvo, binds)
+		b.add_font_override("font", fonte(24))
+		b.clip_text = true
+		botoes_mapa[mapa_nome] = b
+	lbl_mapa_info = rotulo(mapas_ui, "", 25, Vector2(190, 580), Color(0.9, 0.97, 1), Label.ALIGN_CENTER)
+	lbl_mapa_info.rect_size = Vector2(900, 70)
 	lbl_mapa_info.autowrap = true
-	botao(mapas_ui, "VOLTAR", Vector2(470, 590), Vector2(340, 64), Color(0.35, 0.4, 0.6), "_on_menu")
+	botao(mapas_ui, "VOLTAR", Vector2(470, 656), Vector2(340, 56), Color(0.35, 0.4, 0.6), "_on_menu")
 	# HISTORIA em portugues simples.
 	historia_ui = _criar_painel(camada, "A HISTORIA DO ZIM", Color(0.55, 0.95, 0.75))
 	var texto = rotulo(historia_ui, "Um dia, na estacao, o personagem pichou um Z bem grande no vagao do trem.\n\nA Capivara Guarda e a zeladora dos trilhos: ela cuida da estacao e quer que ele limpe o vagao.\n\nPor isso, a cada corrida, ele foge dela pelos trilhos, pulando barreiras, subindo nos trens e coletando moedas.\n\nSe ela pegar, ele vai ter que limpar tudo. Corre!", 32, Vector2(170, 150), Color(1, 1, 1))
@@ -7239,5 +7412,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE41_60: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " preco_estilo12=", preco_estilo(12))
 	print("ZIM_TESTE_LOTE61_80: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " melhorias=", upgrades.size(), " desconto=", com_desconto(1000))
 	print("ZIM_TESTE_LOTE81_100: temporada=", temporada_do_mes(12)["cidade"], " dias_fim=", dias_para_fim_temporada(), " personagem_dia=", PERSONAGENS[personagem_do_dia()]["curto"], " titulo=", titulo_atual(), " conquistas=", conquistas_defs().size())
+	print("ZIM_TESTE_LOTE101_120: mapas=", botoes_mapa.size(), " evento_hoje=", evento_atual(), " junina=", evento_atual({"month": 6, "day": 15, "weekday": 3}), " nome_praia=", nome_mapa("praia"))
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
