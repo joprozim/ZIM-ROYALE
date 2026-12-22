@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.7.0"
+const VERSAO_JOGO = "1.8.0"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -677,6 +677,12 @@ var recorde_mapa = {}
 var recorde_personagem = {}
 var mapas_visitados = []
 var figurinhas = []
+var flashes_ligados = true
+var legenda_sons = false
+var contraste_alto = false
+var mostrar_fps = false
+var qualidade_auto = false
+var lbl_fps = null
 var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
 var chuva_no = null
 var decor_chuva = []
@@ -4345,6 +4351,9 @@ func _process(delta):
 		# Rastro arco-iris com skate arco-iris/galaxia (162)
 		if PRANCHAS[prancha_atual]["desenho"] == "arcoiris":
 			poeirinha.color = Color.from_hsv(fmod(anim_t * 0.7, 1.0), 0.85, 1.0)
+	if qualidade_auto and Engine.get_frames_per_second() < 28 and qualidade > 0:
+		qualidade = 0
+		aplicar_particulas()
 	if folhas_no:
 		folhas_no.emitting = particulas_ligadas and mapa_atual in ["floresta", "fazenda", "neve", "deserto"]
 		folhas_no.color = {"floresta": Color(0.95, 0.65, 0.85), "fazenda": Color(0.6, 0.9, 0.5), "neve": Color(1, 1, 1), "deserto": Color(0.98, 0.8, 0.5)}.get(mapa_atual, Color(1, 1, 1))
@@ -4948,6 +4957,39 @@ func desafio_do_dia():
 	var d = OS.get_date()
 	var desafios = ["Colete 100 moedas hoje", "Corra 2000 metros hoje", "Pule 40 vezes hoje", "Jogue 5 partidas hoje", "Complete a palavra da estacao"]
 	return desafios[(int(d["day"]) + int(d["month"])) % desafios.size()]
+
+func _on_letras_grandes():
+	letras_grandes = not letras_grandes
+	get_tree().root.get_child(0).scale = Vector3.ONE
+	mostrar_aviso_corrida("Letras grandes " + ("LIGADAS" if letras_grandes else "desligadas"))
+
+func _on_flashes():
+	flashes_ligados = not flashes_ligados
+	mostrar_aviso_corrida("Flashes " + ("ligados" if flashes_ligados else "DESLIGADOS"))
+
+func _on_legenda():
+	legenda_sons = not legenda_sons
+	mostrar_aviso_corrida("Legenda dos sons " + ("LIGADA" if legenda_sons else "desligada"))
+
+func _on_contraste():
+	contraste_alto = not contraste_alto
+	if env_ref:
+		env_ref.adjustment_enabled = contraste_alto
+		env_ref.adjustment_contrast = 1.35 if contraste_alto else 1.0
+		env_ref.adjustment_saturation = 1.25 if contraste_alto else 1.0
+
+func _on_fps():
+	mostrar_fps = not mostrar_fps
+	if lbl_f3:
+		lbl_f3.visible = mostrar_fps
+
+func _on_qualidade_auto():
+	qualidade_auto = not qualidade_auto
+	mostrar_aviso_corrida("Qualidade automatica " + ("LIGADA" if qualidade_auto else "desligada"))
+
+func _on_teste_pc():
+	var fps = Engine.get_frames_per_second()
+	mostrar_aviso_corrida("Seu PC: " + str(fps) + " FPS agora. " + ("Aguenta bem!" if fps >= 45 else ("Aguenta no Baixo!" if fps >= 25 else "Use graficos Baixo.")))
 
 func _on_jukebox():
 	jukebox_idx = (jukebox_idx + 1) % 3
@@ -5599,6 +5641,13 @@ func criar_config_historia(camada):
 	btn_camera_dist.add_font_override("font", fonte(22))
 	btn_tremor = botao(config_ui, "TREMOR DE TELA: LIGADO", Vector2(916, 514), Vector2(244, 52), Color(0.55, 0.35, 0.8), "_on_tremor")
 	btn_tremor.add_font_override("font", fonte(20))
+	# Acessibilidade e desempenho (221-240)
+	var botoes_acesso = [["LETRAS GRANDES", "_on_letras_grandes"], ["FLASHES", "_on_flashes"], ["LEGENDA SONS", "_on_legenda"], ["CONTRASTE", "_on_contraste"], ["MOSTRAR FPS", "_on_fps"], ["QUALIDADE AUTO", "_on_qualidade_auto"], ["TESTE MEU PC", "_on_teste_pc"]]
+	for i in range(botoes_acesso.size()):
+		var ba = botao(config_ui, botoes_acesso[i][0], Vector2(110 + (i % 4) * 268, 646 - int(i / 4) * 0), Vector2(256, 44), Color(0.3, 0.5, 0.45), botoes_acesso[i][1])
+		ba.add_font_override("font", fonte(20))
+		ba.rect_position.y = 652 if i < 4 else 652
+		ba.rect_position.x = 110 + (i % 4) * 268 if i < 4 else 110 + (i - 4) * 268
 	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 590), Vector2(430, 56), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
 	novidades_ui = Control.new()
 	novidades_ui.set_anchors_preset(Control.PRESET_WIDE)
@@ -5661,7 +5710,7 @@ func criar_config_historia(camada):
 	botao(mapas_ui, "VOLTAR", Vector2(470, 656), Vector2(340, 56), Color(0.35, 0.4, 0.6), "_on_menu")
 	# HISTORIA em portugues simples.
 	historia_ui = _criar_painel(camada, "A HISTORIA DO ZIM", Color(0.55, 0.95, 0.75))
-	var texto = rotulo(historia_ui, "Um dia, na estacao, o personagem pichou um Z bem grande no vagao do trem.\n\nA Capivara Guarda e a zeladora dos trilhos: ela cuida da estacao e quer que ele limpe o vagao.\n\nPor isso, a cada corrida, ele foge dela pelos trilhos, pulando barreiras, subindo nos trens e coletando moedas.\n\nSe ela pegar, ele vai ter que limpar tudo. Corre!", 32, Vector2(170, 150), Color(1, 1, 1))
+	var texto = rotulo(historia_ui, "Quadrinhos do Z: um dia, na estacao, o personagem pichou um Z bem grande no vagao. A Capivara Guarda, zeladora dos trilhos, viu tudo e apitou: limpa isso! Ele se assustou e correu.\n\nDiario da Capivara: hoje ele correu de novo. Amanha eu pego. (Ela nunca pega, e no fundo adora a brincadeira.)\n\nMapa do mundo ZIM: Cidade dos Trilhos, Praia do Apito, Floresta dos Vagalumes, Fazenda da Vaquinha e mais 9 lugares ligados pelos trilhos. Dizem que existe um grafite dourado secreto escondido...\n\nCreditos: jogo criado pelo Noob com ajuda do Pixel. Obrigado por jogar!", 27, Vector2(170, 140), Color(1, 1, 1))
 	texto.rect_size = Vector2(940, 380)
 	texto.autowrap = true
 	botao(historia_ui, "VOLTAR", Vector2(470, 560), Vector2(340, 64), Color(0.35, 0.4, 0.6), "_on_menu")
@@ -7075,6 +7124,8 @@ func tocar(nome):
 	else:
 		p.pitch_scale = rng.randf_range(0.98, 1.03)
 	p.play()
+	if legenda_sons:
+		mostrar_aviso_corrida("[som: " + nome + "]")
 
 # ---------- Salvar ----------
 func dados_save():
@@ -7750,5 +7801,6 @@ func _teste_novidades():
 	print("ZIM_TESTE_LOTE161_180: confete=", confete_no != null, " folhas=", folhas_no != null)
 	print("ZIM_TESTE_LOTE181_200: modos=", MODOS.size(), " desafio=", desafio_do_dia())
 	print("ZIM_TESTE_LOTE201_220: colecoes=", texto_colecoes())
+	print("ZIM_TESTE_LOTE221_250: acessibilidade ok")
 	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()

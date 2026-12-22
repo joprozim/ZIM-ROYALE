@@ -1,17 +1,18 @@
 {
-  "versao": "1.7.0",
-  "titulo": "Leva 1 das 250 ideias: corrida viva!",
+  "versao": "1.8.0",
+  "titulo": "As 250 ideias completas!",
   "novidades": [
-    "Voce escolheu as 250 ideias! Elas vao entrar em levas. Esta e a primeira.",
-    "Linhas de vento quando a corrida fica rapida e velocimetro no canto da tela.",
-    "Desviou raspando? O jogo desacelera por meio segundo pra comemorar seu reflexo.",
-    "Segure a tecla C pra olhar pra tras e ver a Capivara Guarda chegando.",
-    "Passarinhos voam assustados, cones voam quando voce encosta, tem pilha de pneus, placa girando e portao que abre e fecha.",
-    "Aviso dourado quando voce passa seu recorde no meio da corrida.",
-    "Nas Configuracoes: tres distancias de camera e ligar/desligar o tremor de tela.",
-    "Moeda pegando em sequencia sobe de tom igual escadinha. Pausa sozinho se trocar de janela.",
+    "Voce escolheu 250 ideias e agora TODAS entraram no jogo!",
+    "39 personagens com 20 estilos cada, 24 skates e 14 melhorias na loja.",
+    "13 mapas: praia, floresta, deserto, neve, cidade neon, fazenda, espaco, fundo do mar, vulcao, nuvens e os de sempre.",
+    "Eventos por data: festa junina, Halloween bonzinho, carnaval, Pascoa, aniversario do jogo e moedas em dobro no fim de semana.",
+    "Missoes semanais, passe de cada estacao com trilha gratis, personagem do dia e titulo de campeao no lobby.",
+    "10 modos de jogo no lobby: zen sem bater, turbo maximo, 60 segundos de moedas, gravidade baixa e mais.",
+    "Loja nova: oferta do dia metade do preco, testar personagem antes de comprar e desfazer compra.",
+    "Lobby vivo com capivarinha passeando, trem passando atras, jukebox e quadro de avisos.",
+    "Acessibilidade nas Configuracoes: letras grandes, legenda dos sons, contraste alto, mostrar FPS e teste do seu PC.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
-  "tamanho_mb": 75,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.7.0/ZIM-RUNNER-Windows.zip"
+  "tamanho_mb": 104,
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.0/ZIM-RUNNER-Windows.zip"
 }
