@@ -97,6 +97,16 @@ var PRANCHAS = [
 	{"nome": "Skate Capivara", "preco": 1200, "cor": Color(0.55, 0.38, 0.22), "acento": Color(0.35, 0.75, 0.4), "desenho": "capivara"},
 	{"nome": "Skate do Noel", "preco": 1000, "cor": Color(0.85, 0.12, 0.18), "acento": Color(0.12, 0.55, 0.3), "desenho": "natal"},
 	{"nome": "Skate Arco-Iris", "preco": 1800, "cor": Color(0.6, 0.3, 0.95), "acento": Color(1, 0.85, 0.2), "desenho": "arcoiris"},
+	{"nome": "Skate Praia", "preco": 650, "cor": Color(0.98, 0.8, 0.35), "acento": Color(0.15, 0.7, 0.9), "desenho": "gelo"},
+	{"nome": "Skate Inverno", "preco": 750, "cor": Color(0.85, 0.92, 1), "acento": Color(0.85, 0.2, 0.3), "desenho": "natal"},
+	{"nome": "Skate Junino", "preco": 850, "cor": Color(0.9, 0.45, 0.15), "acento": Color(0.98, 0.85, 0.25), "desenho": "grafite"},
+	{"nome": "Skate Carnaval", "preco": 1100, "cor": Color(0.95, 0.3, 0.7), "acento": Color(0.25, 0.9, 0.55), "desenho": "arcoiris"},
+	{"nome": "Skate Heroi", "preco": 1400, "cor": Color(0.15, 0.35, 0.9), "acento": Color(0.9, 0.2, 0.25), "desenho": "estrela"},
+	{"nome": "Skate Pijama", "preco": 600, "cor": Color(0.55, 0.65, 0.95), "acento": Color(0.98, 0.9, 0.5), "desenho": "gelo"},
+	{"nome": "Skate Futebol", "preco": 950, "cor": Color(0.2, 0.75, 0.35), "acento": Color(1, 1, 1), "desenho": "capivara"},
+	{"nome": "Skate Fantasma", "preco": 1600, "cor": Color(0.9, 0.92, 0.98), "acento": Color(0.55, 0.4, 0.95), "desenho": "grafite"},
+	{"nome": "Skate Ouro Rosa", "preco": 2200, "cor": Color(0.98, 0.65, 0.6), "acento": Color(1, 0.9, 0.75), "desenho": "estrela"},
+	{"nome": "Skate Galaxia", "preco": 2600, "cor": Color(0.12, 0.1, 0.35), "acento": Color(0.85, 0.5, 1), "desenho": "arcoiris"},
 ]
 var pranchas_compradas = [true, false, false, false, false, false, false, false]
 var prancha_atual = -1 # -1 = nenhuma equipada
@@ -337,6 +347,16 @@ func montar_personagens():
 		{"nome": "Capitao Raio Heroi", "curto": "Raio", "preco": 7500, "raridade": "Lendario", "modelo": "res://modelos/personagens/heroi.glb", "camisa": Color(0.12,0.35,0.9), "calca": Color(0.85,0.15,0.2), "bone": Color(0.85,0.15,0.2), "mochila": Color(0.98,0.8,0.16), "pele": Color(0.78,0.5,0.32), "cabelo": Color(0.12,0.07,0.05), "tenis": Color(0.85,0.15,0.2), "acento": Color(0.98,0.8,0.16)},
 		{"nome": "Bao Panda", "curto": "Bao", "preco": 1600, "raridade": "Raro", "modelo": "res://modelos/personagens/panda.glb", "camisa": Color(0.15,0.15,0.2), "calca": Color(0.15,0.15,0.2), "bone": Color(0.35,0.78,0.38), "mochila": Color(0.35,0.78,0.38), "pele": Color(0.97,0.96,0.94), "cabelo": Color(0.1,0.1,0.12), "tenis": Color(0.15,0.15,0.2), "acento": Color(0.35,0.78,0.38)},
 		{"nome": "Farao do Trilho", "curto": "Farao", "preco": 13000, "raridade": "Cromatico", "modelo": "res://modelos/personagens/farao.glb", "camisa": Color(0.96,0.92,0.85), "calca": Color(0.15,0.35,0.85), "bone": Color(0.15,0.35,0.85), "mochila": Color(0.98,0.8,0.16), "pele": Color(0.72,0.46,0.28), "cabelo": Color(0.1,0.06,0.05), "tenis": Color(0.98,0.8,0.16), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Capivara Filhote", "curto": "Filhote", "preco": 6500, "raridade": "Lendario", "modelo": "res://modelos/personagens/capivara_filhote.glb", "camisa": Color(0.98,0.65,0.8), "calca": Color(0.55,0.8,0.95), "bone": Color(0.98,0.85,0.3), "mochila": Color(0.5,0.9,0.6), "pele": Color(0.62,0.44,0.28), "cabelo": Color(0.62,0.44,0.28), "tenis": Color(0.98,0.5,0.65), "acento": Color(0.98,0.85,0.3)},
+		{"nome": "Vovo do Trico", "curto": "Vovo", "preco": 700, "raridade": "Comum", "modelo": "res://modelos/personagens/vovo.glb", "camisa": Color(0.75,0.45,0.85), "calca": Color(0.45,0.3,0.6), "bone": Color(0.92,0.92,0.94), "mochila": Color(0.95,0.55,0.7), "pele": Color(0.9,0.66,0.5), "cabelo": Color(0.92,0.92,0.94), "tenis": Color(0.5,0.35,0.65), "acento": Color(0.95,0.55,0.7)},
+		{"nome": "Robozinho de Lata", "curto": "Robozinho", "preco": 1100, "raridade": "Raro", "modelo": "res://modelos/personagens/robozinho.glb", "camisa": Color(0.85,0.55,0.3), "calca": Color(0.6,0.42,0.3), "bone": Color(0.3,0.85,0.9), "mochila": Color(0.98,0.8,0.2), "pele": Color(0.85,0.7,0.55), "cabelo": Color(0.4,0.3,0.22), "tenis": Color(0.3,0.85,0.9), "acento": Color(0.3,0.9,1)},
+		{"nome": "Capitao Pirata do Trem", "curto": "Pirata", "preco": 2900, "raridade": "Epico", "modelo": "res://modelos/personagens/pirata.glb", "camisa": Color(0.85,0.82,0.75), "calca": Color(0.25,0.2,0.3), "bone": Color(0.15,0.12,0.18), "mochila": Color(0.55,0.38,0.2), "pele": Color(0.8,0.55,0.38), "cabelo": Color(0.2,0.12,0.08), "tenis": Color(0.3,0.2,0.12), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Astronauta Perdido", "curto": "Astronauta", "preco": 5200, "raridade": "Mitico", "modelo": "res://modelos/personagens/astronauta.glb", "camisa": Color(0.95,0.6,0.15), "calca": Color(0.9,0.9,0.92), "bone": Color(0.9,0.92,0.95), "mochila": Color(0.3,0.6,0.95), "pele": Color(0.62,0.42,0.28), "cabelo": Color(0.12,0.07,0.05), "tenis": Color(0.55,0.58,0.65), "acento": Color(0.3,0.85,0.95)},
+		{"nome": "Chef do Vagao", "curto": "Chef", "preco": 1700, "raridade": "Super Raro", "modelo": "res://modelos/personagens/chef.glb", "camisa": Color(0.97,0.97,0.97), "calca": Color(0.2,0.2,0.28), "bone": Color(0.97,0.97,0.97), "mochila": Color(0.85,0.3,0.25), "pele": Color(0.72,0.48,0.32), "cabelo": Color(0.25,0.15,0.08), "tenis": Color(0.15,0.15,0.18), "acento": Color(0.85,0.3,0.25)},
+		{"nome": "Mumia Enrolada", "curto": "Mumia", "preco": 2300, "raridade": "Super Raro", "modelo": "res://modelos/personagens/mumia.glb", "camisa": Color(0.9,0.86,0.75), "calca": Color(0.82,0.78,0.66), "bone": Color(0.9,0.86,0.75), "mochila": Color(0.7,0.62,0.45), "pele": Color(0.85,0.8,0.68), "cabelo": Color(0.85,0.8,0.68), "tenis": Color(0.75,0.7,0.58), "acento": Color(0.98,0.8,0.16)},
+		{"nome": "Sereia de Patins", "curto": "Patins", "preco": 4400, "raridade": "Mitico", "modelo": "res://modelos/personagens/sereia_patins.glb", "camisa": Color(0.95,0.45,0.75), "calca": Color(0.3,0.8,0.85), "bone": Color(0.98,0.8,0.3), "mochila": Color(0.6,0.4,0.9), "pele": Color(0.5,0.32,0.2), "cabelo": Color(0.2,0.75,0.8), "tenis": Color(0.95,0.45,0.75), "acento": Color(0.98,0.8,0.3)},
+		{"nome": "Caipira da Quadrilha", "curto": "Caipira", "preco": 850, "raridade": "Comum", "modelo": "res://modelos/personagens/caipira.glb", "camisa": Color(0.85,0.3,0.25), "calca": Color(0.25,0.4,0.75), "bone": Color(0.9,0.78,0.45), "mochila": Color(0.5,0.75,0.35), "pele": Color(0.68,0.44,0.28), "cabelo": Color(0.3,0.18,0.08), "tenis": Color(0.45,0.3,0.18), "acento": Color(0.98,0.8,0.2)},
+		{"nome": "Dino Bebe de Pijama", "curto": "Dino", "preco": 12500, "raridade": "Cromatico", "modelo": "res://modelos/personagens/dino.glb", "camisa": Color(0.45,0.85,0.55), "calca": Color(0.55,0.75,0.95), "bone": Color(0.45,0.85,0.55), "mochila": Color(0.98,0.85,0.4), "pele": Color(0.6,0.9,0.62), "cabelo": Color(0.35,0.75,0.45), "tenis": Color(0.98,0.85,0.4), "acento": Color(0.98,0.85,0.4)},
 	]
 	# Cada personagem tem 2 estilos PROPRIOS (nome e cores dele):
 	# o neon usa o acento do personagem como cor principal e o de
@@ -357,6 +377,11 @@ func montar_personagens():
 		"Sir Trilho": ["Armadura Neon", "Cavaleiro Noel"], "Violeta": ["Magia Neon", "Bruxinha Noel"],
 		"Raio": ["Raio Neon", "Heroi Noel"], "Bao": ["Bambu Neon", "Panda Noel"],
 		"Farao": ["Ouro Neon", "Farao de Natal"],
+		"Filhote": ["Filhote Neon", "Filhote Noel"], "Vovo": ["Trico Neon", "Vovo Noel"],
+		"Robozinho": ["Lata Neon", "Robozinho Noel"], "Pirata": ["Tesouro Neon", "Pirata Noel"],
+		"Astronauta": ["Foguete Neon", "Astronauta Noel"], "Chef": ["Cozinha Neon", "Chef Noel"],
+		"Mumia": ["Piramide Neon", "Mumia Noel"], "Patins": ["Patins Neon", "Sereia Noel"],
+		"Caipira": ["Quadrilha Neon", "Caipira Noel"], "Dino": ["Dino Neon", "Dino Noel"],
 	}
 	PERSONAGENS = []
 	for b in bases:
@@ -366,6 +391,16 @@ func montar_personagens():
 			_estilo("Original", b, {}, 0),
 			_estilo(nomes[0], b, {"camisa": acento, "calca": b["camisa"].darkened(0.45), "bone": acento, "mochila": b["tenis"], "acento": Color(0.15,0.15,0.25), "tenis": acento, "cabelo": acento.lightened(0.15)}, 1),
 			_estilo(nomes[1], b, {"camisa": Color(0.85,0.12,0.15), "calca": Color(0.1,0.55,0.3), "bone": Color(0.85,0.12,0.15), "mochila": Color(0.99,0.8,0.2), "acento": Color(1,1,1), "tenis": Color(0.85,0.12,0.15)}, 2),
+			_estilo("Praia", b, {"camisa": Color(0.98,0.8,0.3), "calca": Color(0.15,0.7,0.9), "bone": Color(0.98,0.55,0.2), "mochila": Color(0.3,0.9,0.75), "acento": Color(0.95,0.4,0.6), "tenis": Color(0.98,0.8,0.3)}, 3),
+			_estilo("Inverno", b, {"camisa": Color(0.55,0.75,0.98), "calca": Color(0.25,0.35,0.7), "bone": Color(0.9,0.92,1), "mochila": Color(0.85,0.3,0.35), "acento": Color(1,1,1), "tenis": Color(0.85,0.3,0.35)}, 4),
+			_estilo("Festa Junina", b, {"camisa": Color(0.9,0.45,0.15), "calca": Color(0.25,0.4,0.8), "bone": Color(0.9,0.78,0.45), "mochila": Color(0.5,0.8,0.35), "acento": Color(0.98,0.85,0.25), "tenis": Color(0.5,0.35,0.2)}, 5),
+			_estilo("Carnaval", b, {"camisa": Color(0.95,0.3,0.7), "calca": Color(0.3,0.9,0.55), "bone": Color(0.98,0.85,0.2), "mochila": Color(0.25,0.7,0.98), "acento": Color(0.98,0.5,0.15), "tenis": Color(0.95,0.3,0.7)}, 6),
+			_estilo("Super-Heroi", b, {"camisa": Color(0.15,0.35,0.9), "calca": Color(0.85,0.15,0.2), "bone": Color(0.85,0.15,0.2), "mochila": Color(0.98,0.8,0.16), "acento": Color(0.98,0.8,0.16), "tenis": Color(0.85,0.15,0.2)}, 7),
+			_estilo("Pijama", b, {"camisa": Color(0.65,0.75,0.98), "calca": Color(0.55,0.65,0.95), "bone": Color(0.45,0.55,0.9), "mochila": Color(0.98,0.9,0.5), "acento": Color(0.98,0.9,0.5), "tenis": Color(0.95,0.8,0.85)}, 8),
+			_estilo("Esporte", b, {"camisa": Color(0.2,0.8,0.4), "calca": Color(0.95,0.95,0.95), "bone": Color(0.15,0.65,0.3), "mochila": Color(0.98,0.8,0.2), "acento": Color(1,1,1), "tenis": Color(0.2,0.8,0.4)}, 9),
+			_estilo("Fantasma", b, {"camisa": Color(0.94,0.95,0.99), "calca": Color(0.88,0.9,0.97), "bone": Color(0.94,0.95,0.99), "mochila": Color(0.7,0.75,0.9), "acento": Color(0.35,0.3,0.6), "tenis": Color(0.94,0.95,0.99), "pele": Color(0.94,0.95,0.99), "cabelo": Color(0.94,0.95,0.99)}, 10),
+			_estilo("Dourado", b, {"camisa": Color(0.99,0.8,0.2), "calca": Color(0.9,0.68,0.15), "bone": Color(0.99,0.85,0.3), "mochila": Color(0.85,0.6,0.1), "acento": Color(1,0.95,0.6), "tenis": Color(0.99,0.8,0.2), "cabelo": Color(0.99,0.85,0.3)}, 11),
+			_estilo("Arco-Iris", b, {"camisa": Color(0.95,0.35,0.6), "calca": Color(0.35,0.75,0.98), "bone": Color(0.98,0.85,0.25), "mochila": Color(0.5,0.9,0.5), "acento": Color(0.7,0.45,0.98), "tenis": Color(0.95,0.55,0.2), "cabelo": Color(0.95,0.4,0.75)}, 12),
 		]
 		PERSONAGENS.append({"nome": b["nome"], "curto": b["curto"], "preco": b["preco"], "raridade": b.get("raridade", "Comum"), "sazonal": b.get("sazonal", ""), "presente_natal": b.get("presente_natal", false), "modelo": b["modelo"], "estilos": estilos})
 	# Tela de personagens ordenada por raridade (Comum -> Eterno) e,
@@ -577,6 +612,9 @@ var linhas_vento = []
 var poeirinha = null
 var quase_batidas = 0
 var letras_corrida = 0
+var clima_corrida = "normal" # normal, chuva ou por_do_sol (ideias 15 e 16)
+var chuva_no = null
+var decor_chuva = []
 var altura_atual = 0.0 # altura do chao/teto sob o jogador neste frame
 var sol
 var jogador
@@ -1464,6 +1502,26 @@ func criar_mundo():
 	floco.material = mat(Color(1, 1, 1))
 	neve.mesh = floco
 	add_child(neve)
+	chuva_no = CPUParticles.new()
+	chuva_no.amount = 220
+	chuva_no.lifetime = 0.85
+	chuva_no.emission_shape = CPUParticles.EMISSION_SHAPE_BOX
+	chuva_no.emission_box_extents = Vector3(15, 1, 24)
+	chuva_no.direction = Vector3(0.12, -1, 0.18)
+	chuva_no.spread = 4.0
+	chuva_no.gravity = Vector3(0, -14, 0)
+	chuva_no.initial_velocity = 7.0
+	chuva_no.scale_amount = 0.05
+	chuva_no.translation = Vector3(0, 11, -14)
+	var gota = SphereMesh.new()
+	gota.radius = 0.035
+	gota.height = 0.22
+	gota.radial_segments = 5
+	gota.rings = 3
+	gota.material = mat(Color(0.65, 0.8, 1.0))
+	chuva_no.mesh = gota
+	chuva_no.emitting = false
+	add_child(chuva_no)
 	# Nuvens em bloco, simples e baratas.
 	for i in range(10):
 		var n = Spatial.new()
@@ -1587,6 +1645,7 @@ func criar_segmento(indice):
 		detalhe_cenario.append(ac)
 		var antena = cilindro(s, Vector3(lado_c * 11.5, 6.4 + float((indice * 7) % 5) * 1.6, -5.0), 0.035, 2.2, Color(0.3, 0.32, 0.38))
 		detalhe_cenario.append(antena)
+	criar_decor_cenario(s, indice)
 	criar_decor_natal(s, indice)
 	criar_decor_ano_novo(s, indice)
 	# Arvores redondas simples.
@@ -1598,6 +1657,102 @@ func criar_segmento(indice):
 		esfera_tex(s, Vector3(tx, 2.5, tz), 1.15, "grama", textura("grama"), Color(0.75, 1.0, 0.78), Vector3(1, 1.1, 1))
 		esfera_tex(s, Vector3(tx + 0.7, 2.0, tz + 0.3), 0.8, "grama", textura("grama"), Color(0.85, 1.05, 0.85))
 	return s
+
+func placa_texto(pai, pos, texto, cor_fundo, cor_texto, rot_y):
+	var placa = Spatial.new()
+	placa.translation = pos
+	placa.rotation_degrees.y = rot_y
+	pai.add_child(placa)
+	caixa(placa, Vector3.ZERO, Vector3(3.4, 1.0, 0.12), cor_fundo)
+	# Texto via Viewport+Sprite3D (Godot 3.3 nao tem Label3D).
+	var vp = Viewport.new()
+	vp.size = Vector2(640, 160)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = Viewport.UPDATE_ONCE
+	placa.add_child(vp)
+	var lbl = Label.new()
+	lbl.text = texto
+	lbl.align = Label.ALIGN_CENTER
+	lbl.valign = Label.VALIGN_CENTER
+	lbl.rect_size = Vector2(640, 160)
+	lbl.autowrap = true
+	lbl.add_font_override("font", fonte(44))
+	lbl.add_color_override("font_color", cor_texto)
+	lbl.add_color_override("font_outline_modulate", Color(0.05, 0.05, 0.12))
+	lbl.add_constant_override("outline_size", 8)
+	vp.add_child(lbl)
+	var spr = Sprite3D.new()
+	spr.texture = vp.get_texture()
+	spr.pixel_size = 0.0053
+	spr.translation = Vector3(0, 0, 0.09)
+	placa.add_child(spr)
+	return placa
+
+func criar_decor_cenario(s, indice):
+	# Ideias 11-14, 18-20: tunel, ponte, placas engracadas, grafite da
+	# temporada, cruzamento, escadaria e estacaozinha com nome.
+	var frases = ["CORRE QUE A CAPIVARA VEM!", "ZIM E O MELHOR", "NAO PICHE O TREM (SO O Z)", "MOEDA AQUI NAO FALTA", "DESVIA, PULA, ROLA!", "A CAPIVARA SO QUER UM ABRACO"]
+	var estacoes = ["Estacao Capivara", "Parada do Z", "Estacao Moeda Alta", "Parada do Apito", "Estacao Grafite", "Parada Trem Bom"]
+	if indice % 3 == 1:
+		var lado_p = -1 if indice % 2 == 0 else 1
+		placa_texto(s, Vector3(lado_p * 6.9, 2.7, -2.0), frases[indice % frases.size()], Color(0.12, 0.16, 0.4), Color(1, 0.9, 0.35), 90 if lado_p < 0 else -90)
+	if indice % 4 == 2:
+		placa_texto(s, Vector3(6.9, 3.4, 3.0), estacoes[indice % estacoes.size()], Color(0.08, 0.42, 0.28), Color(1, 1, 1), -90)
+		cilindro(s, Vector3(6.9, 1.5, 3.0), 0.09, 3.0, Color(0.3, 0.32, 0.38))
+	# Grafite da temporada no muro (cor muda com a temporada).
+	var cores_grafite = [Color(0.95, 0.35, 0.55), Color(0.25, 0.85, 0.9), Color(0.98, 0.75, 0.2), Color(0.55, 0.9, 0.4)]
+	var cor_g = cores_grafite[abs(hash(TEMPORADA["id"])) % cores_grafite.size()]
+	for lado_g in [-1, 1]:
+		caixa(s, Vector3(lado_g * 8.58, 1.15, 4.5), Vector3(0.1, 1.7, 4.6), cor_g.darkened(0.25))
+		caixa(s, Vector3(lado_g * 8.5, 1.15, 4.5), Vector3(0.08, 0.5, 3.6), cor_g)
+		esfera(s, Vector3(lado_g * 8.48, 1.55, 3.2), 0.34, Color(1, 1, 1), Vector3(0.25, 1, 1))
+	if indice % 9 == 4:
+		# Tunel curto: portal escuro sobre os trilhos.
+		for lado_t in [-1, 1]:
+			caixa(s, Vector3(lado_t * 5.4, 2.6, 0), Vector3(1.6, 5.2, 9.0), Color(0.32, 0.3, 0.38))
+		caixa(s, Vector3(0, 5.6, 0), Vector3(12.4, 1.5, 9.0), Color(0.38, 0.36, 0.44))
+		caixa(s, Vector3(0, 4.75, 0), Vector3(9.4, 0.35, 9.0), Color(0.16, 0.15, 0.22))
+		for i in range(4):
+			esfera(s, Vector3(0, 4.5, -3.6 + i * 2.4), 0.13, Color(1, 0.9, 0.5))
+		placa_texto(s, Vector3(0, 6.6, 4.6), "TUNEL DO Z", Color(0.15, 0.15, 0.3), Color(1, 0.9, 0.4), 0)
+	elif indice % 9 == 7:
+		# Ponte sobre o rio: agua dos lados, grade e barquinho.
+		for lado_r in [-1, 1]:
+			caixa(s, Vector3(lado_r * 13.5, -1.15, 0), Vector3(15, 0.3, SEG_LEN), Color(0.18, 0.55, 0.9))
+			caixa(s, Vector3(lado_r * 5.15, 0.75, 0), Vector3(0.14, 0.14, SEG_LEN), Color(0.75, 0.78, 0.85))
+			for fp in range(5):
+				caixa(s, Vector3(lado_r * 5.15, 0.4, -8.0 + fp * 4.0), Vector3(0.12, 0.8, 0.12), Color(0.6, 0.63, 0.7))
+		var barco = Spatial.new()
+		barco.translation = Vector3(-11.5, -0.75, 2.0)
+		s.add_child(barco)
+		caixa(barco, Vector3.ZERO, Vector3(2.6, 0.55, 1.1), Color(0.85, 0.4, 0.2))
+		caixa(barco, Vector3(-0.3, 0.55, 0), Vector3(1.1, 0.6, 0.85), Color(1, 1, 1))
+		cilindro(barco, Vector3(0.65, 1.1, 0), 0.05, 1.7, Color(0.45, 0.3, 0.18))
+	if indice % 6 == 3:
+		# Cruzamento com cancela, sino e carrinho esperando.
+		for lado_c in [-1, 1]:
+			cilindro(s, Vector3(lado_c * 5.3, 0.75, 6.0), 0.11, 1.5, Color(0.85, 0.85, 0.88))
+			var cancela = caixa(s, Vector3(lado_c * 3.4, 1.42, 6.0), Vector3(3.8, 0.16, 0.16), Color(0.92, 0.25, 0.2))
+			cancela.rotation_degrees.z = lado_c * 4
+			esfera(s, Vector3(lado_c * 5.3, 1.75, 6.0), 0.16, Color(1, 0.3, 0.25))
+		var carro = Spatial.new()
+		carro.translation = Vector3(-8.6, 0, 8.6)
+		s.add_child(carro)
+		caixa(carro, Vector3(0, 0.55, 0), Vector3(1.7, 0.6, 3.4), Color(0.25, 0.55, 0.9))
+		caixa(carro, Vector3(0, 1.05, -0.2), Vector3(1.5, 0.55, 1.8), Color(0.65, 0.85, 1.0))
+		for rz in [-1.15, 1.15]:
+			for rx in [-0.8, 0.8]:
+				cilindro(carro, Vector3(rx, 0.32, rz), 0.32, 0.18, Color(0.12, 0.12, 0.14), Vector3(0, 0, 90))
+	if indice % 5 == 2:
+		# Escadaria decorativa na lateral da estacao.
+		for i in range(6):
+			caixa(s, Vector3(7.6, 0.18 + i * 0.3, -5.5 + i * 0.62), Vector3(1.7, 0.36 + i * 0.3, 0.66), Color(0.72, 0.7, 0.75))
+		caixa(s, Vector3(7.6, 2.05, -1.4), Vector3(1.9, 0.22, 1.6), Color(0.6, 0.58, 0.65))
+	# Pocas da chuva (so aparecem quando esta chovendo).
+	for i in range(3):
+		var poca = cilindro(s, Vector3(-3.4 + i * 3.4, 0.02, -6.0 + i * 5.5), 0.85, 0.04, Color(0.35, 0.6, 0.95))
+		poca.visible = false
+		decor_chuva.append(poca)
 
 func _decor(no):
 	no.visible = tema_natal_ativo()
@@ -1789,6 +1944,27 @@ func criar_ceu_ano_novo():
 	fogos.mesh = faisca
 	fogos.emitting = false
 	add_child(fogos)
+
+func aplicar_clima():
+	if chuva_no:
+		chuva_no.emitting = clima_corrida == "chuva" and particulas_ligadas
+	for poca in decor_chuva:
+		if is_instance_valid(poca):
+			poca.visible = clima_corrida == "chuva"
+	if env_ref and mapa_atual != "ano_novo":
+		if clima_corrida == "por_do_sol":
+			env_ref.background_color = Color(0.98, 0.55, 0.32)
+			env_ref.fog_color = Color(0.95, 0.62, 0.42)
+			env_ref.ambient_light_color = Color(1.0, 0.8, 0.62)
+		elif clima_corrida == "chuva":
+			env_ref.background_color = Color(0.45, 0.55, 0.68)
+			env_ref.fog_color = Color(0.55, 0.65, 0.78)
+			env_ref.ambient_light_color = Color(0.7, 0.78, 0.9)
+		else:
+			aplicar_mapa()
+			return
+	if sol:
+		sol.light_color = Color(1.0, 0.72, 0.45) if clima_corrida == "por_do_sol" else Color(1, 1, 1)
 
 func aplicar_mapa():
 	# Se o mapa salvo nao esta liberado hoje, volta para a cidade.
@@ -2073,6 +2249,116 @@ func _achar_pivo(raiz, nomes):
 			return no
 	return null
 
+func acessorio_personagem(curto):
+	# Acessorios dos personagens novos, presos nos pivos do corpo.
+	var cab = partes.get("cabeca")
+	var tron = partes.get("tronco")
+	if cab == null:
+		return
+	match curto:
+		"Filhote":
+			esfera(cab, Vector3(0, 0.42, 0.05), 0.13, Color(0.98, 0.5, 0.65), Vector3(1.5, 0.7, 0.7))
+		"Vovo":
+			esfera(cab, Vector3(0, 0.34, -0.22), 0.17, Color(0.92, 0.92, 0.94))
+			for lado in [-0.16, 0.16]:
+				cilindro(cab, Vector3(lado, 0.05, 0.34), 0.11, 0.03, Color(0.25, 0.25, 0.35), Vector3(90, 0, 0))
+			if tron:
+				esfera(tron, Vector3(0.3, -0.25, 0.3), 0.14, Color(0.95, 0.55, 0.7))
+		"Robozinho":
+			cilindro(cab, Vector3(0, 0.52, 0), 0.025, 0.42, Color(0.5, 0.53, 0.6))
+			esfera(cab, Vector3(0, 0.76, 0), 0.08, Color(0.3, 0.9, 1))
+		"Pirata":
+			cilindro(cab, Vector3(0, 0.3, 0), 0.42, 0.07, Color(0.15, 0.12, 0.18))
+			esfera(cab, Vector3(0, 0.36, 0), 0.3, Color(0.15, 0.12, 0.18), Vector3(1.25, 0.65, 1))
+			esfera(cab, Vector3(0.16, 0.06, 0.33), 0.1, Color(0.08, 0.08, 0.1), Vector3(1, 1, 0.4))
+			esfera(cab, Vector3(0, 0.4, 0.3), 0.09, Color(1, 1, 1))
+		"Astronauta":
+			var capacete = esfera(cab, Vector3(0, 0.08, 0), 0.44, Color(0.75, 0.9, 1.0))
+			capacete.material_override = mat_bolha()
+			if tron:
+				caixa(tron, Vector3(0, 0.05, -0.34), Vector3(0.52, 0.72, 0.26), Color(0.92, 0.94, 0.98))
+				esfera(tron, Vector3(-0.14, 0.22, -0.5), 0.07, Color(0.9, 0.25, 0.2))
+				esfera(tron, Vector3(0.14, 0.22, -0.5), 0.07, Color(0.25, 0.85, 0.4))
+		"Chef":
+			cilindro(cab, Vector3(0, 0.42, 0), 0.3, 0.42, Color(0.97, 0.97, 0.97))
+			esfera(cab, Vector3(0, 0.68, 0), 0.32, Color(0.97, 0.97, 0.97), Vector3(1.15, 0.75, 1.15))
+			var mao = partes.get("cotovelo_dir")
+			if mao:
+				cilindro(mao, Vector3(0.1, -0.42, 0.12), 0.24, 0.05, Color(0.2, 0.2, 0.24))
+				esfera(mao, Vector3(0.1, -0.36, 0.12), 0.1, Color(1, 0.85, 0.3), Vector3(1, 0.55, 1))
+		"Mumia":
+			for i in range(3):
+				var faixa = caixa(cab, Vector3(0, 0.22 - i * 0.17, 0), Vector3(0.62, 0.11, 0.62), Color(0.9, 0.86, 0.75))
+				faixa.rotation_degrees.z = -12 + i * 10
+			if tron:
+				var solta = caixa(tron, Vector3(0.42, -0.5, -0.15), Vector3(0.16, 0.85, 0.04), Color(0.9, 0.86, 0.75))
+				solta.rotation_degrees.z = 18
+		"Patins":
+			esfera(cab, Vector3(0, 0.4, 0.12), 0.12, Color(0.98, 0.55, 0.25), Vector3(1.4, 0.8, 0.7))
+			for pe in ["joelho_esq", "joelho_dir"]:
+				var pivo_pe = partes.get(pe)
+				if pivo_pe:
+					for rz in [-0.14, 0.14]:
+						cilindro(pivo_pe, Vector3(0, -0.62, rz), 0.09, 0.06, Color(0.95, 0.45, 0.75), Vector3(0, 0, 90))
+		"Caipira":
+			cilindro(cab, Vector3(0, 0.3, 0), 0.5, 0.06, Color(0.9, 0.78, 0.45))
+			cilindro2(cab, Vector3(0, 0.46, 0), 0.2, 0.3, 0.3, Color(0.85, 0.72, 0.4))
+		"Dino":
+			for i in range(3):
+				var espinho = caixa(cab, Vector3(0, 0.42 - i * 0.05, -0.05 - i * 0.16), Vector3(0.07, 0.24, 0.16), Color(0.98, 0.85, 0.4))
+				espinho.rotation_degrees.x = -18
+			if tron:
+				var cauda = cilindro2(tron, Vector3(0, -0.55, -0.62), 0.05, 0.24, 0.95, Color(0.45, 0.85, 0.55), Vector3(72, 0, 0))
+
+func acessorio_estilo(idx):
+	var cab = partes.get("cabeca")
+	var tron = partes.get("tronco")
+	if cab == null:
+		return
+	match idx:
+		3: # Praia: oculos de sol e boia
+			caixa(cab, Vector3(0, 0.08, 0.36), Vector3(0.52, 0.16, 0.06), Color(0.1, 0.1, 0.16))
+			if tron:
+				cilindro(tron, Vector3(0, -0.35, 0), 0.46, 0.24, Color(0.95, 0.45, 0.3))
+		4: # Inverno: gorro e cachecol
+			esfera(cab, Vector3(0, 0.3, 0), 0.36, Color(0.55, 0.75, 0.98), Vector3(1, 0.8, 1))
+			esfera(cab, Vector3(0, 0.62, 0), 0.13, Color(1, 1, 1))
+			if tron:
+				cilindro(tron, Vector3(0, 0.32, 0), 0.3, 0.2, Color(0.85, 0.3, 0.35))
+		5: # Festa Junina: chapeu de palha
+			cilindro(cab, Vector3(0, 0.3, 0), 0.52, 0.06, Color(0.9, 0.78, 0.45))
+			cilindro2(cab, Vector3(0, 0.46, 0), 0.2, 0.32, 0.3, Color(0.85, 0.72, 0.4))
+		6: # Carnaval: mascara e penas
+			caixa(cab, Vector3(0, 0.1, 0.36), Vector3(0.54, 0.2, 0.06), Color(0.98, 0.85, 0.2))
+			for i in range(3):
+				var pena = caixa(cab, Vector3(-0.2 + i * 0.2, 0.62, -0.05), Vector3(0.09, 0.5, 0.04), [Color(0.95, 0.3, 0.7), Color(0.3, 0.9, 0.55), Color(0.25, 0.7, 0.98)][i])
+				pena.rotation_degrees.z = -18 + i * 18
+		7: # Super-Heroi: capa e mascara
+			caixa(cab, Vector3(0, 0.1, 0.36), Vector3(0.54, 0.18, 0.06), Color(0.85, 0.15, 0.2))
+			if tron:
+				var capa = caixa(tron, Vector3(0, -0.35, -0.42), Vector3(0.72, 1.15, 0.06), Color(0.85, 0.15, 0.2))
+				capa.rotation_degrees.x = 10
+		8: # Pijama: gorro de dormir
+			var gorro = cilindro2(cab, Vector3(0.08, 0.48, -0.05), 0.05, 0.3, 0.55, Color(0.45, 0.55, 0.9))
+			gorro.rotation_degrees.z = 28
+			esfera(cab, Vector3(0.3, 0.68, -0.05), 0.1, Color(0.98, 0.9, 0.5))
+		9: # Esporte: faixa na testa
+			cilindro(cab, Vector3(0, 0.24, 0), 0.37, 0.16, Color(0.2, 0.8, 0.4))
+		10: # Fantasma: lencol
+			esfera(cab, Vector3(0, 0.16, -0.04), 0.46, Color(0.94, 0.95, 0.99), Vector3(1, 1.05, 1))
+			esfera(cab, Vector3(-0.15, 0.12, 0.4), 0.07, Color(0.15, 0.12, 0.25))
+			esfera(cab, Vector3(0.15, 0.12, 0.4), 0.07, Color(0.15, 0.12, 0.25))
+		11: # Dourado: coroa
+			cilindro(cab, Vector3(0, 0.44, 0), 0.3, 0.2, Color(0.99, 0.8, 0.2))
+			for i in range(5):
+				var ang = float(i) / 5.0 * TAU
+				esfera(cab, Vector3(cos(ang) * 0.3, 0.6, sin(ang) * 0.3), 0.07, Color(1, 0.9, 0.4))
+		12: # Arco-Iris: peruca colorida
+			var cores = [Color(0.95, 0.35, 0.4), Color(0.98, 0.7, 0.2), Color(0.98, 0.9, 0.3), Color(0.4, 0.9, 0.5), Color(0.35, 0.7, 0.98), Color(0.7, 0.45, 0.98)]
+			for i in range(6):
+				var ang = float(i) / 6.0 * TAU
+				esfera(cab, Vector3(cos(ang) * 0.3, 0.34, sin(ang) * 0.3), 0.17, cores[i])
+
 func criar_personagem(skin):
 	# Modelo proprio do personagem/estilo; se o arquivo ainda nao
 	# existir ou nao carregar, cai para o modelo antigo em vez de
@@ -2110,6 +2396,8 @@ func criar_personagem(skin):
 			pivo.name = chave + "_reserva"
 			raiz.add_child(pivo)
 		partes[chave] = pivo
+	acessorio_personagem(skin.get("curto", ""))
+	acessorio_estilo(int(skin.get("estilo_idx", 0)))
 	# Lata de spray na mao direita (aparece no lobby pichando o vagao).
 	spray_no = Spatial.new()
 	spray_no.name = "Spray"
@@ -2477,7 +2765,7 @@ func criar_barreira_alta(lane, z):
 		esfera(item["no"], Vector3(lado, 2.18, 0), 0.09, Color(1, 0.35, 0.3))
 	return item
 
-func criar_trem(lane, z, comp, vindo):
+func criar_trem(lane, z, comp, vindo, variante = ""):
 	var tipo = "trem_vindo" if vindo else "trem"
 	var item = novo_item(tipo, lane, z, comp)
 	if vindo:
@@ -2520,6 +2808,26 @@ func criar_trem(lane, z, comp, vindo):
 			cilindro_tex(no, Vector3(lado, 0.34, rz + 0.55), 0.34, 0.16, "metal", textura("metal"), Color(0.32, 0.32, 0.38), Vector3(0, 0, 90))
 			cilindro(no, Vector3(lado * 1.14, 0.34, rz - 0.55), 0.13, 0.18, Color(0.55, 0.58, 0.65), Vector3(0, 0, 90))
 			cilindro(no, Vector3(lado * 1.14, 0.34, rz + 0.55), 0.13, 0.18, Color(0.55, 0.58, 0.65), Vector3(0, 0, 90))
+	if variante == "cargueiro":
+		# Caixas empilhadas no teto do vagao de carga.
+		for i in range(4):
+			var cz = -comp / 2.0 + 2.2 + i * (comp - 4.0) / 3.0
+			caixa_tex(no, Vector3(-0.42, 3.45, cz), Vector3(0.85, 0.8, 1.5), "madeira", textura("madeira"), Color(1, 0.92, 0.8))
+			caixa(no, Vector3(0.45, 3.38, cz + 0.3), Vector3(0.8, 0.66, 1.2), cores[(i + 1) % cores.size()])
+	elif variante == "aberto":
+		# Vagao aberto: da pra correr POR DENTRO pegando as moedas.
+		item["aberto"] = true
+		for lado_a in [-0.95, 0.95]:
+			caixa(no, Vector3(lado_a, 1.5, 0), Vector3(0.14, 2.2, comp - 0.6), cor.darkened(0.12))
+		caixa(no, Vector3(0, 0.62, 0), Vector3(1.9, 0.18, comp - 0.6), Color(0.45, 0.32, 0.2))
+		for i in range(5):
+			esfera(no, Vector3(-0.5 + (i % 2) * 1.0, 3.25, -comp / 2.0 + 2.0 + i * (comp - 4.0) / 4.0), 0.16, Color(1, 0.85, 0.25))
+	elif variante == "tanque":
+		# Vagao tanque redondao por cima do corpo.
+		cilindro(no, Vector3(0, 2.55, 0), 1.02, comp - 1.6, Color(0.82, 0.85, 0.9), Vector3(90, 0, 0))
+		for i in range(3):
+			cilindro(no, Vector3(0, 3.62, -comp / 4.0 + i * comp / 4.0), 0.3, 0.35, Color(0.45, 0.48, 0.55))
+		caixa(no, Vector3(0, 2.55, comp / 2.0 - 0.75), Vector3(1.7, 0.5, 0.14), Color(0.98, 0.6, 0.12))
 	# Ar-condicionado no teto, faixa lateral e letreiro da frente.
 	caixa_tex(no, Vector3(-0.68, 3.14, -comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
 	caixa_tex(no, Vector3(0.68, 3.14, comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
@@ -2541,6 +2849,18 @@ func criar_pilha_pneus(lane, z):
 	for i in range(3):
 		cilindro(item["no"], Vector3(0, 0.22 + i * 0.34, 0), 0.52, 0.3, Color(0.13, 0.13, 0.16))
 		cilindro(item["no"], Vector3(0, 0.22 + i * 0.34, 0), 0.26, 0.32, Color(0.55, 0.58, 0.65))
+	return item
+
+func criar_tabuas(lane, z):
+	var item = novo_item("baixa", lane, z, 1.0, "tabuas")
+	if item["pool"]:
+		return item
+	caixa(item["no"], Vector3(0, 0.06, 0), Vector3(1.9, 0.1, 1.5), Color(0.1, 0.08, 0.07))
+	for i in range(3):
+		var tabua = caixa_tex(item["no"], Vector3(-0.55 + i * 0.55, 0.2 + (i % 2) * 0.07, 0), Vector3(0.42, 0.09, 1.9), "madeira", textura("madeira"), Color(1, 0.92, 0.8))
+		tabua.rotation_degrees.y = -7 + i * 7
+	caixa(item["no"], Vector3(0.75, 0.42, 0.55), Vector3(0.14, 0.7, 0.14), Color(0.5, 0.36, 0.22))
+	esfera(item["no"], Vector3(0.75, 0.85, 0.55), 0.11, Color(1, 0.75, 0.25))
 	return item
 
 func criar_cone_voa(lane, z):
@@ -2773,7 +3093,18 @@ func gerar_trecho(z):
 		var lane = rng.randi() % 3
 		criar_rampa(lane, z)
 		# Frente do trem encostada no topo da rampa (sem vao para cair dentro).
-		criar_trem(lane, z - 12.5, 18.0, false)
+		var variante_trem = ""
+		var rv = rng.randf()
+		if rv < 0.3:
+			variante_trem = "cargueiro"
+		elif rv < 0.5:
+			variante_trem = "tanque"
+		elif rv < 0.68:
+			variante_trem = "aberto"
+		criar_trem(lane, z - 12.5, 18.0, false, variante_trem)
+		if variante_trem == "aberto":
+			for i in range(7):
+				criar_moeda(lane, z - 6.0 - i * 2.0, 1.15)
 		for i in range(6):
 			criar_moeda(lane, z - 10.0 - i * 2.4, 3.9)
 		for i in range(5):
@@ -2783,7 +3114,7 @@ func gerar_trecho(z):
 	elif sorteio < 0.3 and distancia > 250:
 		# Trem vindo de frente numa trilha, moedas em outra.
 		var lane = rng.randi() % 3
-		criar_trem(lane, z - 25.0, 16.0, true)
+		criar_trem(lane, z - 25.0, 16.0, true, "tanque" if rng.randf() < 0.3 else "")
 		for i in range(6):
 			criar_moeda((lane + 2) % 3, z - i * 2.0)
 	elif sorteio < 0.42:
@@ -2802,8 +3133,10 @@ func gerar_trecho(z):
 				var r = rng.randf()
 				if r < 0.34:
 					var rb = rng.randf()
-					if rb < 0.3:
+					if rb < 0.18:
 						criar_pilha_pneus(lane, z)
+					elif rb < 0.3:
+						criar_tabuas(lane, z)
 					elif rb < 0.48:
 						criar_cone_voa(lane, z)
 						criar_cone_voa(lane, z - 1.4)
@@ -2880,6 +3213,11 @@ func iniciar_corrida():
 	no_teto = false
 	camera_y = 4.35
 	camera_x = pos_x * 0.35
+	var sorteio_clima = rng.randf()
+	clima_corrida = "chuva" if sorteio_clima < 0.22 else ("por_do_sol" if sorteio_clima < 0.42 else "normal")
+	if mapa_atual == "ano_novo":
+		clima_corrida = "normal"
+	aplicar_clima()
 	recorde_avisado = false
 	combo_moedas = 0
 	quase_batidas = 0
@@ -3526,13 +3864,8 @@ func _process(delta):
 		tremor_x = rng.randf_range(-0.07, 0.07)
 		tremor_y = rng.randf_range(-0.05, 0.05)
 	var inclina_curva = clamp((curva_x(-34.0) - curva_x(-6.0)) * 0.55, -4.5, 4.5)
-	if Input.is_key_pressed(KEY_C):
-		# Olhar pra tras rapidinho: ve a capivara chegando.
-		camera.translation = Vector3(pos_x, camera_y - 0.7, -dist_cam)
-		camera.rotation_degrees = Vector3(-12.0, 180.0, 0)
-	else:
-		camera.translation = Vector3(camera_x + tremor_x, camera_y + tremor_y, dist_cam)
-		camera.rotation_degrees = Vector3(-16.0 - (camera_y - 4.35) * 1.0, curva_yaw(-30.0) * 0.4, inclina_curva)
+	camera.translation = Vector3(camera_x + tremor_x, camera_y + tremor_y, dist_cam)
+	camera.rotation_degrees = Vector3(-16.0 - (camera_y - 4.35) * 1.0, curva_yaw(-30.0) * 0.4, inclina_curva)
 	# Linhas de vento + velocimetro + poeirinha (ideias 1, 9, 10)
 	var vento = velocidade > 16.5
 	for lv in linhas_vento:
@@ -3661,6 +3994,8 @@ func _process(delta):
 				# e batida limpa na lateral, nunca entrar dentro.
 				# No teto (pos_y alto) nao bate: passa de teto para teto.
 				var contato_x = abs(pos_x - LANE_X[item["trilha"]]) < 1.32
+				if item.get("aberto", false) and mesma and pos_y < 1.7 and trilha == item["trilha"]:
+					contato_x = false # por dentro, entrando pela frente e saindo atras
 				var protegido_rampa = (rampa_graca > 0.0 and pos_y > 0.3) or altura_rampa > 0.05
 				if contato_x and frente > -0.45 and tras < 0.45 and pos_y < 2.3 and not no_teto and not protegido_rampa:
 					item["feito"] = true
@@ -4232,6 +4567,7 @@ func trocar_personagem():
 	criar_prancha_visual()
 
 func criar_prancha_visual():
+	# Rastro colorido do skate equipado (ideias 51-60).
 	if prancha_no and is_instance_valid(prancha_no):
 		prancha_no.queue_free()
 	bolha_no = null
@@ -4242,6 +4578,23 @@ func criar_prancha_visual():
 	prancha_no = Spatial.new()
 	prancha_no.name = "Skate"
 	jogador.add_child(prancha_no)
+	var rastro = CPUParticles.new()
+	rastro.amount = 26
+	rastro.lifetime = 0.45
+	rastro.direction = Vector3(0, 0.35, 1)
+	rastro.spread = 14.0
+	rastro.gravity = Vector3(0, 0.6, 0)
+	rastro.initial_velocity = 2.6
+	rastro.scale_amount = 0.07
+	rastro.translation = Vector3(0, 0.12, 0.55)
+	var bolinha = SphereMesh.new()
+	bolinha.radius = 0.055
+	bolinha.height = 0.11
+	bolinha.radial_segments = 6
+	bolinha.rings = 4
+	bolinha.material = mat(dados["acento"])
+	rastro.mesh = bolinha
+	prancha_no.add_child(rastro)
 	# Shape em segmentos com kicktail/nose curvados para cima.
 	for i in range(9):
 		var t = float(i) / 8.0
@@ -4769,6 +5122,12 @@ func _on_historia():
 	_abrir_painel(historia_ui, "historia")
 
 func _voltar_lobby():
+	clima_corrida = "normal"
+	if chuva_no:
+		chuva_no.emitting = false
+	for poca in decor_chuva:
+		if is_instance_valid(poca):
+			poca.visible = false
 	estado = "menu"
 	personagens_ui.visible = false
 	passe_ui.visible = false
@@ -4966,7 +5325,13 @@ func estilo_liberado(p, e):
 	return e == 0 or estilos_desbloqueados.get(str(p) + "_" + str(e), false)
 
 func preco_estilo(e):
-	return 0 if e == 0 else (120 if e == 1 else 250)
+	if e == 0:
+		return 0
+	if e == 1:
+		return 120
+	if e == 2:
+		return 250
+	return 300 + (e - 3) * 60
 
 func texto_status_personagem(i):
 	# Linha de baixo do cartao, sempre separada do nome e da raridade.
@@ -5052,14 +5417,15 @@ func atualizar_tela_personagens():
 		btn_pagina_ant.modulate = Color(1, 1, 1) if pagina_personagens > 0 else Color(0.5, 0.5, 0.58)
 	if btn_pagina_prox:
 		btn_pagina_prox.modulate = Color(1, 1, 1) if pagina_personagens < total_paginas_personagens() - 1 else Color(0.5, 0.5, 0.58)
+	var total_estilos = dados["estilos"].size()
 	for i in range(3):
-		var nome_estilo = dados["estilos"][i]["estilo_nome"]
-		botoes_estilo[i].text = nome_estilo
-		if estilo_liberado(sel_personagem, i):
+		var idx_estilo = (sel_estilo + i - 1 + total_estilos) % total_estilos
+		botoes_estilo[i].text = ("< " if i == 0 else ("> " if i == 2 else "")) + dados["estilos"][idx_estilo]["estilo_nome"]
+		if estilo_liberado(sel_personagem, idx_estilo):
 			rotulos_estilo_status[i].text = "liberado"
 		else:
-			rotulos_estilo_status[i].text = formatar_numero(preco_estilo(i)) + " moedas"
-		botoes_estilo[i].modulate = Color(1.3, 1.3, 1.3) if i == sel_estilo else Color(0.8, 0.8, 0.9)
+			rotulos_estilo_status[i].text = formatar_numero(preco_estilo(idx_estilo)) + " moedas"
+		botoes_estilo[i].modulate = Color(1.3, 1.3, 1.3) if i == 1 else Color(0.8, 0.8, 0.9)
 	# Botao principal bem claro sobre o que vai acontecer.
 	if not personagens_comprados[sel_personagem]:
 		if dados.get("presente_natal", false):
@@ -5121,9 +5487,9 @@ func selecionar_estilo(i):
 	tocar("clique")
 	_preview_personagem()
 
-func _on_estilo_0(): selecionar_estilo(0)
-func _on_estilo_1(): selecionar_estilo(1)
-func _on_estilo_2(): selecionar_estilo(2)
+func _on_estilo_0(): selecionar_estilo((sel_estilo - 1 + 13) % 13)
+func _on_estilo_1(): selecionar_estilo(sel_estilo)
+func _on_estilo_2(): selecionar_estilo((sel_estilo + 1) % 13)
 
 func equipar_selecionado():
 	# Compra com moedas do jogo se precisar; nunca dinheiro real.
@@ -5977,7 +6343,7 @@ func carregar_save():
 			qualidade = clamp(int(d.get("qualidade", 0)), 0, 2)
 			# Migracao do save antigo (skins) para personagens.
 			personagem_atual = clamp(int(d.get("personagem_atual", d.get("skin_atual", 0))), 0, PERSONAGENS.size() - 1)
-			estilo_atual = clamp(int(d.get("estilo_atual", 0)), 0, 2)
+			estilo_atual = clamp(int(d.get("estilo_atual", 0)), 0, 12)
 			var comprados = d.get("personagens_comprados", d.get("skins_compradas", []))
 			if typeof(comprados) == TYPE_ARRAY:
 				for i in range(min(comprados.size(), personagens_comprados.size())):
@@ -6456,7 +6822,7 @@ func _teste_novidades():
 			visiveis_p3 += 1
 	var pagina3 = lbl_pagina_personagens.text
 	selecionar_personagem_slot(4)
-	var ultimo_ok = sel_personagem == ORDEM_PERSONAGENS[28] and lbl_personagem_nome.text == PERSONAGENS[ORDEM_PERSONAGENS[28]]["nome"]
+	var ultimo_ok = sel_personagem == ORDEM_PERSONAGENS[PERSONAGENS.size() - 1] and lbl_personagem_nome.text == PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["nome"]
 	selecionar_personagem(0)
 	print("ZIM_TESTE_CARTOES: cartoes_por_pagina=", cartoes_personagem.size(), " paginas=", total_paginas_personagens(), " cartoes_ok=", cartoes_ok, " dentro_da_tela=", dentro_ok, " pagina1=", pagina1, " primeiro=", nome_p1, "/", status_p1, " pagina2_primeiro=", nome_p2, " pagina3=", pagina3, " visiveis_p3=", visiveis_p3, " ultimo_selecionavel=", ultimo_ok, " equipar=", btn_equipar.text, " pedestal=", pedestal_preview.visible, " anel=", anel_preview.size())
 	_on_menu()
@@ -6571,5 +6937,19 @@ func _teste_novidades():
 	var combo_ok = combo_moedas >= 2
 	print("ZIM_TESTE_LEVA1: pneus=", tipos_leva1.has("baixa"), " cone=", tipos_leva1.has("cone_voa"), " portao=", tipos_leva1.has("alta"), " passaro=", tipos_leva1.has("passaro"), " camera_cfg=", cam_ok, " combo_moeda=", combo_ok, " simbolo=", SIMBOLO_RARIDADE.get("Eterno", "") != "", " velocimetro=", lbl_velocimetro != null)
 	limpar_itens()
-	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[28]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
+	clima_corrida = "chuva"
+	aplicar_clima()
+	var chuva_ok = chuva_no.emitting
+	clima_corrida = "por_do_sol"
+	aplicar_clima()
+	var sol_ok = env_ref.background_color.r > 0.9
+	clima_corrida = "normal"
+	aplicar_clima()
+	criar_trem(0, -60.0, 18.0, false, "cargueiro")
+	criar_trem(2, -85.0, 16.0, true, "tanque")
+	print("ZIM_TESTE_LOTE11_22: chuva=", chuva_ok, " por_do_sol=", sol_ok, " pocas=", decor_chuva.size(), " itens=", itens.size())
+	limpar_itens()
+	print("ZIM_TESTE_LOTE25_40: personagens=", PERSONAGENS.size(), " ultimo_ordem=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"])
+	print("ZIM_TESTE_LOTE41_60: estilos=", PERSONAGENS[0]["estilos"].size(), " skates=", PRANCHAS.size(), " preco_estilo12=", preco_estilo(12))
+	print("ZIM_TESTE_150: ordem_raridade=", ordem_ok, " primeiro=", PERSONAGENS[ORDEM_PERSONAGENS[0]]["curto"], " ultimo=", PERSONAGENS[ORDEM_PERSONAGENS[PERSONAGENS.size() - 1]]["curto"], " estilo_muda_cor=", cor_original != cor_neon, " cor_original=", cor_original, " cor_neon=", cor_neon, " visor_neon=", visor_ok, " estilo_zeca=", nome_estilo_zeca, " comprou=", comprou_capitao, " celebracao=", celebracao_ok, " celebracao_fechou=", celebracao_fechou, " curva=", curva_ok, " curva_x_menos80=", stepify(curva_x(-80.0), 0.01), " horizonte_y_menos120=", stepify(curva_y(-120.0), 0.01), " jetpack_inclinado=", jetpack_ok, " lobby_sem_pilha=", lbl_lobby_palavra == null and lbl_mapa_lobby == null)
 	_on_menu()
