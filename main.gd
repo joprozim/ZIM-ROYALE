@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.7"
+const VERSAO_JOGO = "1.9.8"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -887,7 +887,7 @@ func _salpicos(img, quantidade, cores, tam_max, semente):
 
 func _fechar_textura(img):
 	var tex = ImageTexture.new()
-	tex.create_from_image(img, 7) # mipmaps + repetir + filtrar
+	tex.create_from_image(img, 15) # mipmaps + repetir + filtrar + anisotropico (textura nitida de longe)
 	return tex
 
 func textura(nome):
@@ -2202,6 +2202,34 @@ func criar_ceu_ano_novo():
 	fogos.emitting = false
 	add_child(fogos)
 
+func atualizar_ciclo_dia():
+	# Dia vai entardecendo aos pouquinhos ate ficar de noite, e volta.
+	# Ciclo a cada 6000 m. Mapas ja noturnos nao mudam.
+	if not env_ref or mapa_atual in ["ano_novo", "neon", "espaco", "fundo_mar"]:
+		return
+	if clima_corrida == "chuva":
+		return
+	var fase = fmod(distancia, 6000.0) / 6000.0
+	var dia = Color(0.35, 0.68, 0.95)
+	var tarde = Color(0.98, 0.55, 0.32)
+	var noite = Color(0.05, 0.07, 0.2)
+	var cor
+	if fase < 0.4:
+		cor = dia.linear_interpolate(tarde, fase / 0.4)
+	elif fase < 0.6:
+		cor = tarde.linear_interpolate(noite, (fase - 0.4) / 0.2)
+	elif fase < 0.85:
+		cor = noite
+	else:
+		cor = noite.linear_interpolate(dia, (fase - 0.85) / 0.15)
+	env_ref.background_color = cor
+	env_ref.fog_color = cor.linear_interpolate(Color(1, 1, 1), 0.25)
+	env_ref.ambient_light_energy = lerp(0.55, 0.32, clamp((fase - 0.4) / 0.2, 0.0, 1.0)) if fase < 0.85 else lerp(0.32, 0.55, (fase - 0.85) / 0.15)
+	if sol:
+		sol.light_energy = lerp(1.05, 0.35, clamp((fase - 0.4) / 0.2, 0.0, 1.0)) if fase < 0.85 else lerp(0.35, 1.05, (fase - 0.85) / 0.15)
+	if estrelas_noite:
+		estrelas_noite.visible = fase > 0.55 and fase < 0.9
+
 func aplicar_clima():
 	if chuva_no:
 		chuva_no.emitting = clima_corrida == "chuva" and particulas_ligadas
@@ -2357,6 +2385,8 @@ func escolher_mapa(mapa):
 	aplicar_mapa()
 	tocar("powerup")
 	salvar_save()
+	_voltar_lobby()
+	aplicar_mapa()
 	return true
 
 func _on_mapa_cidade(): escolher_mapa("cidade")
@@ -4344,6 +4374,7 @@ func _process(delta):
 		vel_y = -2.2 # planando de guarda-chuva
 		garantir_bolha()
 	distancia += velocidade * delta
+	atualizar_ciclo_dia()
 	pontos = int(distancia * 2.0 * multiplicador_atual()) + moedas * 10 * multiplicador_base()
 	# Deslize suave entre trilhas com inclinacao.
 	var alvo_x = LANE_X[trilha]
@@ -4419,8 +4450,8 @@ func _process(delta):
 	# sobe quando o jogador esta no teto do trem e volta ao descer,
 	# sem pular junto a cada pulinho.
 	var altura_ref = clamp(max(chao, min(pos_y, 4.2)), 0.0, 4.2)
-	var camera_alvo_y = 4.35 + altura_ref * 0.42
-	camera_y = lerp(camera_y, camera_alvo_y, min(1.0, delta * 2.6))
+	var camera_alvo_y = 4.35 + altura_ref * 0.68
+	camera_y = lerp(camera_y, camera_alvo_y, min(1.0, delta * 3.4))
 	camera_x = lerp(camera_x, pos_x * 0.35 + curva_x(-14.0) * 0.1, min(1.0, delta * 3.0))
 	var dist_cam = [5.8, 6.9, 8.2][camera_dist_idx]
 	var tremor_x = 0.0
@@ -5020,7 +5051,7 @@ func criar_ui():
 	lbl_resultado_detalhes.rect_size = Vector2(660, 96)
 	lbl_resultado_missoes = rotulo(fim_ui, "", 25, Vector2(548, 338), Color(0.8, 0.98, 0.85))
 	lbl_resultado_missoes.rect_size = Vector2(660, 104)
-	lbl_resultado_ranking = rotulo(fim_ui, "", 24, Vector2(548, 446), Color(0.85, 0.9, 1))
+	lbl_resultado_ranking = rotulo(fim_ui, "", 22, Vector2(548, 442), Color(0.85, 0.9, 1))
 	lbl_resultado_ranking.rect_size = Vector2(660, 104)
 	btn_continuar_chave = botao(fim_ui, "CONTINUAR (1 CHAVE)", Vector2(548, 548), Vector2(330, 58), Color(0.85, 0.55, 0.1), "_on_continuar_chave")
 	botao(fim_ui, "JOGAR DE NOVO", Vector2(894, 548), Vector2(302, 58), Color(0.15, 0.75, 0.35), "_on_jogar_de_novo")
@@ -5227,7 +5258,7 @@ func atualizar_resultados():
 	if mis.size() == 0:
 		lbl_resultado_missoes.text = "Missoes: jogue mais um pouquinho para progredir!"
 	else:
-		lbl_resultado_missoes.text = "Missoes progredidas:\n" + PoolStringArray(mis).join("\n")
+		lbl_resultado_missoes.text = "Missoes progredidas:\n" + PoolStringArray(mis.slice(0, 2)).join("\n")
 	# Ranking offline: os personagens do jogo competem com voce.
 	# Quando o ranking online chegar, ele substitui esta lista.
 	var tabela = [
@@ -5252,10 +5283,7 @@ func atualizar_resultados():
 			pos_voce = i + 1
 	if pos_voce > 5:
 		linhas.append(str(pos_voce) + ". VOCE - " + formatar_numero(int(recorde)) + " pts  <-- voce esta aqui!")
-	var grafico = ""
-	for item in ranking_local:
-		grafico += "█".repeat(max(1, int(item["pontos"] / 800))) + " " + str(item["pontos"]) + "\n"
-	lbl_resultado_ranking.text = PoolStringArray(linhas).join("\n") + "\nGrafico das ultimas corridas:\n" + grafico + "Recorde neste mapa: " + str(int(recorde_mapa.get(mapa_atual, 0))) + " | Com este personagem: " + str(int(recorde_personagem.get(PERSONAGENS[personagem_atual]["curto"], 0)))
+	lbl_resultado_ranking.text = PoolStringArray(linhas).join("\n")
 	btn_continuar_chave.text = "CONTINUAR (" + str(custo_revive()) + " CHAVE" + ("S" if custo_revive() > 1 else "") + ") - tem " + str(chaves)
 	btn_continuar_chave.modulate = Color(1, 1, 1) if chaves >= custo_revive() else Color(0.55, 0.55, 0.6)
 
@@ -5916,6 +5944,7 @@ func _voltar_lobby():
 		if is_instance_valid(poca):
 			poca.visible = false
 	estado = "menu"
+	if mapas_ui: mapas_ui.visible = false
 	personagens_ui.visible = false
 	passe_ui.visible = false
 	missoes_ui.visible = false

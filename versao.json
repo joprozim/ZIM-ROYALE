@@ -1,12 +1,14 @@
 {
-  "versao": "1.9.7",
-  "titulo": "Chuva de moedas no aniversario!",
+  "versao": "1.9.8",
+  "titulo": "Faxina e polida no jogo!",
   "novidades": [
-    "Dia 19 de dezembro e aniversario do jogo: chuva de moedas, cada moeda vale 5!",
-    "Passe conferido e funcionando.",
-    "Suas moedas, personagens, recorde e ajustes continuam salvos."
+    "Tela de fim de corrida arrumada, sem texto por cima dos botoes.",
+    "Botao de mapas arrumado: troca de mapa e fecha direitinho.",
+    "O dia vai entardecendo ate ficar de noite durante a corrida.",
+    "Camera sobe junto quando voce esta em cima do trem.",
+    "Texturas mais nitidas e cores mais vivas."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.7/ZIM-RUNNER-Windows.zip",
-  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.7/ZIM-RUNNER-Linux.tar.gz"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.8/ZIM-RUNNER-Windows.zip",
+  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.8/ZIM-RUNNER-Linux.tar.gz"
 }
