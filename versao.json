@@ -1,14 +1,11 @@
 {
-  "versao": "1.9.8",
-  "titulo": "Faxina e polida no jogo!",
+  "versao": "1.9.9",
+  "titulo": "Pequenos ajustes",
   "novidades": [
-    "Tela de fim de corrida arrumada, sem texto por cima dos botoes.",
-    "Botao de mapas arrumado: troca de mapa e fecha direitinho.",
-    "O dia vai entardecendo ate ficar de noite durante a corrida.",
-    "Camera sobe junto quando voce esta em cima do trem.",
-    "Texturas mais nitidas e cores mais vivas."
+    "Pequenos ajustes e melhorias de estabilidade.",
+    "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.8/ZIM-RUNNER-Windows.zip",
-  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.8/ZIM-RUNNER-Linux.tar.gz"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.9/ZIM-RUNNER-Windows.zip",
+  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.9/ZIM-RUNNER-Linux.tar.gz"
 }
