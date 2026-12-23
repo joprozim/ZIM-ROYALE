@@ -1,12 +1,11 @@
 {
-  "versao": "1.8.3",
-  "titulo": "Trens mais altos!",
+  "versao": "1.8.4",
+  "titulo": "Trem do lobby nao invade a corrida!",
   "novidades": [
-    "Os trens ficaram mais altos e imponentes, como voce pediu.",
-    "A rampa de subida tambem ficou mais alta e larga.",
-    "Moedas e estrela do teto acompanharam a nova altura.",
+    "Corrigido: o trem que passa atras do lobby nao aparece mais atravessando a pista durante a corrida.",
+    "Esse trem do lobby tambem ficou mais alto, combinando com os outros.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.3/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.4/ZIM-RUNNER-Windows.zip"
 }

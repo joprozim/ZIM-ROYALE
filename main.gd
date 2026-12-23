@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.8.3"
+const VERSAO_JOGO = "1.8.4"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -3558,6 +3558,9 @@ func limpar_itens():
 # ---------- Fluxo do jogo ----------
 func iniciar_corrida():
 	limpar_itens()
+	if trem_lobby_no and is_instance_valid(trem_lobby_no):
+		trem_lobby_no.queue_free()
+		trem_lobby_no = null
 	estado = "correndo"
 	trilha = 1
 	pos_x = 0.0
@@ -4168,10 +4171,10 @@ func _process(delta):
 			trem_lobby_no = Spatial.new()
 			trem_lobby_no.translation = Vector3(-26, 0, -7.5)
 			add_child(trem_lobby_no)
-			caixa(trem_lobby_no, Vector3(0, 1.6, 0), Vector3(14, 2.6, 2.4), Color(0.25, 0.55, 0.9))
-			caixa(trem_lobby_no, Vector3(0, 3.1, 0), Vector3(14.2, 0.4, 2.6), Color(0.85, 0.88, 0.92))
+			caixa(trem_lobby_no, Vector3(0, 1.95, 0), Vector3(14, 3.3, 2.4), Color(0.25, 0.55, 0.9))
+			caixa(trem_lobby_no, Vector3(0, 3.8, 0), Vector3(14.2, 0.4, 2.6), Color(0.85, 0.88, 0.92))
 			for i in range(6):
-				caixa(trem_lobby_no, Vector3(-5.5 + i * 2.2, 1.9, 1.22), Vector3(1.3, 0.9, 0.06), Color(0.85, 0.95, 1))
+				caixa(trem_lobby_no, Vector3(-5.5 + i * 2.2, 2.55, 1.22), Vector3(1.3, 1.0, 0.06), Color(0.85, 0.95, 1))
 			tocar("buzina")
 		if trem_lobby_no and is_instance_valid(trem_lobby_no):
 			trem_lobby_no.translation.x += delta * 11.0
