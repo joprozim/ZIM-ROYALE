@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.6"
+const VERSAO_JOGO = "1.9.7"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -2323,6 +2323,12 @@ func evento_atual(data = null):
 func moedas_em_dobro():
 	return evento_atual() in ["fim_semana", "criancas"]
 
+func aniversario_do_jogo():
+	# O ZIM RUNNER nasceu em 19 de dezembro. Nesse dia, chuva de moedas:
+	# cada moeda coletada vale 5.
+	var d = OS.get_date()
+	return int(d["day"]) == 19 and int(d["month"]) == 12
+
 func atualizar_botoes_mapa():
 	for mapa in botoes_mapa:
 		var b = botoes_mapa[mapa]
@@ -4503,7 +4509,7 @@ func _process(delta):
 				coletar = true
 			if coletar and not item["feito"]:
 				item["feito"] = true
-				moedas += 2 if moedas_em_dobro() else 1
+				moedas += 5 if aniversario_do_jogo() else (2 if moedas_em_dobro() else 1)
 				if evento_atual() != "":
 					moedas_evento += 1
 				tocar("moeda")

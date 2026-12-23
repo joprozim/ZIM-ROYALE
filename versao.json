@@ -1,12 +1,12 @@
 {
-  "versao": "1.9.6",
-  "titulo": "Ranking dos trilhos!",
+  "versao": "1.9.7",
+  "titulo": "Chuva de moedas no aniversario!",
   "novidades": [
-    "Novo ranking dos trilhos na tela de fim de corrida: voce contra os personagens do jogo.",
-    "Botoes de resolucao arrumados: a janela muda de tamanho na hora.",
+    "Dia 19 de dezembro e aniversario do jogo: chuva de moedas, cada moeda vale 5!",
+    "Passe conferido e funcionando.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.6/ZIM-RUNNER-Windows.zip",
-  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.6/ZIM-RUNNER-Linux.tar.gz"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.7/ZIM-RUNNER-Windows.zip",
+  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.7/ZIM-RUNNER-Linux.tar.gz"
 }
