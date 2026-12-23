@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.8.2"
+const VERSAO_JOGO = "1.8.3"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -3109,30 +3109,30 @@ func criar_trem(lane, z, comp, vindo, variante = ""):
 	var no = item["no"]
 	# Corpo do vagao (frente em +z local, virada para o jogador), com
 	# textura de lataria: paineis, grafite e ferrugem leve.
-	caixa_tex(no, Vector3(0, 1.55, 0), Vector3(2.0, 2.5, comp), "trem_" + cor.to_html(), textura_trem(cor), Color(1, 1, 1), Vector3(3, 1, 1))
-	caixa_tex(no, Vector3(0, 2.92, 0), Vector3(1.85, 0.28, comp - 0.3), "metal", textura("metal"), cor.darkened(0.15), Vector3(2, 6, 1))
+	caixa_tex(no, Vector3(0, 1.95, 0), Vector3(2.0, 3.3, comp), "trem_" + cor.to_html(), textura_trem(cor), Color(1, 1, 1), Vector3(3, 1, 1))
+	caixa_tex(no, Vector3(0, 3.72, 0), Vector3(1.85, 0.28, comp - 0.3), "metal", textura("metal"), cor.darkened(0.15), Vector3(2, 6, 1))
 	caixa(no, Vector3(0, 0.42, 0), Vector3(1.9, 0.5, comp - 0.4), Color(0.16, 0.16, 0.2))
 	# Frente: janela, farois e faixa.
-	caixa_tex(no, Vector3(0, 2.15, comp / 2.0 + 0.03), Vector3(1.55, 0.8, 0.08), "vidro", textura("vidro"))
-	caixa(no, Vector3(0, 1.25, comp / 2.0 + 0.03), Vector3(1.9, 0.35, 0.08), Color(1, 1, 1))
+	caixa_tex(no, Vector3(0, 2.85, comp / 2.0 + 0.03), Vector3(1.55, 1.0, 0.08), "vidro", textura("vidro"))
+	caixa(no, Vector3(0, 1.55, comp / 2.0 + 0.03), Vector3(1.9, 0.35, 0.08), Color(1, 1, 1))
 	for lado in [-0.62, 0.62]:
-		esfera(no, Vector3(lado, 0.85, comp / 2.0 + 0.08), 0.17, Color(1, 0.95, 0.55))
+		esfera(no, Vector3(lado, 1.0, comp / 2.0 + 0.08), 0.17, Color(1, 0.95, 0.55))
 	# Janelas laterais e rodas.
 	var n_jan = int(comp / 3.0)
 	for i in range(n_jan):
 		var jz = -comp / 2.0 + 2.0 + i * 3.0
 		for lado in [-1.02, 1.02]:
-			caixa_tex(no, Vector3(lado, 2.0, jz), Vector3(0.06, 0.75, 1.5), "vidro", textura("vidro"))
+			caixa_tex(no, Vector3(lado, 2.65, jz), Vector3(0.06, 0.95, 1.5), "vidro", textura("vidro"))
 	if natal:
-		caixa(no, Vector3(0, 3.12, 0), Vector3(1.9, 0.14, comp - 0.2), Color(0.97, 0.99, 1))
+		caixa(no, Vector3(0, 3.92, 0), Vector3(1.9, 0.14, comp - 0.2), Color(0.97, 0.99, 1))
 		for i in range(10):
 			var ang = float(i) / 10.0 * TAU
-			esfera(no, Vector3(cos(ang) * 0.5, 1.95 + sin(ang) * 0.5, comp / 2.0 + 0.12), 0.15, Color(0.12, 0.5, 0.25))
-		esfera(no, Vector3(0, 1.38, comp / 2.0 + 0.14), 0.16, Color(0.9, 0.15, 0.2), Vector3(1.3, 0.7, 0.7))
+			esfera(no, Vector3(cos(ang) * 0.5, 2.5 + sin(ang) * 0.5, comp / 2.0 + 0.12), 0.15, Color(0.12, 0.5, 0.25))
+		esfera(no, Vector3(0, 1.95, comp / 2.0 + 0.14), 0.16, Color(0.9, 0.15, 0.2), Vector3(1.3, 0.7, 0.7))
 		var cores_luz = [Color(1,0.25,0.25), Color(1,0.85,0.25), Color(0.3,0.95,0.45), Color(0.35,0.7,1)]
 		for i in range(int(comp / 1.6)):
 			for lado in [-1.04, 1.04]:
-				esfera(no, Vector3(lado, 2.72, -comp / 2.0 + 1.0 + i * 1.6), 0.09, cores_luz[i % cores_luz.size()])
+				esfera(no, Vector3(lado, 3.5, -comp / 2.0 + 1.0 + i * 1.6), 0.09, cores_luz[i % cores_luz.size()])
 	for rz in [-comp / 2.0 + 1.6, comp / 2.0 - 1.6]:
 		caixa(no, Vector3(0, 0.34, rz), Vector3(1.7, 0.4, 2.3), Color(0.18, 0.18, 0.24))
 		cilindro(no, Vector3(0, 0.34, rz - 0.55), 0.07, 1.5, Color(0.45, 0.48, 0.55), Vector3(0, 0, 90))
@@ -3146,34 +3146,34 @@ func criar_trem(lane, z, comp, vindo, variante = ""):
 		# Caixas empilhadas no teto do vagao de carga.
 		for i in range(4):
 			var cz = -comp / 2.0 + 2.2 + i * (comp - 4.0) / 3.0
-			caixa_tex(no, Vector3(-0.42, 3.45, cz), Vector3(0.85, 0.8, 1.5), "madeira", textura("madeira"), Color(1, 0.92, 0.8))
-			caixa(no, Vector3(0.45, 3.38, cz + 0.3), Vector3(0.8, 0.66, 1.2), cores[(i + 1) % cores.size()])
+			caixa_tex(no, Vector3(-0.42, 4.25, cz), Vector3(0.85, 0.8, 1.5), "madeira", textura("madeira"), Color(1, 0.92, 0.8))
+			caixa(no, Vector3(0.45, 4.18, cz + 0.3), Vector3(0.8, 0.66, 1.2), cores[(i + 1) % cores.size()])
 	elif variante == "aberto":
 		# Vagao aberto: da pra correr POR DENTRO pegando as moedas.
 		item["aberto"] = true
 		for lado_a in [-0.95, 0.95]:
-			caixa(no, Vector3(lado_a, 1.5, 0), Vector3(0.14, 2.2, comp - 0.6), cor.darkened(0.12))
+			caixa(no, Vector3(lado_a, 1.95, 0), Vector3(0.14, 3.0, comp - 0.6), cor.darkened(0.12))
 		caixa(no, Vector3(0, 0.62, 0), Vector3(1.9, 0.18, comp - 0.6), Color(0.45, 0.32, 0.2))
 		for i in range(5):
-			esfera(no, Vector3(-0.5 + (i % 2) * 1.0, 3.25, -comp / 2.0 + 2.0 + i * (comp - 4.0) / 4.0), 0.16, Color(1, 0.85, 0.25))
+			esfera(no, Vector3(-0.5 + (i % 2) * 1.0, 4.05, -comp / 2.0 + 2.0 + i * (comp - 4.0) / 4.0), 0.16, Color(1, 0.85, 0.25))
 	elif variante == "tanque":
 		# Vagao tanque redondao por cima do corpo.
-		cilindro(no, Vector3(0, 2.55, 0), 1.02, comp - 1.6, Color(0.82, 0.85, 0.9), Vector3(90, 0, 0))
+		cilindro(no, Vector3(0, 3.1, 0), 1.05, comp - 1.6, Color(0.82, 0.85, 0.9), Vector3(90, 0, 0))
 		for i in range(3):
-			cilindro(no, Vector3(0, 3.62, -comp / 4.0 + i * comp / 4.0), 0.3, 0.35, Color(0.45, 0.48, 0.55))
-		caixa(no, Vector3(0, 2.55, comp / 2.0 - 0.75), Vector3(1.7, 0.5, 0.14), Color(0.98, 0.6, 0.12))
+			cilindro(no, Vector3(0, 4.25, -comp / 4.0 + i * comp / 4.0), 0.3, 0.35, Color(0.45, 0.48, 0.55))
+		caixa(no, Vector3(0, 3.1, comp / 2.0 - 0.75), Vector3(1.7, 0.5, 0.14), Color(0.98, 0.6, 0.12))
 	# Ar-condicionado no teto, faixa lateral e letreiro da frente.
-	caixa_tex(no, Vector3(-0.68, 3.14, -comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
-	caixa_tex(no, Vector3(0.68, 3.14, comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
+	caixa_tex(no, Vector3(-0.68, 3.94, -comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
+	caixa_tex(no, Vector3(0.68, 3.94, comp / 4.0), Vector3(0.5, 0.18, 2.4), "metal", textura("metal"), Color(0.78, 0.81, 0.87))
 	for lado in [-1.02, 1.02]:
-		caixa(no, Vector3(lado, 1.02, 0), Vector3(0.05, 0.18, comp - 0.6), Color(1, 0.85, 0.25))
-	caixa(no, Vector3(0, 2.78, comp / 2.0 + 0.04), Vector3(1.25, 0.34, 0.08), Color(0.12, 0.14, 0.3))
+		caixa(no, Vector3(lado, 1.25, 0), Vector3(0.05, 0.18, comp - 0.6), Color(1, 0.85, 0.25))
+	caixa(no, Vector3(0, 3.55, comp / 2.0 + 0.04), Vector3(1.25, 0.34, 0.08), Color(0.12, 0.14, 0.3))
 	for i in range(4):
-		esfera(no, Vector3(-0.42 + i * 0.28, 2.78, comp / 2.0 + 0.1), 0.075, Color(1, 0.9, 0.4), Vector3(1, 1, 0.5))
-	caixa(no, Vector3(0, 2.15, comp / 2.0 + 0.09), Vector3(0.08, 0.8, 0.05), Color(0.25, 0.28, 0.36))
+		esfera(no, Vector3(-0.42 + i * 0.28, 3.55, comp / 2.0 + 0.1), 0.075, Color(1, 0.9, 0.4), Vector3(1, 1, 0.5))
+	caixa(no, Vector3(0, 2.85, comp / 2.0 + 0.09), Vector3(0.08, 1.0, 0.05), Color(0.25, 0.28, 0.36))
 	caixa(no, Vector3(0, 0.42, comp / 2.0 + 0.22), Vector3(0.34, 0.3, 0.5), Color(0.2, 0.2, 0.26))
 	for lado in [-0.62, 0.62]:
-		cilindro(no, Vector3(lado, 0.85, comp / 2.0 + 0.05), 0.21, 0.1, Color(0.25, 0.28, 0.36), Vector3(90, 0, 0))
+		cilindro(no, Vector3(lado, 1.0, comp / 2.0 + 0.05), 0.21, 0.1, Color(0.25, 0.28, 0.36), Vector3(90, 0, 0))
 	return item
 
 func criar_pilha_pneus(lane, z):
@@ -3236,13 +3236,13 @@ func criar_passarinhos(z):
 
 func criar_rampa(lane, z):
 	var item = novo_item("rampa", lane, z, 7.0)
-	# Rampa de madeira que sobe ate o teto do vagao (3.05).
+	# Rampa de madeira que sobe ate o teto do vagao (3.86).
 	for i in range(7):
-		var h = 0.45 + i * 0.43
-		caixa_tex(item["no"], Vector3(0, h / 2.0, 3.0 - i * 1.0), Vector3(1.8, h, 1.05), "madeira", textura("madeira"))
-		caixa_tex(item["no"], Vector3(0, h + 0.03, 3.0 - i * 1.0), Vector3(1.84, 0.07, 1.08), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
+		var h = 0.55 + i * 0.55
+		caixa_tex(item["no"], Vector3(0, h / 2.0, 3.0 - i * 1.0), Vector3(1.9, h, 1.05), "madeira", textura("madeira"))
+		caixa_tex(item["no"], Vector3(0, h + 0.03, 3.0 - i * 1.0), Vector3(1.94, 0.07, 1.08), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(2, 1, 1))
 	for lado in [-0.95, 0.95]:
-		caixa_tex(item["no"], Vector3(lado, 1.0, 0), Vector3(0.1, 0.12, 7.4), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(6, 1, 1)).rotation_degrees.x = -23
+		caixa_tex(item["no"], Vector3(lado, 1.35, 0), Vector3(0.1, 0.12, 7.8), "perigo", textura("perigo"), Color(1, 1, 1), Vector3(6, 1, 1)).rotation_degrees.x = -28
 	return item
 
 func criar_obstaculo_natal(lane, z, tipo):
@@ -3288,12 +3288,12 @@ func criar_powerup(lane, z, tipo):
 		esfera(item["no"], Vector3(0, 1.05, 0), 0.2, Color(0.2, 0.75, 0.95))
 	elif tipo == "estrela":
 		# Estrela secreta (geralmente no teto do trem): +1 multiplicador.
-		item["altura"] = 4.0
+		item["altura"] = 4.8
 		for i in range(5):
 			var ang = float(i) * TAU / 5.0
-			var ponta = caixa(item["no"], Vector3(sin(ang) * 0.3, 4.0 + cos(ang) * 0.3, 0), Vector3(0.2, 0.52, 0.14), Color(1, 0.82, 0.18))
+			var ponta = caixa(item["no"], Vector3(sin(ang) * 0.3, 4.8 + cos(ang) * 0.3, 0), Vector3(0.2, 0.52, 0.14), Color(1, 0.82, 0.18))
 			ponta.rotation_degrees.z = -rad2deg(ang)
-		esfera(item["no"], Vector3(0, 4.0, 0.05), 0.24, Color(1, 0.9, 0.35), Vector3(1, 1, 0.6))
+		esfera(item["no"], Vector3(0, 4.8, 0.05), 0.24, Color(1, 0.9, 0.35), Vector3(1, 1, 0.6))
 	elif tipo == "chave":
 		esfera(item["no"], Vector3(-0.22, 1.15, 0), 0.26, Color(0.99, 0.8, 0.15), Vector3(1, 1, 0.35))
 		caixa(item["no"], Vector3(0.18, 1.15, 0), Vector3(0.62, 0.13, 0.1), Color(0.99, 0.8, 0.15))
@@ -3475,7 +3475,7 @@ func gerar_trecho(z):
 			for i in range(7):
 				criar_moeda(lane, z - 6.0 - i * 2.0, 1.15)
 		for i in range(6):
-			criar_moeda(lane, z - 10.0 - i * 2.4, 3.9)
+			criar_moeda(lane, z - 10.0 - i * 2.4, 4.7)
 		for i in range(5):
 			criar_moeda((lane + 1) % 3, z - i * 2.0)
 		if rng.randf() < 0.45:
@@ -4029,7 +4029,7 @@ func altura_chao():
 	#   PC fraco) a graca da rampa mantem o apoio e impede a morte.
 	var h = 0.0
 	altura_rampa = 0.0
-	var em_altura_de_teto = no_teto or pos_y > 2.3 or rampa_graca > 0.0
+	var em_altura_de_teto = no_teto or pos_y > 2.9 or rampa_graca > 0.0
 	for item in itens:
 		var z = item["z"]
 		if item["tipo"] == "rampa":
@@ -4040,7 +4040,7 @@ func altura_chao():
 			# teto do trem ser solida mesmo com FPS baixo/frame longo.
 			if z > -4.6 and z < 5.6:
 				var t = clamp((z + 3.5) / 7.0, 0.0, 1.0)
-				var hr = t * 3.06
+				var hr = t * 3.86
 				altura_rampa = max(altura_rampa, hr)
 				if item["trilha"] == trilha:
 					h = max(h, hr)
@@ -4060,7 +4060,7 @@ func altura_chao():
 			if frente > -1.1 and tras < 0.8:
 				# Mesma trilha ou corpo sobre o vagao vizinho (teto->teto).
 				if item["trilha"] == trilha or abs(pos_x - LANE_X[item["trilha"]]) < 1.5:
-					h = max(h, 3.06)
+					h = max(h, 3.86)
 					no_teto = true
 	if h < 0.1 and pos_y < 1.0 and rampa_graca <= 0.0:
 		no_teto = false
@@ -4368,8 +4368,8 @@ func _process(delta):
 	# Camera atras acompanha a altura do chao/teto com suavidade:
 	# sobe quando o jogador esta no teto do trem e volta ao descer,
 	# sem pular junto a cada pulinho.
-	var altura_ref = clamp(max(chao, min(pos_y, 3.4)), 0.0, 3.4)
-	var camera_alvo_y = 4.35 + altura_ref * 0.5
+	var altura_ref = clamp(max(chao, min(pos_y, 4.2)), 0.0, 4.2)
+	var camera_alvo_y = 4.35 + altura_ref * 0.42
 	camera_y = lerp(camera_y, camera_alvo_y, min(1.0, delta * 2.6))
 	camera_x = lerp(camera_x, pos_x * 0.35 + curva_x(-14.0) * 0.1, min(1.0, delta * 3.0))
 	var dist_cam = [5.8, 6.9, 8.2][camera_dist_idx]
@@ -4539,7 +4539,7 @@ func _process(delta):
 				if item.get("aberto", false) and mesma and pos_y < 1.7 and trilha == item["trilha"]:
 					contato_x = false # por dentro, entrando pela frente e saindo atras
 				var protegido_rampa = (rampa_graca > 0.0 and pos_y > 0.3) or altura_rampa > 0.05
-				if contato_x and frente > -0.45 and tras < 0.45 and pos_y < 2.3 and not no_teto and not protegido_rampa:
+				if contato_x and frente > -0.45 and tras < 0.45 and pos_y < 2.9 and not no_teto and not protegido_rampa:
 					item["feito"] = true
 					bater("O trem te pegou!" if mesma else "Voce bateu na lateral do trem!")
 				if item["tipo"] == "trem_vindo" and not item.get("avisou", false) and z > -55.0:
@@ -7415,7 +7415,7 @@ func rodar_teste(delta):
 		iniciar_corrida()
 		criar_trem(1, 0.0, 30.0, false)
 		criar_trem(2, 0.0, 30.0, false)
-		pos_y = 3.06
+		pos_y = 3.86
 		no_teto = true
 		no_chao = true
 		trocar_trilha(1)
