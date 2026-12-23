@@ -1,13 +1,12 @@
 {
-  "versao": "1.9.5",
-  "titulo": "Correcoes e melhorias!",
+  "versao": "1.9.6",
+  "titulo": "Ranking dos trilhos!",
   "novidades": [
-    "Personagem de data especial fica invisivel na loja fora da data dele.",
-    "Atualizador do Linux arrumado: baixa, atualiza e reabre sozinho.",
-    "Correcoes e melhorias pequenas.",
+    "Novo ranking dos trilhos na tela de fim de corrida: voce contra os personagens do jogo.",
+    "Botoes de resolucao arrumados: a janela muda de tamanho na hora.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.5/ZIM-RUNNER-Windows.zip",
-  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.5/ZIM-RUNNER-Linux.tar.gz"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.6/ZIM-RUNNER-Windows.zip",
+  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.6/ZIM-RUNNER-Linux.tar.gz"
 }

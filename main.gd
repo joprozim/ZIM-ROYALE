@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.5"
+const VERSAO_JOGO = "1.9.6"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -2385,6 +2385,9 @@ func _on_tela_cheia():
 
 func escolher_resolucao(i):
 	resolucao_idx = int(clamp(i, 0, RESOLUCOES.size() - 1))
+	# Resolucao e da janela: se estava em tela cheia, sai dela para a
+	# janela mudar de tamanho na hora (senao o botao parece morto).
+	tela_cheia = false
 	aplicar_tela()
 	tocar("clique")
 	salvar_save()
@@ -5219,10 +5222,30 @@ func atualizar_resultados():
 		lbl_resultado_missoes.text = "Missoes: jogue mais um pouquinho para progredir!"
 	else:
 		lbl_resultado_missoes.text = "Missoes progredidas:\n" + PoolStringArray(mis).join("\n")
-	var linhas = ["Suas melhores corridas:"]
-	for i in range(ranking_local.size()):
-		var item = ranking_local[i]
-		linhas.append(str(i + 1) + ". " + formatar_numero(int(item["pontos"])) + " pts - " + str(item["personagem"]) + " (" + formatar_numero(int(item["distancia"])) + " m)")
+	# Ranking offline: os personagens do jogo competem com voce.
+	# Quando o ranking online chegar, ele substitui esta lista.
+	var tabela = [
+		{"nome": "Capivara Guarda", "pontos": 25000},
+		{"nome": "Rei do Trilho", "pontos": 18000},
+		{"nome": "Luna Astronauta", "pontos": 12000},
+		{"nome": "DJ Neon", "pontos": 8000},
+		{"nome": "Bia Grafiteira", "pontos": 5000},
+		{"nome": "Robo de Lata", "pontos": 3000},
+		{"nome": "Seu Ze Pipoqueiro", "pontos": 1500},
+		{"nome": "VOCE", "pontos": int(recorde)},
+	]
+	tabela.sort_custom(self, "_ordenar_ranking")
+	var linhas = ["Ranking dos trilhos (offline):"]
+	for i in range(min(5, tabela.size())):
+		var item = tabela[i]
+		var marca = "  <-- voce esta aqui!" if item["nome"] == "VOCE" else ""
+		linhas.append(str(i + 1) + ". " + str(item["nome"]) + " - " + formatar_numero(int(item["pontos"])) + " pts" + marca)
+	var pos_voce = 0
+	for i in range(tabela.size()):
+		if tabela[i]["nome"] == "VOCE":
+			pos_voce = i + 1
+	if pos_voce > 5:
+		linhas.append(str(pos_voce) + ". VOCE - " + formatar_numero(int(recorde)) + " pts  <-- voce esta aqui!")
 	var grafico = ""
 	for item in ranking_local:
 		grafico += "█".repeat(max(1, int(item["pontos"] / 800))) + " " + str(item["pontos"]) + "\n"
