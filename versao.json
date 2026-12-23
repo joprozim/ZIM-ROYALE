@@ -1,11 +1,13 @@
 {
-  "versao": "1.8.4",
-  "titulo": "Trem do lobby nao invade a corrida!",
+  "versao": "1.9.5",
+  "titulo": "Correcoes e melhorias!",
   "novidades": [
-    "Corrigido: o trem que passa atras do lobby nao aparece mais atravessando a pista durante a corrida.",
-    "Esse trem do lobby tambem ficou mais alto, combinando com os outros.",
+    "Personagem de data especial fica invisivel na loja fora da data dele.",
+    "Atualizador do Linux arrumado: baixa, atualiza e reabre sozinho.",
+    "Correcoes e melhorias pequenas.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.8.4/ZIM-RUNNER-Windows.zip"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.5/ZIM-RUNNER-Windows.zip",
+  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.5/ZIM-RUNNER-Linux.tar.gz"
 }
