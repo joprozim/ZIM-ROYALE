@@ -6,31 +6,43 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - name: Baixar Godot 3.3 e templates
+      - name: Baixar Godot 3.3 e template do iPhone
         run: |
-          curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_osx.universal.zip
+          set -e
+          curl -fL -o godot.zip https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_osx.universal.zip
           unzip -q godot.zip
-          curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_export_templates.tpz
+          curl -fL -o templates.tpz https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_export_templates.tpz
           mkdir -p "$HOME/Library/Application Support/Godot/templates/3.3.stable"
           unzip -q templates.tpz 'templates/iphone.zip' 'templates/version.txt'
-          cp templates/iphone.zip "$HOME/Library/Application Support/Godot/templates/3.3.stable/ios.zip"
-          cp templates/version.txt "$HOME/Library/Application Support/Godot/templates/3.3.stable/"
-      - name: Exportar projeto Xcode
+          cp templates/iphone.zip templates/version.txt "$HOME/Library/Application Support/Godot/templates/3.3.stable/"
+          ls -la "$HOME/Library/Application Support/Godot/templates/3.3.stable/"
+      - name: Importar o projeto e exportar para Xcode
         run: |
+          set -e
           mkdir -p build-ios
-          ./Godot.app/Contents/MacOS/Godot --path . --export-debug "iPhone" build-ios/ZIMRUNNER.xcodeproj || true
+          ./Godot.app/Contents/MacOS/Godot --path . --export-debug "iPhone" build-ios/ZIMRUNNER.xcodeproj
+          echo "=== arquivos gerados ==="
           ls -la build-ios
-      - name: Compilar sem assinatura e gerar IPA
+          test -d build-ios/ZIMRUNNER.xcodeproj
+      - name: Compilar sem assinatura e gerar o IPA
         run: |
+          set -e
           cd build-ios
-          xcodebuild -project ZIMRUNNER.xcodeproj -scheme ZIMRUNNER -configuration Debug -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath dd build
+          echo "=== schemes do projeto ==="
+          xcodebuild -list -project ZIMRUNNER.xcodeproj
+          SCHEME=$(xcodebuild -list -project ZIMRUNNER.xcodeproj | awk '/Schemes:/{flag=1;next} flag && NF{print $1; exit}')
+          echo "Scheme escolhido: $SCHEME"
+          xcodebuild -project ZIMRUNNER.xcodeproj -scheme "$SCHEME" -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -derivedDataPath dd build
           APP=$(find dd -name "*.app" -type d | head -1)
-          echo "APP=$APP"
+          echo "APP gerado: $APP"
+          test -n "$APP"
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -qry ZIM-RUNNER-iPhone.ipa Payload
           ls -lh ZIM-RUNNER-iPhone.ipa
+          unzip -l ZIM-RUNNER-iPhone.ipa | head -20
       - uses: actions/upload-artifact@v4
         with:
           name: ZIM-RUNNER-iPhone-IPA
           path: build-ios/ZIM-RUNNER-iPhone.ipa
+          if-no-files-found: error
