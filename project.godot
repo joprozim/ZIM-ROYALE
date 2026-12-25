@@ -11,6 +11,8 @@ boot_splash/bg_color=Color(0.1, 0.35, 0.25, 1)
 
 [display]
 
+window/handheld/orientation="landscape"
+
 window/size/width=1280
 window/size/height=720
 window/size/resizable=true
@@ -22,6 +24,9 @@ window/stretch/aspect="keep"
 common/physics_fps=60
 
 [rendering]
+
+vram_compression/import_etc=true
+vram_compression/import_etc2=true
 
 quality/driver/driver_name="GLES2"
 environment/default_clear_color=Color(0.35, 0.68, 0.95, 1)
