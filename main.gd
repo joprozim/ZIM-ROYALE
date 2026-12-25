@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.9"
+const VERSAO_JOGO = "1.9.10"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -295,9 +295,10 @@ var RARIDADES = [
 	{"nome": "Eterno", "cor": Color(1.00, 0.95, 0.75), "min": 17500, "max": 20000},
 	{"nome": "Secreto", "cor": Color(0.08, 0.08, 0.14), "min": 0, "max": 190000000000000},
 	{"nome": "Ultra Secreto", "cor": Color(1.0, 0.85, 0.2), "min": 0, "max": 171000000000000000},
+	{"nome": "Russo Secreto", "cor": Color(0.85, 0.1, 0.15), "min": 0, "max": 15390000000000000000.0},
 ]
 
-const SIMBOLO_RARIDADE = {"Comum": "●", "Raro": "◆", "Super Raro": "▲", "Epico": "★", "Mitico": "✦", "Lendario": "♛", "Ultra Raro": "⚡", "Cromatico": "◈", "Cosmico": "☄", "Eterno": "∞", "Secreto": "?", "Ultra Secreto": "??"}
+const SIMBOLO_RARIDADE = {"Comum": "●", "Raro": "◆", "Super Raro": "▲", "Epico": "★", "Mitico": "✦", "Lendario": "♛", "Ultra Raro": "⚡", "Cromatico": "◈", "Cosmico": "☄", "Eterno": "∞", "Secreto": "?", "Ultra Secreto": "??", "Russo Secreto": "★★★★★"}
 
 func raridade_dados(nome_raridade):
 	for r in RARIDADES:
@@ -393,6 +394,18 @@ func personagem_disponivel_loja(i, data = null):
 			var dia_fev2 = 1 + int(abs(hash(ano * 32452843 + 11))) % 28
 			return mes == 2 and dia == dia_fev2
 		return false
+	if saz == "secreto_russo":
+		# Terceiro secreto, o mais dificil de todos (ideia do dono):
+		# todo dia rola um sorteio de 0 a 1000. Quase nunca da.
+		# Se der, ele aparece na loja por UMA hora so naquele dia.
+		# Abriu depois, ja era: nem no sonho ele aparece.
+		var chave_dia = ano * 372 + mes * 31 + dia
+		var sorteio3 = int(abs(hash(chave_dia * 999331 + 77))) % 1001
+		if sorteio3 >= 5:
+			return false
+		var hora_inicio = 8 + int(abs(hash(chave_dia * 555557 + 3))) % 13
+		var hora_agora = int(OS.get_time().get("hour", 0))
+		return hora_agora == hora_inicio
 	return true
 
 func montar_personagens():
@@ -445,6 +458,7 @@ func montar_personagens():
 		{"nome": "Theo da Virada", "curto": "Theo", "preco": 5500, "raridade": "Mitico", "sazonal": "janeiro", "modelo": "res://modelos/personagens/theo_virada.glb", "camisa": Color(0.97,0.97,0.98), "calca": Color(0.98,0.82,0.25), "bone": Color(0.15,0.15,0.35), "mochila": Color(0.55,0.3,0.9), "pele": Color(0.72,0.48,0.32), "cabelo": Color(0.2,0.12,0.08), "tenis": Color(0.98,0.82,0.25), "acento": Color(0.3,0.85,0.95)},
 		{"nome": "Guardiao do Dia Dois", "curto": "???", "preco": 190000000000000, "raridade": "Secreto", "sazonal": "secreto_dia2", "modelo": "res://modelos/personagens/guardiao_dia2.glb", "camisa": Color(0.22,0.1,0.42), "calca": Color(0.08,0.06,0.18), "bone": Color(0.98,0.82,0.25), "mochila": Color(0.55,0.2,0.75), "pele": Color(0.94,0.86,0.78), "cabelo": Color(0.35,0.18,0.6), "tenis": Color(0.98,0.82,0.25), "acento": Color(0.98,0.82,0.25)},
 		{"nome": "Imperador do Dia Tres", "curto": "????", "preco": 171000000000000000, "raridade": "Ultra Secreto", "sazonal": "secreto_dia3", "modelo": "res://modelos/personagens/imperador_dia3.glb", "camisa": Color(0.98,0.95,0.88), "calca": Color(0.85,0.65,0.15), "bone": Color(1.0,0.85,0.2), "mochila": Color(0.2,0.85,0.95), "pele": Color(0.94,0.86,0.78), "cabelo": Color(0.95,0.92,0.85), "tenis": Color(1.0,0.85,0.2), "acento": Color(0.2,0.85,0.95)},
+		{"nome": "Czar do Dia Quatro", "curto": "?????", "preco": 15390000000000000000.0, "raridade": "Russo Secreto", "sazonal": "secreto_russo", "modelo": "res://modelos/personagens/czar_dia4.glb", "camisa": Color(0.62,0.08,0.12), "calca": Color(0.16,0.14,0.2), "bone": Color(1.0,0.82,0.2), "mochila": Color(0.95,0.93,0.9), "pele": Color(0.96,0.88,0.8), "cabelo": Color(0.85,0.82,0.78), "tenis": Color(0.62,0.08,0.12), "acento": Color(1.0,0.82,0.2)},
 		{"nome": "Seu Ze Pipoqueiro", "curto": "Seu Ze", "preco": 900, "raridade": "Comum", "modelo": "res://modelos/personagens/ze_pipoqueiro.glb", "camisa": Color(0.98,0.9,0.7), "calca": Color(0.55,0.38,0.22), "bone": Color(0.85,0.2,0.18), "mochila": Color(0.98,0.8,0.3), "pele": Color(0.62,0.42,0.28), "cabelo": Color(0.75,0.73,0.7), "tenis": Color(0.4,0.28,0.18), "acento": Color(0.85,0.2,0.18)},
 		{"nome": "Ravi do Circo", "curto": "Ravi", "preco": 3400, "raridade": "Epico", "modelo": "res://modelos/personagens/ravi_circo.glb", "camisa": Color(0.85,0.15,0.35), "calca": Color(0.2,0.65,0.85), "bone": Color(0.98,0.8,0.2), "mochila": Color(0.55,0.3,0.9), "pele": Color(0.45,0.28,0.17), "cabelo": Color(0.08,0.05,0.08), "tenis": Color(0.98,0.55,0.15), "acento": Color(0.3,0.9,0.6)},
 	]
@@ -472,7 +486,7 @@ func montar_personagens():
 		"Astronauta": ["Foguete Neon", "Astronauta Noel"], "Chef": ["Cozinha Neon", "Chef Noel"],
 		"Mumia": ["Piramide Neon", "Mumia Noel"], "Patins": ["Patins Neon", "Sereia Noel"],
 		"Caipira": ["Quadrilha Neon", "Caipira Noel"], "Dino": ["Dino Neon", "Dino Noel"],
-		"Malu": ["Praia Neon", "Malu Noel"], "Theo": ["Fogos Neon", "Theo Noel"], "???": ["Sombra Neon", "Segredo Dourado"], "????": ["Imperio Neon", "Imperio Dourado"], "Seu Ze": ["Pipoca Neon", "Ze Noel"], "Ravi": ["Picadeiro Neon", "Ravi Noel"],
+		"Malu": ["Praia Neon", "Malu Noel"], "Theo": ["Fogos Neon", "Theo Noel"], "???": ["Sombra Neon", "Segredo Dourado"], "????": ["Imperio Neon", "Imperio Dourado"], "?????": ["Czar Neon", "Czar Dourado"], "Seu Ze": ["Pipoca Neon", "Ze Noel"], "Ravi": ["Picadeiro Neon", "Ravi Noel"],
 	}
 	PERSONAGENS = []
 	for b in bases:
@@ -679,6 +693,8 @@ func atualizar_hud_palavra():
 			lbl_lobby_palavra.text = "Letras da palavra: " + pegas + "  (" + str(letras_palavra.size()) + "/" + str(total) + ")"
 
 func formatar_numero(n):
+	if float(n) >= 9000000000000000000.0:
+		return "15.390.000.000.000.000.000"
 	var texto = str(int(n))
 	var saida = ""
 	var conta = 0
@@ -3813,6 +3829,15 @@ func abrir_caixa(origem = "corrida"):
 				tocar("powerup")
 				return "???? VOCE ACHOU O ULTRA SECRETO!!!"
 			break
+	for k in range(PERSONAGENS.size()):
+		if PERSONAGENS[k].get("sazonal", "") == "secreto_russo" and not personagens_comprados[k]:
+			if rng.randi() % 4000000000000 == 0:
+				personagens_comprados[k] = true
+				desbloqueados_permanentes["secreto_russo"] = true
+				salvar_save()
+				tocar("powerup")
+				return "????? VOCE ACHOU O RUSSO SECRETO!!!"
+			break
 	var sorteio = rng.randf()
 	var premio = ""
 	var nivel_caixa = int(upgrades.get("caixa", 0))
@@ -6284,7 +6309,7 @@ func texto_status_personagem(i):
 func atualizar_tela_personagens():
 	var dados = PERSONAGENS[sel_personagem]
 	var cor_rar = raridade_dados(dados["raridade"])["cor"]
-	lbl_personagem_nome.text = dados["curto"] if dados.get("sazonal", "") in ["secreto_dia2", "secreto_dia3"] and not personagens_comprados[sel_personagem] else dados["nome"]
+	lbl_personagem_nome.text = dados["curto"] if dados.get("sazonal", "") in ["secreto_dia2", "secreto_dia3", "secreto_russo"] and not personagens_comprados[sel_personagem] else dados["nome"]
 	lbl_personagem_nome.add_font_override("font", fonte(38 if dados["nome"].length() <= 20 else 32))
 	lbl_personagem_nome.add_color_override("font_color", cor_rar.lightened(0.25))
 	lbl_raridade_preview.text = SIMBOLO_RARIDADE.get(dados["raridade"], "") + " " + dados["raridade"].to_upper()
