@@ -1,0 +1,35 @@
+name: ZIM RUNNER iPhone (IPA sem assinatura, para jailbreak)
+on:
+  workflow_dispatch:
+jobs:
+  ios:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar Godot 3.3 e templates
+        run: |
+          curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_osx.universal.zip
+          unzip -q godot.zip
+          curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_export_templates.tpz
+          mkdir -p "$HOME/Library/Application Support/Godot/templates/3.3.stable"
+          unzip -q templates.tpz 'templates/ios.zip' 'templates/version.txt'
+          cp templates/ios.zip templates/version.txt "$HOME/Library/Application Support/Godot/templates/3.3.stable/"
+      - name: Exportar projeto Xcode
+        run: |
+          mkdir -p build-ios
+          ./Godot.app/Contents/MacOS/Godot --path . --export-debug "iPhone" build-ios/ZIMRUNNER.xcodeproj || true
+          ls -la build-ios
+      - name: Compilar sem assinatura e gerar IPA
+        run: |
+          cd build-ios
+          xcodebuild -project ZIMRUNNER.xcodeproj -scheme ZIMRUNNER -configuration Debug -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath dd build
+          APP=$(find dd -name "*.app" -type d | head -1)
+          echo "APP=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry ZIM-RUNNER-iPhone.ipa Payload
+          ls -lh ZIM-RUNNER-iPhone.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZIM-RUNNER-iPhone-IPA
+          path: build-ios/ZIM-RUNNER-iPhone.ipa
