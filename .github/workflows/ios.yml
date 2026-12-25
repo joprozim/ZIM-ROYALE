@@ -12,8 +12,9 @@ jobs:
           unzip -q godot.zip
           curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/3.3-stable/Godot_v3.3-stable_export_templates.tpz
           mkdir -p "$HOME/Library/Application Support/Godot/templates/3.3.stable"
-          unzip -q templates.tpz 'templates/ios.zip' 'templates/version.txt'
-          cp templates/ios.zip templates/version.txt "$HOME/Library/Application Support/Godot/templates/3.3.stable/"
+          unzip -q templates.tpz 'templates/iphone.zip' 'templates/version.txt'
+          cp templates/iphone.zip "$HOME/Library/Application Support/Godot/templates/3.3.stable/ios.zip"
+          cp templates/version.txt "$HOME/Library/Application Support/Godot/templates/3.3.stable/"
       - name: Exportar projeto Xcode
         run: |
           mkdir -p build-ios
