@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.10"
+const VERSAO_JOGO = "1.9.11"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -395,13 +395,18 @@ func personagem_disponivel_loja(i, data = null):
 			return mes == 2 and dia == dia_fev2
 		return false
 	if saz == "secreto_russo":
-		# Terceiro secreto, o mais dificil de todos (ideia do dono):
-		# todo dia rola um sorteio de 0 a 1000. Quase nunca da.
-		# Se der, ele aparece na loja por UMA hora so naquele dia.
-		# Abriu depois, ja era: nem no sonho ele aparece.
+		# Terceiro secreto, o mais dificil de todos (ideia do dono,
+		# explicada por ele em 25/12): existem poucos dias candidatos
+		# escondidos no ano, dias aleatorios. Chegar o dia candidato
+		# NAO quer dizer que ele aparece: nesse dia o jogo faz um
+		# sorteio de 0 a 1000 e so se der o numero certo ele aparece,
+		# e mesmo assim por UMA hora so. E pra nao aparecer mesmo.
 		var chave_dia = ano * 372 + mes * 31 + dia
+		var dia_candidato = int(abs(hash(chave_dia * 424243 + 19))) % 91 == 0
+		if not dia_candidato:
+			return false
 		var sorteio3 = int(abs(hash(chave_dia * 999331 + 77))) % 1001
-		if sorteio3 >= 5:
+		if sorteio3 >= 100:
 			return false
 		var hora_inicio = 8 + int(abs(hash(chave_dia * 555557 + 3))) % 13
 		var hora_agora = int(OS.get_time().get("hour", 0))

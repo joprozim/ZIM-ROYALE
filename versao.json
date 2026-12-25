@@ -1,11 +1,11 @@
 {
-  "versao": "1.9.10",
+  "versao": "1.9.11",
   "titulo": "Pequenos ajustes",
   "novidades": [
     "Pequenos ajustes e melhorias de estabilidade.",
     "Suas moedas, personagens, recorde e ajustes continuam salvos."
   ],
   "tamanho_mb": 104,
-  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.10/ZIM-RUNNER-Windows.zip",
-  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.10/ZIM-RUNNER-Linux.tar.gz"
+  "zip_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.11/ZIM-RUNNER-Windows.zip",
+  "linux_url": "https://github.com/joprozim/ZIM-ROYALE/releases/download/v1.9.11/ZIM-RUNNER-Linux.tar.gz"
 }
