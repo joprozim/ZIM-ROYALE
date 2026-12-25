@@ -27,6 +27,7 @@ common/physics_fps=60
 
 vram_compression/import_etc=true
 vram_compression/import_etc2=true
+vram_compression/import_pvrtc=true
 
 quality/driver/driver_name="GLES2"
 environment/default_clear_color=Color(0.35, 0.68, 0.95, 1)
