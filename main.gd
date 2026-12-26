@@ -1569,8 +1569,6 @@ func _ready():
 		# Resolucao base menor no celular (iPhone 8 Plus e 1920x1080,
 		# pesado demais): desenha em 960x540 e estica pra tela toda.
 		# A pessoa pode mudar depois nas configuracoes de qualidade.
-		get_viewport().set_size_override(true, Vector2(960, 540))
-		get_viewport().set_size_override_stretch(true)
 		get_viewport().msaa = Viewport.MSAA_DISABLED
 		get_viewport().hdr = false
 	aplicar_tela()
