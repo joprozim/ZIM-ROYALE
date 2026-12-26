@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.16"
+const VERSAO_JOGO = "1.9.19"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -161,6 +161,7 @@ var tween_ui = null
 var config_ui = null
 var modo_teste = false
 var campo_codigo_teste = null
+var painel_teste = null
 var historia_ui = null
 var intro_ui = null
 var lbl_intro = null
@@ -414,6 +415,8 @@ func personagem_disponivel_loja(i, data = null):
 		var hora_inicio = 8 + int(abs(hash(chave_dia * 555557 + 3))) % 13
 		var hora_agora = int(OS.get_time().get("hour", 0))
 		return hora_agora == hora_inicio
+	if saz == "passe_ano_novo":
+		return false
 	if saz == "secreto_divino":
 		# Quarto secreto, nivel Deus (ideia do dono, 25/12): pra
 		# aparecer, o jogo faz CINCO verificacoes seguidas; se
@@ -493,6 +496,7 @@ func montar_personagens():
 		{"nome": "Imperador do Dia Tres", "curto": "????", "preco": 171000000000000000, "raridade": "Ultra Secreto", "sazonal": "secreto_dia3", "modelo": "res://modelos/personagens/imperador_dia3.glb", "camisa": Color(0.98,0.95,0.88), "calca": Color(0.85,0.65,0.15), "bone": Color(1.0,0.85,0.2), "mochila": Color(0.2,0.85,0.95), "pele": Color(0.94,0.86,0.78), "cabelo": Color(0.95,0.92,0.85), "tenis": Color(1.0,0.85,0.2), "acento": Color(0.2,0.85,0.95)},
 		{"nome": "Czar do Dia Quatro", "curto": "?????", "preco": 15390000000000000000.0, "raridade": "Russo Secreto", "sazonal": "secreto_russo", "modelo": "res://modelos/personagens/czar_dia4.glb", "camisa": Color(0.62,0.08,0.12), "calca": Color(0.16,0.14,0.2), "bone": Color(1.0,0.82,0.2), "mochila": Color(0.95,0.93,0.9), "pele": Color(0.96,0.88,0.8), "cabelo": Color(0.85,0.82,0.78), "tenis": Color(0.62,0.08,0.12), "acento": Color(1.0,0.82,0.2)},
 		{"nome": "Deus do Dia Cinco", "curto": "??????", "preco": 13851000000000000000000.0, "raridade": "Divino Secreto", "sazonal": "secreto_divino", "modelo": "res://modelos/personagens/deus_dia5.glb", "camisa": Color(1.0,0.95,0.8), "calca": Color(0.95,0.8,0.25), "bone": Color(1.0,0.9,0.3), "mochila": Color(0.6,0.9,1.0), "pele": Color(0.97,0.9,0.82), "cabelo": Color(1.0,0.95,0.85), "tenis": Color(1.0,0.9,0.3), "acento": Color(0.6,0.9,1.0)},
+		{"nome": "Vini dos Fogos", "curto": "Vini Fogos", "preco": 999999, "raridade": "Epico", "sazonal": "passe_ano_novo", "modelo": "res://modelos/personagens/vini_fogos.glb", "camisa": Color(0.15,0.15,0.55), "calca": Color(0.95,0.95,0.95), "bone": Color(1.0,0.85,0.25), "mochila": Color(0.95,0.45,0.15), "pele": Color(0.72,0.48,0.32), "cabelo": Color(0.16,0.09,0.05), "tenis": Color(1.0,0.85,0.25), "acento": Color(1.0,0.5,0.2)},
 		{"nome": "Seu Ze Pipoqueiro", "curto": "Seu Ze", "preco": 900, "raridade": "Comum", "modelo": "res://modelos/personagens/ze_pipoqueiro.glb", "camisa": Color(0.98,0.9,0.7), "calca": Color(0.55,0.38,0.22), "bone": Color(0.85,0.2,0.18), "mochila": Color(0.98,0.8,0.3), "pele": Color(0.62,0.42,0.28), "cabelo": Color(0.75,0.73,0.7), "tenis": Color(0.4,0.28,0.18), "acento": Color(0.85,0.2,0.18)},
 		{"nome": "Ravi do Circo", "curto": "Ravi", "preco": 3400, "raridade": "Epico", "modelo": "res://modelos/personagens/ravi_circo.glb", "camisa": Color(0.85,0.15,0.35), "calca": Color(0.2,0.65,0.85), "bone": Color(0.98,0.8,0.2), "mochila": Color(0.55,0.3,0.9), "pele": Color(0.45,0.28,0.17), "cabelo": Color(0.08,0.05,0.08), "tenis": Color(0.98,0.55,0.15), "acento": Color(0.3,0.9,0.6)},
 	]
@@ -1562,6 +1566,13 @@ func _ready():
 		qualidade_auto = true
 		particulas_ligadas = false
 		Engine.iterations_per_second = 30
+		# Resolucao base menor no celular (iPhone 8 Plus e 1920x1080,
+		# pesado demais): desenha em 960x540 e estica pra tela toda.
+		# A pessoa pode mudar depois nas configuracoes de qualidade.
+		get_viewport().set_size_override(true, Vector2(960, 540))
+		get_viewport().set_size_override_stretch(true)
+		get_viewport().msaa = Viewport.MSAA_DISABLED
+		get_viewport().hdr = false
 	aplicar_tela()
 	verificar_presente_noel()
 	if modo_seguro:
@@ -2688,6 +2699,39 @@ func acessorio_personagem(curto):
 	if cab == null:
 		return
 	match curto:
+		"???":
+			# Secreto: capuz roxo, capa e cajado com cristal.
+			esfera(cab, Vector3(0, 0.18, -0.08), 0.46, Color(0.22, 0.1, 0.42), Vector3(1, 1.1, 1))
+			if tron:
+				caixa(tron, Vector3(0, -0.35, -0.36), Vector3(0.78, 1.25, 0.1), Color(0.3, 0.14, 0.55))
+				cilindro(tron, Vector3(0.52, -0.1, 0.25), 0.035, 1.5, Color(0.35, 0.22, 0.12))
+				esfera(tron, Vector3(0.52, 0.72, 0.25), 0.14, Color(0.75, 0.4, 1))
+		"????":
+			# Ultra Secreto: coroa dourada, capa branca e cetro.
+			cilindro(cab, Vector3(0, 0.42, 0), 0.3, 0.22, Color(1, 0.82, 0.2))
+			for a in range(6):
+				var ang = a * PI / 3.0
+				esfera(cab, Vector3(cos(ang) * 0.3, 0.58, sin(ang) * 0.3), 0.07, Color(1, 0.9, 0.35))
+			if tron:
+				caixa(tron, Vector3(0, -0.35, -0.36), Vector3(0.82, 1.3, 0.1), Color(0.97, 0.95, 0.9))
+				cilindro(tron, Vector3(-0.52, -0.05, 0.25), 0.035, 1.3, Color(1, 0.82, 0.2))
+				esfera(tron, Vector3(-0.52, 0.66, 0.25), 0.13, Color(0.25, 0.7, 1))
+		"?????":
+			# Russo Secreto: chapeu de inverno, barba e capa vermelha.
+			cilindro(cab, Vector3(0, 0.34, 0), 0.42, 0.34, Color(0.5, 0.08, 0.12))
+			esfera(cab, Vector3(0, 0.55, 0), 0.3, Color(0.95, 0.93, 0.9), Vector3(1.2, 0.55, 1.2))
+			esfera(cab, Vector3(0, -0.28, 0.3), 0.3, Color(0.92, 0.9, 0.86), Vector3(1.1, 1.25, 0.7))
+			if tron:
+				caixa(tron, Vector3(0, -0.35, -0.36), Vector3(0.85, 1.35, 0.12), Color(0.62, 0.08, 0.12))
+		"??????":
+			# Divino Secreto: aureola, asas e capa celeste.
+			var aureola = cilindro(cab, Vector3(0, 0.72, 0), 0.34, 0.05, Color(1, 0.9, 0.3))
+			aureola.rotation_degrees.x = 12
+			if tron:
+				for lado in [-1, 1]:
+					esfera(tron, Vector3(lado * 0.62, 0.35, -0.34), 0.42, Color(0.97, 0.98, 1), Vector3(1.5, 0.75, 0.35))
+					esfera(tron, Vector3(lado * 0.78, 0.05, -0.36), 0.34, Color(0.9, 0.95, 1), Vector3(1.4, 0.7, 0.3))
+				caixa(tron, Vector3(0, -0.4, -0.38), Vector3(0.8, 1.35, 0.1), Color(0.75, 0.9, 1))
 		"Filhote":
 			esfera(cab, Vector3(0, 0.42, 0.05), 0.13, Color(0.98, 0.5, 0.65), Vector3(1.5, 0.7, 0.7))
 		"Vovo":
@@ -5620,12 +5664,24 @@ func montar_texto_atualizacao(dados):
 	texto += ", fecha sozinho, troca os arquivos velhos pelos novos e abre o jogo novo sozinho. Voce nao precisa extrair nada. Suas moedas, personagens e recorde NAO apagam: o save fica guardado fora da pasta do jogo."
 	return texto
 
+func _on_abrir_teste():
+	tocar("clique")
+	if painel_teste:
+		painel_teste.visible = true
+
+func _on_fechar_teste():
+	tocar("clique")
+	if painel_teste:
+		painel_teste.visible = false
+
 func _on_ativar_teste():
 	# Servidor de teste do dono: codigo gigante de 115 digitos,
 	# guardado so como assinatura. Quem entra e zoado pelo jogo.
 	var codigo = campo_codigo_teste.text.strip_edges() if campo_codigo_teste else ""
 	if codigo.sha256_text() == "2d3a6340308c7b6a3d9184298545659b3117f264cedabb54d97c8c51574c4014":
 		modo_teste = true
+		if painel_teste:
+			painel_teste.visible = false
 		mostrar_aviso_corrida("Parabens por entrar no servidor de teste. Que lixo, tao ruim que precisa disso pra testar?")
 		tocar("powerup")
 	else:
@@ -5957,13 +6013,18 @@ func criar_config_historia(camada):
 		ba.add_font_override("font", fonte(16))
 		ba.clip_text = true
 	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 584), Vector2(430, 46), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+	botao(config_ui, "SERVIDOR DE TESTE", Vector2(560, 584), Vector2(300, 46), Color(0.45, 0.2, 0.6), "_on_abrir_teste")
+	painel_teste = _criar_painel(camada, "SERVIDOR DE TESTE", Color(0.9, 0.7, 1))
+	rotulo(painel_teste, "Digite o codigo de ativacao, seu lixo:", 26, Vector2(340, 180), Color(1, 1, 1), Label.ALIGN_CENTER).rect_size = Vector2(600, 40)
 	campo_codigo_teste = LineEdit.new()
-	campo_codigo_teste.rect_position = Vector2(560, 584)
-	campo_codigo_teste.rect_size = Vector2(420, 46)
+	campo_codigo_teste.rect_position = Vector2(240, 260)
+	campo_codigo_teste.rect_size = Vector2(800, 56)
 	campo_codigo_teste.placeholder_text = "Codigo de ativacao"
 	campo_codigo_teste.secret = true
-	config_ui.add_child(campo_codigo_teste)
-	botao(config_ui, "ATIVAR", Vector2(990, 584), Vector2(150, 46), Color(0.45, 0.2, 0.6), "_on_ativar_teste")
+	painel_teste.add_child(campo_codigo_teste)
+	botao(painel_teste, "ATIVAR", Vector2(440, 360), Vector2(400, 60), Color(0.45, 0.2, 0.6), "_on_ativar_teste")
+	botao(painel_teste, "VOLTAR", Vector2(440, 440), Vector2(400, 56), Color(0.3, 0.3, 0.45), "_on_fechar_teste")
+	painel_teste.visible = false
 	novidades_ui = Control.new()
 	novidades_ui.set_anchors_preset(Control.PRESET_WIDE)
 	camada.add_child(novidades_ui)
@@ -6776,12 +6837,18 @@ func recompensa_passe(nivel):
 		5: ["prancha", 1], 6: ["moedas", 180], 7: ["estilo", "1_2"], 8: ["moedas", 200],
 		9: ["emote", "dancinha"], 10: ["moedas", 300], 11: ["estilo", "4_1"], 12: ["moedas", 320],
 		13: ["prancha", 2], 14: ["moedas", 400], 15: ["estilo", "5_2"], 16: ["moedas", 450],
-		17: ["personagem", 4], 18: ["moedas", 600], 19: ["estilo", "3_2"], 20: ["personagem", 29],
+		17: ["personagem", 4], 18: ["moedas", 600], 19: ["estilo", "3_2"], 20: ["personagem", 47],
 	}
 	return tabela.get(nivel, ["moedas", 100])
 
 func temporada_do_mes(mes):
-	# Passe de cada estacao do ano (91) com cidade inventada (93).
+	# Passe de Natal termina dia 27/12; dia 28 comeca o Passe
+	# Final de Ano, com skin epica exclusiva dele.
+	var hoje = OS.get_date()
+	if int(hoje["month"]) == 12 and int(hoje["day"]) <= 27:
+		return {"id": "natal-2026", "nome": "Passe Natal nos Trilhos", "cidade": "Estacao ZIM", "preco": 800}
+	if (int(hoje["month"]) == 12 and int(hoje["day"]) >= 28) or int(hoje["month"]) == 1:
+		return {"id": "final-ano-2026", "nome": "Passe Final de Ano", "cidade": "Praia do Apito", "preco": 800}
 	if mes in [12, 1, 2]:
 		return {"id": "verao", "nome": "Passe Verao nos Trilhos", "cidade": "Praia do Apito", "preco": 800}
 	if mes in [3, 4, 5]:
