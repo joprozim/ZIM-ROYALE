@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.14"
+const VERSAO_JOGO = "1.9.15"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -418,6 +418,10 @@ func personagem_disponivel_loja(i, data = null):
 		# qualquer uma der falso, ele nao aparece. Passando em
 		# todas, fica na loja por UM minuto so, e some mesmo com
 		# a loja aberta (a loja se atualiza sozinha).
+		# E so pode tentar de 5 em 5 anos: se as verificacoes
+		# derem errado, espera mais cinco anos (sem do, ideia dele).
+		if ano % 5 != 1:
+			return false
 		var chave = ano * 372 + mes * 31 + dia
 		if int(abs(hash(chave * 1111111 + 5))) % 365 != 0:
 			return false
