@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.11"
+const VERSAO_JOGO = "1.9.12"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -1526,6 +1526,11 @@ func _ready():
 	montar_personagens()
 	natal = OS.get_date()["month"] == 12
 	carregar_save()
+	if eh_celular():
+		# Mesmo jogo do computador, so mais leve por dentro:
+		# grafico Baixo colorido e qualidade automatica ligada.
+		qualidade = 0
+		qualidade_auto = true
 	aplicar_tela()
 	verificar_presente_noel()
 	if modo_seguro:
@@ -2435,7 +2440,14 @@ func _on_mapas():
 	_abrir_painel(mapas_ui, "mapas")
 
 # ---------- Tela cheia e resolucao ----------
+func eh_celular():
+	return OS.get_name() in ["iOS", "Android"]
+
 func aplicar_tela():
+	if eh_celular():
+		# No celular quem manda e a tela dele, deitado, sem forcar
+		# resolucao de computador (isso derrubava o jogo no iPhone).
+		return
 	# Resolucao escolhida + fullscreen de verdade (sem barrinhas).
 	resolucao_idx = int(clamp(resolucao_idx, 0, RESOLUCOES.size() - 1))
 	OS.window_size = RESOLUCOES[resolucao_idx]
@@ -5562,6 +5574,9 @@ func montar_texto_atualizacao(dados):
 	return texto
 
 func _on_verificar_atualizacao():
+	if eh_celular():
+		mostrar_aviso_corrida("No celular, atualize baixando a versao nova.")
+		return
 	tocar("clique")
 	if painel_atualizacao:
 		painel_atualizacao.visible = true
