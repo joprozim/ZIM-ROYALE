@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.12"
+const VERSAO_JOGO = "1.9.13"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -1531,6 +1531,8 @@ func _ready():
 		# grafico Baixo colorido e qualidade automatica ligada.
 		qualidade = 0
 		qualidade_auto = true
+		particulas_ligadas = false
+		Engine.iterations_per_second = 30
 	aplicar_tela()
 	verificar_presente_noel()
 	if modo_seguro:
@@ -1648,7 +1650,7 @@ func criar_mundo():
 	camera.translation = Vector3(0, 4.35, 6.9)
 	camera.rotation_degrees = Vector3(-16, 0, 0)
 	camera.fov = 66
-	camera.far = 165 # neblina termina em 150: alem disso nao desenha
+	camera.far = 110.0 if eh_celular() else 165.0 # no celular ve menos longe e pesa menos
 	add_child(camera)
 	camera.current = true
 	# Uma luz so: o sol.
