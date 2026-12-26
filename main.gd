@@ -12,7 +12,7 @@ const SAVE_PATH = "user://zim_runner.json"
 # versao.json do repositorio (main). Para publicar: subir o zip numa
 # Release do GitHub e atualizar versao.json (versao maior + novidades
 # em portugues simples + zip_url). Ver README "Como publicar atualizacao".
-const VERSAO_JOGO = "1.9.15"
+const VERSAO_JOGO = "1.9.16"
 const URL_VERSAO = "https://raw.githubusercontent.com/joprozim/ZIM-ROYALE/main/versao.json"
 var http_versao = null
 var http_download = null
@@ -159,6 +159,8 @@ var lbl_lobby_palavra = null
 var lbl_power = null
 var tween_ui = null
 var config_ui = null
+var modo_teste = false
+var campo_codigo_teste = null
 var historia_ui = null
 var intro_ui = null
 var lbl_intro = null
@@ -5618,6 +5620,18 @@ func montar_texto_atualizacao(dados):
 	texto += ", fecha sozinho, troca os arquivos velhos pelos novos e abre o jogo novo sozinho. Voce nao precisa extrair nada. Suas moedas, personagens e recorde NAO apagam: o save fica guardado fora da pasta do jogo."
 	return texto
 
+func _on_ativar_teste():
+	# Servidor de teste do dono: codigo gigante de 115 digitos,
+	# guardado so como assinatura. Quem entra e zoado pelo jogo.
+	var codigo = campo_codigo_teste.text.strip_edges() if campo_codigo_teste else ""
+	if codigo.sha256_text() == "2d3a6340308c7b6a3d9184298545659b3117f264cedabb54d97c8c51574c4014":
+		modo_teste = true
+		mostrar_aviso_corrida("Parabens por entrar no servidor de teste. Que lixo, tao ruim que precisa disso pra testar?")
+		tocar("powerup")
+	else:
+		mostrar_aviso_corrida("Codigo errado. Nem pra isso voce presta?")
+		tocar("batida")
+
 func _on_verificar_atualizacao():
 	if eh_celular():
 		mostrar_aviso_corrida("No celular, atualize baixando a versao nova.")
@@ -5943,6 +5957,13 @@ func criar_config_historia(camada):
 		ba.add_font_override("font", fonte(16))
 		ba.clip_text = true
 	botao(config_ui, "VERIFICAR ATUALIZACOES", Vector2(110, 584), Vector2(430, 46), Color(0.15, 0.55, 0.85), "_on_verificar_atualizacao")
+	campo_codigo_teste = LineEdit.new()
+	campo_codigo_teste.rect_position = Vector2(560, 584)
+	campo_codigo_teste.rect_size = Vector2(420, 46)
+	campo_codigo_teste.placeholder_text = "Codigo de ativacao"
+	campo_codigo_teste.secret = true
+	config_ui.add_child(campo_codigo_teste)
+	botao(config_ui, "ATIVAR", Vector2(990, 584), Vector2(150, 46), Color(0.45, 0.2, 0.6), "_on_ativar_teste")
 	novidades_ui = Control.new()
 	novidades_ui.set_anchors_preset(Control.PRESET_WIDE)
 	camada.add_child(novidades_ui)
@@ -6151,6 +6172,9 @@ func _on_musica():
 func lista_personagens():
 	var lista = []
 	for i in ORDEM_PERSONAGENS:
+		if modo_teste:
+			lista.append(i)
+			continue
 		if not personagens_comprados[i] and (PERSONAGENS[i].get("sazonal", "") != "" or PERSONAGENS[i].get("presente_natal", false)) and not personagem_disponivel_loja(i) and not (PERSONAGENS[i].get("presente_natal", false) and janela_noel_aberta()):
 			continue
 		if filtro_raridade != "" and PERSONAGENS[i]["raridade"] != filtro_raridade:
@@ -6318,6 +6342,8 @@ func _on_colecoes():
 	tocar("powerup")
 
 func abrir_personagens():
+	if modo_teste:
+		mostrar_aviso_corrida("Serio que voce entrou no servidor de teste so pra ver esse personagem? Que ridiculo.")
 	if not (sel_personagem in lista_personagens()):
 		sel_personagem = personagem_atual
 		sel_estilo = estilo_atual
